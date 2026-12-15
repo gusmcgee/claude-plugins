@@ -27,26 +27,30 @@ their edits. Nothing is built yet. The repo holds the design, the README and its
   it. Change the diagrams there, never by editing the PNGs. `render.py` also writes `page.html`, an
   older explainer page that is no longer maintained.
 - `NOTES.md` is private and gitignored (owner notes, task stack, review notes). Never commit it.
-- `.claude-plugin/marketplace.json` lists the plugin; `gooder-writing/` is the plugin
-  (`.claude-plugin/plugin.json` holds the version and the `profile_dir` setting). The skill folder
-  `gooder-writing/skills/gooder-writing/` is scaffolded but has no `SKILL.md` yet. The full
-  planned layout is under "Layout" in `DESIGN.md`.
+- The repo root is both the marketplace and the plugin: `.claude-plugin/marketplace.json` lists
+  it with source `./`, and `.claude-plugin/plugin.json` holds the version and the `profile_dir`
+  setting. The skill folder `skills/gooder-writing/` is scaffolded but has no `SKILL.md` yet. The
+  full planned layout is under "Layout" in `DESIGN.md`.
+- `.claude/` is for working on this repo only: this file and `settings.json`, which turns on the
+  development plugins. Keep CLAUDE.md here, not at the root, where the plugin validator flags it.
 
 ## Commands
 
 - `python3 docs/explainer/render.py`: rebuild the explainer page and README images (needs Chrome).
-- `claude plugin validate --strict .`: check the marketplace listing.
-- `claude plugin validate --strict ./gooder-writing`: check the plugin before every release.
-- `claude --plugin-dir ./gooder-writing`: run the plugin in place while developing.
+- `claude plugin validate --strict .`: check the marketplace and the plugin before every release.
+- `claude --plugin-dir .`: run the plugin in place while developing.
 
 ## Development tools
 
-These are for building only. The shipped plugin never depends on another skill or plugin.
+These are for building only, turned on for this repo in `.claude/settings.json`. The shipped
+plugin never depends on another skill or plugin.
 
 - `anthropic-skills:skill-creator` for `SKILL.md`, the references and the skill evals.
 - `plugin-dev` for the manifest, marketplace entry, `userConfig` and hooks. Skip its
   `skill-development` skill so skill-creator stays the one guide for the skill.
-- pyright (through the `pyright-lsp` plugin) to type-check the Python scripts.
+- pyright (through the `pyright-lsp` plugin) to type-check the Python scripts. It needs the
+  `pyright` binary (`brew install pyright` or `npm install -g pyright`).
+- `claude-md-management` to audit this file against the repo.
 
 ## Rules that aren't obvious from the code
 

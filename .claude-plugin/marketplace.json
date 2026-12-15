@@ -1,14 +1,17 @@
 {
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "gooder-writing",
-  "description": "A Claude Code plugin that writes in your own voice",
+  "description": "The gooder-writing plugin for Claude Code.",
   "owner": {
-    "name": "gusmcgee"
+    "name": "Gus McGee"
   },
   "plugins": [
     {
       "name": "gooder-writing",
-      "source": "./gooder-writing",
-      "description": "Drafts and edits in your own voice, checks each draft with a blind judge, and learns from what you send"
+      "source": "./",
+      "description": "Drafts and edits in your own voice, checks each draft with a blind judge, and learns from what you send",
+      "category": "productivity",
+      "homepage": "https://github.com/gusmcgee/gooder-writing"
     }
   ]
 }

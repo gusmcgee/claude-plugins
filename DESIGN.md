@@ -144,9 +144,10 @@ Every tunable number lives here; other sections refer to rows by name. Start her
 
 ## Install and platform
 
-The repo is a marketplace: `.claude-plugin/marketplace.json` at the root lists one plugin,
-`gooder-writing`, with source `./gooder-writing`, and that plugin's manifest sets a `version`.
-People install with `claude plugin marketplace add <owner>/<repo>` and `claude plugin install
+The repo root is both the marketplace and the plugin: `.claude-plugin/` holds `marketplace.json`,
+which lists one plugin, `gooder-writing`, with source `./`, and `plugin.json`, which sets a
+`version`. An install copies the whole committed repo, docs included, into the cache. People install
+with `claude plugin marketplace add <owner>/<repo>` and `claude plugin install
 gooder-writing@<marketplace>`; a new `version` is an update, and `claude plugin validate` checks the
 package before each release. Claude Code copies an installed plugin into a versioned cache and
 replaces it on update, so nothing is ever written under `${CLAUDE_PLUGIN_ROOT}`; SKILL.md reaches
@@ -155,9 +156,9 @@ option, `profile_dir`, `~/.claude/gooder-writing/` by default, which the person 
 run through the Bash tool get no plugin variables, so SKILL.md passes the folder to every script as
 an argument from `${user_config.profile_dir}`, and every script given the folder expands a leading
 `~` itself. It isn't the plugin data directory, which uninstall deletes. For development, `claude
---plugin-dir <repo>/gooder-writing` loads the plugin in place. Scripts need only the Python 3
-standard library, git and the `claude` CLI (plus optional `pdftotext` for PDFs), and `state.py`
-names any missing on first run.
+--plugin-dir <repo>` loads the plugin in place. Scripts need only the Python 3 standard library, git
+and the `claude` CLI (plus optional `pdftotext` for PDFs), and `state.py` names any missing on first
+run.
 
 `~/.claude/` is a protected path (the profile folder isn't one of its documented exceptions): writes
 prompt in default and acceptEdits modes, go to the classifier in auto mode, are denied in dontAsk
@@ -202,31 +203,32 @@ cache, so it survives updates.
 ## Layout
 
 ```
-<repo>/
-  .claude-plugin/marketplace.json   lists the plugin below
-  README.md, DESIGN.md, docs/
-  gooder-writing/                   the plugin (${CLAUDE_PLUGIN_ROOT})
-    .claude-plugin/plugin.json      name, version, userConfig (profile folder)
-    skills/gooder-writing/
-      SKILL.md                      entry point: state, firewall, context loading, setup, write,
+<repo>/                             the marketplace and the plugin (${CLAUDE_PLUGIN_ROOT})
+  .claude-plugin/
+    marketplace.json                lists the plugin, source ./
+    plugin.json                     name, version, userConfig (profile_dir)
+  .claude/                          development only: CLAUDE.md, enabled dev plugins
+  README.md, DESIGN.md, LICENSE, docs/
+  skills/gooder-writing/
+    SKILL.md                        entry point: state, firewall, context loading, setup, write,
                                     learn
-      references/
-        pipeline.md                 decision steps D1-D9, Round 0 and the tell catalog
-        humanize.md                 fix loop and refusal list
-        verify.md                   source audit
-        setup.md                    setup procedure and adding samples
-        learn.md                    learning procedure
-      scripts/
-        state.py                    state detection, draft index and copies, learn matching, D5
+    references/
+      pipeline.md                   decision steps D1-D9, Round 0 and the tell catalog
+      humanize.md                   fix loop and refusal list
+      verify.md                     source audit
+      setup.md                      setup procedure and adding samples
+      learn.md                      learning procedure
+    scripts/
+      state.py                      state detection, draft index and copies, learn matching, D5
                                     picks, rewritten share, learn diffs and counts, working copies,
                                     sources, preset coverage check
-        judge.sh                    isolated judge, auditor and rewrite runs; lineup, masking,
+      judge.sh                      isolated judge, auditor and rewrite runs; lineup, masking,
                                     scoring, aggregation, self-test
-        style_guard.py              fidelity guard against profile/style.json
-        charset_guard.py            character rules from profile/charset.json (or the template's)
-        scan_injection.py           flags instruction-like text in untrusted input
-        clean_sample.py             strips quoted replies, forwards and signature blocks
-      templates/                    profile skeleton used by setup, with a default charset.json
+      style_guard.py                fidelity guard against profile/style.json
+      charset_guard.py              character rules from profile/charset.json (or the template's)
+      scan_injection.py             flags instruction-like text in untrusted input
+      clean_sample.py               strips quoted replies, forwards and signature blocks
+    templates/                      profile skeleton used by setup, with a default charset.json
 
 ~/.claude/gooder-writing/           profile/: its own private git repo, outside the plugin
   voice.md

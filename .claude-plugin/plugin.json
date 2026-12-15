@@ -3,9 +3,19 @@
   "version": "0.1.0",
   "description": "Drafts and edits in your own voice, checks each draft with a blind judge, and learns from what you send",
   "author": {
-    "name": "gusmcgee"
+    "name": "Gus McGee"
   },
+  "homepage": "https://github.com/gusmcgee/gooder-writing",
   "repository": "https://github.com/gusmcgee/gooder-writing",
+  "license": "MIT",
+  "keywords": [
+    "writing",
+    "voice",
+    "ghostwriting",
+    "style",
+    "editing",
+    "ai-detection"
+  ],
   "userConfig": {
     "profile_dir": {
       "type": "directory",
