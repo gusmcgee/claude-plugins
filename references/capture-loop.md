@@ -1,0 +1,169 @@
+# The capture loop
+
+The procedure for getting new material into the KB. Runs on an explicit trigger ("run an update",
+"sync", "grab this week") **and** proactively whenever the user drops a file or mentions new
+material. Each project's `UPDATE-PLAYBOOK.md` is this loop with Steps 1–4 made concrete for that
+project's actual sources — keep it updated as you learn the terrain.
+
+---
+
+## 1. Enumerate what exists at the source
+
+Get a complete list of candidate items with **stable ids**. Never a partial list: enumerate the
+whole corpus every sweep, because sources don't release in order and a "next item" assumption
+silently skips things.
+
+Write the enumeration to a scratch file as JSON — `[{"id": ..., "name": ..., "type": ...,
+"version": ...}, ...]` — so Step 2 is mechanical and you never re-derive it from tool output.
+
+**Carry the version token.** Whatever this source uses to say "this item changed" — a Drive
+`modifiedTime`, a commit SHA, an `ETag`, `mtime`+hash, a publisher version — enumerate it as
+`version`. It costs nothing at this step and it is the only thing that makes *staleness*
+detectable later; without it, re-capture is something a human has to remember. The KB's
+`manifest.json` records which token it is in `source_scheme` / `version_token`.
+
+**If the corpus is already on disk**, that enumeration is a command rather than a scrape:
+
+```bash
+python3 tools/kb_scan.py ~/path/to/pile --out /tmp/scan.json --id path   # or --id hash
+```
+
+It emits exactly the shape Step 2 wants and flags byte-identical duplicates filed under different
+names. Decide `path` vs `hash` ids once, record it in `id_scheme`, and never mix the two — the
+manifest can't tell them apart, and half the corpus quietly stops being diffable.
+
+Practical notes worth recording in the project playbook once discovered:
+- Per-call output limits that truncate long JSON (stash to a variable, pull in slices).
+- Auth/identity requirements, and the fact that a session may silently need re-login.
+- Any id-attribution quirks (duplicated ids, garbled entries near unreleased items) — re-query
+  that section rather than trusting a suspicious id.
+
+## 2. Diff against the manifest
+
+```bash
+python3 tools/manifest.py diff /path/to/scrape.json                # new + changed
+python3 tools/manifest.py diff /path/to/scrape.json --mark-stale   # record the re-capture queue
+python3 tools/manifest.py import /path/to/scrape.json              # park it all as pending
+```
+
+`diff` prints every id not yet in `manifest.json` — that's the work list. **Do not eyeball this
+against prose**; hand-diffing drifts the moment the corpus outgrows a screenful.
+
+It also prints every **captured** id whose `version` has moved since capture: a document you
+already hold that no longer matches its source. Those are as real a gap as an uncaptured item and
+far easier to miss, because the KB looks complete. `--mark-stale` writes the queue into the
+manifest so `pending` lists it, and `status ID captured --version NEW` clears it on re-capture.
+
+A capture date is not a freshness guarantee and neither is a document's own due date — only the
+version token answers "has this changed?"
+
+Then `import` it. Every new id lands as `pending` in one command, so an item you run out of time
+for is a *recorded* gap rather than an invisible one. Triage from there.
+
+## 3. Resolve each new item to its actual content
+
+Source listings usually point at a wrapper (a redirect, a landing page, a record) rather than the
+document. Resolve to the real artifact, then fetch it. Standing rules:
+
+- **Always capture the hard ones** (slide decks, auth-gated PDFs, attachments) rather than leaving
+  them for manual download later — "later" never comes and they become permanent gaps.
+- Don't pipe binary through tool output; download to disk and read from there.
+- Note per-format extraction gotchas in the playbook as you hit them.
+
+## 4. Extract the text
+
+Long documents exceed extraction limits. The general fix is chunked extraction with an explicit
+offset, tracking total length so you know when you're done — not guessing a slice size.
+
+## 5. Convert and file
+
+- Original → `sources/`, untouched.
+- Clean Markdown → the right L2 folder, following `templates/TEMPLATE-document.md`. Kebab-case, numbering
+  mirroring the source's own scheme.
+- Add a row to `sources/SOURCES.md`: file, type, id, canonical URL, access caveats.
+- Mark it in the manifest:
+  ```bash
+  python3 tools/manifest.py status ID captured --file path/to/file.md
+  # one source, several derived docs? name the rest: --also path/to/other.md
+  # brand-new id also needs: --name "..." --type ... --category ...
+  # not real content (admin cruft, submission mechanisms, live feeds):
+  python3 tools/manifest.py status ID skip --name "..." --type ... --category admin --notes "why"
+  ```
+
+Triage every id from Step 2 to `captured` or `skip`. An untouched id is an invisible gap.
+
+**One source can yield several derived docs** — a long page split by topic, an appendix broken
+out. The manifest must claim all of them (`--file` plus `--also`), or the unclaimed ones become
+orphans that no sweep will ever re-check against their source.
+
+## 6. Update the indexes — ALWAYS
+
+This is the step that gets skipped under time pressure, and skipping it is what kills KBs.
+
+- Write the document's `covers:` frontmatter — a real one-line summary, not the title restated —
+  then `python3 tools/kb_index.py --apply` to regenerate the map's index table. The row is
+  generated from the file, so the summary is written once, in the file, and cannot drift from it.
+- Refresh `CLAUDE.md`'s **known gaps** section (headline items + date only; the manifest holds the
+  full list).
+- **Reconcile both gap lists against what this sweep just captured** — the map's section *and* the
+  manifest's `known_upcoming`. This is the step that gets skipped even by people who remember Step 6
+  exists, because a gap entry reads as true forever: a sweep once captured four items its own gap
+  list went on telling the next sweep to go find, with the audit clean throughout. Remove what you
+  resolved (`manifest.py upcoming remove --match "..."`) and re-affirm the rest
+  (`manifest.py upcoming touch`); `gap-stale` reports entries nobody re-read.
+- Update **project facts** if a date, name, or constant changed — with a citation, since that
+  section is read *instead of* the corpus.
+- Update `UPDATE-PLAYBOOK.md` itself if the source's structure or URL patterns changed.
+
+`kb_audit.py` in Step 8 fails on a captured file that never made it into the map — and on an
+index row that disagrees with the document it points at — which is what makes this step
+enforceable rather than aspirational.
+
+## 7. Connection sweep
+
+Read the new material against what's already captured and record every real relationship
+(see `connections.md`). Do it now, in the same pass — connections spotted during capture are the
+ones you'll never re-spot later.
+
+**If this sweep re-captured a changed source, re-read the connections that cite it.** Links that
+still resolve are not evidence the claim still holds: a `contrasts` built on a distinction the
+source has since dropped goes on asserting itself, and nothing mechanical catches it because
+nothing is broken. Re-capturing an already-captured id stamps it, so `kb_audit.py` reports
+`connection-decay` for every connection citing that doc until `manifest.py reviewed ID` says they
+were re-read. `grep -l <doc-name> connections/*.md` is the whole procedure.
+
+## 8. Verify and report
+
+```bash
+python3 tools/kb_index.py --apply            # regenerate the index tables from the documents
+python3 tools/kb_audit.py                    # the whole checklist: index, orphans, frontmatter,
+                                             # links, sweep date, gap freshness, connections
+python3 tools/manifest.py diff scrape.json   # should now report nothing new
+```
+
+If `kb_index.py` reports `unparsed-row`, **don't run `--apply`** — it is telling you a row it
+can't read, and regenerating would drop whatever that row says. Fix the row first.
+
+Fix what the audit finds **now**, in this sweep. Warnings you carry forward are how a KB ends up
+untrustworthy one small thing at a time.
+
+Then report to the user, concretely: what was new, what got converted, what connections were
+added, what needs a manual step, and what's still outstanding (`manifest.py pending`,
+`manifest.py stats`).
+
+---
+
+## Re-checking for *changed* sources
+
+Live sources (web pages, shared docs, wikis) update in place. Periodically — or when something
+looks off — re-fetch a known source and compare against the stored conversion. Because
+connections live outside L2, re-converting is safe; just re-run `kb_audit.py` afterward, which
+will flag any anchor that a renamed heading broke.
+
+## Time-limited material
+
+Anything with a visible expiry — a prompt that rotates out, a posting, a page that resets each
+cycle — gets captured in the sweep where you **first see it**, not the next one. Material that
+disappears is gone permanently, and a gap you can never close is worse than one you can. If an
+item is announced but has no id yet, record it with `manifest.py upcoming add "..."` so the next
+sweep goes looking for it — and the sweep that finds it is the one that removes the entry.

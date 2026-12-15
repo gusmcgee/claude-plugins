@@ -1,0 +1,89 @@
+# Update Playbook — {{NAME}}
+
+**Trigger:** when the user says *"run an update"*, *"sync"*, *"grab the new stuff"*, or drops new
+material. Goal: keep this KB the single, current, authoritative source — catch every new item,
+convert it, and update all indexes, without being asked twice.
+
+Be proactive: if the user mentions or drops something new, run the relevant steps without waiting
+for the exact trigger phrase.
+
+---
+
+## Prerequisites
+TODO: what must be true before a sweep can run — logins, tools loaded, drives mounted, an API key,
+a browser session. Note any auth quirk you discover (e.g. a session that silently expires and needs
+one click to restore) so the next sweep doesn't rediscover it.
+
+## Step 1 — Enumerate the source
+TODO: exactly how to get a complete list of candidate items with stable ids from this project's
+source. Record the concrete command, selector, query, or API call — and any output-size limits that
+force chunked retrieval.
+
+Write the enumeration to a scratch file as JSON — `[{"id":..., "name":..., "type":...,
+"version":...}, ...]` — so Step 2 is mechanical.
+
+Include the **version token** for every item — this source's own "has it changed?" field (see
+`sources/manifest.json`'s `source_scheme` / `version_token`). TODO: name the concrete field here
+once you know it.
+
+## Step 2 — Diff against the manifest
+```
+python3 tools/manifest.py diff   /tmp/{{SLUG}}-scrape.json --mark-stale   # new + changed
+python3 tools/manifest.py import /tmp/{{SLUG}}-scrape.json                # park it all as pending
+```
+Every id printed is this sweep's work list. Don't hand-diff against prose — it drifts. `import`
+parks the whole list as `pending`, so anything you don't get to is a recorded gap, not a lost one.
+
+`diff` also reports **captured** items whose version token has moved — documents the KB holds that
+no longer match their source. `--mark-stale` records that as a re-capture queue in the manifest,
+so it shows up in `manifest.py pending` instead of depending on someone remembering. Re-capture
+each, then `manifest.py status ID captured --version NEW_TOKEN` to clear it.
+
+## Step 3 — Resolve each new item to its real content
+TODO: how listings map to actual artifacts for this source (redirects, landing pages, attachment
+URLs, record → file). Note format-specific gotchas as you hit them. Always capture the awkward ones
+rather than deferring them to a manual download.
+
+## Step 4 — Extract the text
+TODO: extraction method per format, and the chunking approach for documents that exceed limits.
+
+## Step 5 — Convert & file
+- Original → `sources/`, untouched.
+- Clean Markdown → the right content folder, following the document template.
+- Add a row to `sources/SOURCES.md` (file, type, id, canonical URL, access caveats).
+- Mark it captured, **with the version token you captured at**:
+  `python3 tools/manifest.py status ID captured --file path/to/file.md --version TOKEN`
+  (new id also needs `--name --type --category`; non-content gets `status ID skip --notes "why"`).
+
+Triage **every** id from Step 2. An untriaged id is an invisible gap.
+
+## Step 6 — Update the indexes (ALWAYS)
+- Write each new document's `covers:` frontmatter, then `python3 tools/kb_index.py --apply` to
+  regenerate `CLAUDE.md`'s index table. Never hand-edit a row — edit the document.
+- Refresh the known-gaps headline items and the sweep date.
+- Update project facts if something changed.
+- Update this playbook if the source's structure changed.
+
+## Step 7 — Connection sweep
+Scan the new material against what's captured; record each real relationship as
+`connections/<slug>.md` + a row in `connections/CONNECTIONS.md` + a spine line in `CLAUDE.md` if
+it's a major thread. Connections go only in KB-native files.
+
+## Step 8 — Verify & report
+```
+python3 tools/kb_index.py --apply                          # index rows from the documents
+python3 tools/kb_audit.py                                  # index, orphans, links, sweep date
+python3 tools/manifest.py diff /tmp/{{SLUG}}-scrape.json   # should report nothing new or changed
+python3 tools/manifest.py stats
+```
+Fix what the audit finds in this sweep — carried-forward warnings are how a KB goes stale one
+small thing at a time.
+
+Report: what was new, what was converted, what connections were added, what needs a manual step,
+what's still outstanding.
+
+---
+
+## Known specifics
+TODO: accumulate the hard-won details here — id quirks, release patterns, things that expire, known
+discrepancies between sources. This section is what makes the second sweep faster than the first.

@@ -1,0 +1,639 @@
+#!/usr/bin/env python3
+"""Health check for a Markdown knowledge base.
+
+The conventions in this skill name nine ways a KB rots. Most of them are
+detectable mechanically, and a rule nobody checks is a rule that stops being
+true. This script checks them and prints one finding per problem.
+
+Checks (E = error, W = warning):
+  E manifest-disk    captured item with no --file, or a claimed file that is missing
+  E index-stale      captured file never mentioned ANYWHERE in CLAUDE.md. Deliberately
+                     broad: it also covers docs the index generator skips. For "has a
+                     real Index row", see index-gen/missing-row — a file linked from
+                     prose elsewhere in the map passes this check but can still be
+                     missing from the table.
+  E connection-index connections/*.md with no row in connections/CONNECTIONS.md
+  E links            dangling links/anchors (delegates to check_links.py)
+  W orphan-doc       derived .md on disk that no manifest item points at
+  W scaffold-todo    TODO markers left in CLAUDE.md / UPDATE-PLAYBOOK.md / SOURCES.md / id_scheme
+  W sweep-date       no "Last full sweep:" line, or older than --max-age days
+  W frontmatter      derived doc with no YAML frontmatter block
+  W connection-form  connection file missing type: or naming fewer than two documents
+  W spine-missing    theme with >=3 connections that CLAUDE.md's spine never links
+  W verify-cause     verification-log row that records an outcome but no cause
+  W facts-cite       a "Project facts"-style bullet with no source citation
+  W gap-stale        a known-upcoming entry not re-checked since the last sweep
+  W connection-decay a connection citing a doc re-captured since anyone read it
+  E index-gen        doc on disk with no Index row, or a row pointing at nothing
+  W index-gen        Index row whose title/type/summary disagrees with the document
+
+Exit 0 clean, 1 if any error, 2 with --strict if any warning. Read-only.
+
+Usage:
+  kb_audit.py [ROOT] [--strict] [--max-age N] [--no-links] [--quiet] [--json]
+
+ROOT defaults to the KB root found by walking up from cwd for sources/manifest.json.
+Configure per project by adding an "audit" object to sources/manifest.json:
+  "audit": {
+    "content_dirs": ["units", "slides"],   # default: top-level dirs minus the non-content ones
+    "ignore": ["resources/scratch.md"],    # paths exempt from orphan/frontmatter checks
+    "map_file": "CLAUDE.md"                # where the index tables live
+  }
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from datetime import date, datetime
+from pathlib import Path
+
+# Layers that are KB-native or not corpus material: never expected in the manifest.
+NON_CONTENT = {
+    "sources", "connections", "my-work", "tools", "templates",
+    ".git", ".claude", ".github", "node_modules", "__pycache__", ".venv",
+}
+TODO_RE = re.compile(r"\bTODO\b")
+# A KB that documents its own scaffold marker shouldn't report itself: a `TODO`
+# inside backticks is prose about the marker, never an unfinished skeleton, which
+# writes TODO bare or quoted. Stripped before the scan rather than matched around.
+CODE_SPAN_RE = re.compile(r"`[^`]*`")
+VERIF_RE = re.compile(r"^#{2,3}\s*Verification log\s*$", re.MULTILINE | re.IGNORECASE)
+INDEX_SECTION_RE = re.compile(r"^##\s+Index\s*$", re.MULTILINE)
+# Any "<Something> facts" heading: Project/Key facts, but also a course KB's "Course facts"
+# or a legal KB's "Case facts". The crib sheet gets named after the corpus, not the tool.
+FACTS_RE = re.compile(r"^#{2,3}\s*(?:[A-Za-z][\w-]*\s+)?facts\s*$", re.MULTILINE | re.IGNORECASE)
+# A citation is *(Document → Section)*, a link into the corpus, or an explicit
+# statement that the fact is KB-native (a user decision, not a corpus claim).
+CITE_RE = re.compile(
+    r"\*\([^)]*→[^)]*\)\*"
+    r"|\]\([^)]+\.md[^)]*\)"
+    r"|\*\([^)]*(?:KB-native|user, \d{4}-\d{2}-\d{2})[^)]*\)\*"
+)
+NEXT_H2_RE = re.compile(r"^#{2}\s", re.MULTILINE)
+SWEEP_RE = re.compile(r"Last full sweep:\s*(\d{4}-\d{2}-\d{2})")
+FRONTMATTER_RE = re.compile(r"\A---\s*$", re.MULTILINE)
+THEMES_RE = re.compile(r"^themes:\s*\[(.*?)\]", re.MULTILINE)
+TYPE_RE = re.compile(r"^type:\s*(\S+)", re.MULTILINE)
+MD_LINK_RE = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)]+)\)")
+SKIP_FILE_RE = re.compile(r"^TEMPLATE-")
+
+
+def files_of(item: dict) -> list[str]:
+    """Every derived path an item claims: the primary "file" plus any "also"."""
+    out = [item["file"]] if item.get("file") else []
+    out += [f for f in (item.get("also") or []) if f]
+    return out
+
+
+class Findings:
+    def __init__(self) -> None:
+        self.rows: list[tuple[str, str, str]] = []
+
+    def add(self, sev: str, check: str, msg: str) -> None:
+        self.rows.append((sev, check, msg))
+
+    def errors(self) -> int:
+        return sum(1 for s, _, _ in self.rows if s == "E")
+
+    def warnings(self) -> int:
+        return sum(1 for s, _, _ in self.rows if s == "W")
+
+
+def find_root(explicit: str | None) -> Path:
+    if explicit:
+        return Path(explicit).expanduser().resolve()
+    start = Path.cwd()
+    for d in [start, *start.parents]:
+        if (d / "sources" / "manifest.json").exists():
+            return d
+    print("No sources/manifest.json found walking up from cwd. Pass ROOT.", file=sys.stderr)
+    raise SystemExit(2)
+
+
+def load_manifest(root: Path) -> dict:
+    with open(root / "sources" / "manifest.json", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def audit_cfg(data: dict) -> dict:
+    return data.get("audit") or {}
+
+
+def content_dirs(root: Path, cfg: dict) -> list[Path]:
+    if cfg.get("content_dirs"):
+        return [root / d for d in cfg["content_dirs"] if (root / d).is_dir()]
+    return [
+        d for d in sorted(root.iterdir())
+        if d.is_dir() and d.name not in NON_CONTENT and not d.name.startswith(".")
+    ]
+
+
+def derived_docs(root: Path, cfg: dict) -> list[Path]:
+    ignore = {(root / p).resolve() for p in cfg.get("ignore", [])}
+    out: list[Path] = []
+    for d in content_dirs(root, cfg):
+        for p in sorted(d.rglob("*.md")):
+            if p.resolve() in ignore or SKIP_FILE_RE.match(p.name):
+                continue
+            out.append(p)
+    return out
+
+
+def check_manifest_disk(root: Path, data: dict, f: Findings) -> None:
+    for i in data.get("items", []):
+        if i.get("status") != "captured":
+            continue
+        paths = files_of(i)
+        who = f"id={i.get('id')} ({i.get('name', '')})"
+        if not paths:
+            f.add("E", "manifest-disk", f"{who} is captured but records no file")
+        for rel in paths:
+            if not (root / rel).exists():
+                f.add("E", "manifest-disk", f"{who} -> {rel} (file missing)")
+
+
+def index_files(root: Path, cfg: dict) -> list[Path]:
+    """Every file that holds index rows: the map, plus any `audit.indexes` targets.
+
+    A corpus past ~100 docs splits its rows into per-folder INDEX.md files. Checking
+    only `map_file` then reports every one of them as unindexed, so the documented
+    growth path would look like a broken KB.
+    """
+    out = [root / (cfg.get("map_file") or "CLAUDE.md")]
+    for spec in cfg.get("indexes") or []:
+        p = root / (spec.get("file") or cfg.get("map_file") or "CLAUDE.md")
+        if p not in out:
+            out.append(p)
+    return out
+
+
+def check_index(root: Path, data: dict, cfg: dict, f: Findings) -> None:
+    files = index_files(root, cfg)
+    if not files[0].exists():
+        f.add("E", "index-stale", f"{files[0].name} not found — the KB has no map")
+        return
+    text = "\n".join(p.read_text(encoding="utf-8") for p in files if p.exists())
+
+    # Where a generated index owns a document, `index-gen` reports a missing row in
+    # richer terms, so reporting it twice is noise. index-stale keeps the cases
+    # index-gen cannot see: captured files outside the content dirs entirely.
+    generated = bool(cfg.get("indexes")) or bool(INDEX_SECTION_RE.search(text))
+    covered = {str(p.relative_to(root)) for p in derived_docs(root, cfg)} if generated else set()
+
+    for i in data.get("items", []):
+        if i.get("status") != "captured":
+            continue
+        for rel in files_of(i):
+            if not (root / rel).exists() or rel in text or rel in covered:
+                continue
+            where = files[0].name if len(files) == 1 else f"any of {len(files)} index files"
+            f.add(
+                "E", "index-stale",
+                f"{rel} is captured but never appears in {where} "
+                f"(id={i.get('id')}) — add an index row with a real 'covers…' summary",
+            )
+
+
+def check_orphans(root: Path, data: dict, cfg: dict, f: Findings) -> None:
+    claimed = {rel for i in data.get("items", []) for rel in files_of(i)}
+    for p in derived_docs(root, cfg):
+        rel = str(p.relative_to(root))
+        if rel not in claimed:
+            f.add(
+                "W", "orphan-doc",
+                f"{rel} is not pointed at by any manifest item — "
+                "record it (manifest.py status) or add it to audit.ignore",
+            )
+
+
+def check_frontmatter(root: Path, cfg: dict, f: Findings) -> None:
+    for p in derived_docs(root, cfg):
+        head = p.read_text(encoding="utf-8")[:400]
+        if not head.startswith("---"):
+            f.add("W", "frontmatter", f"{p.relative_to(root)} has no YAML frontmatter (provenance)")
+
+
+def check_todos(root: Path, data: dict, cfg: dict, f: Findings) -> None:
+    extra = [str(p.relative_to(root)) for p in index_files(root, cfg)[1:]]
+    for name in (cfg.get("map_file") or "CLAUDE.md", "UPDATE-PLAYBOOK.md",
+                 "sources/SOURCES.md", *extra):
+        p = root / name
+        if not p.exists():
+            f.add("W", "scaffold-todo", f"{name} is missing")
+            continue
+        hits = [
+            n for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+            if TODO_RE.search(CODE_SPAN_RE.sub("", line))
+        ]
+        if hits:
+            shown = ", ".join(str(h) for h in hits[:6]) + (" …" if len(hits) > 6 else "")
+            f.add("W", "scaffold-todo", f"{name} still has {len(hits)} TODO marker(s) at line(s) {shown}")
+    if TODO_RE.search(str(data.get("id_scheme", ""))):
+        f.add("W", "scaffold-todo", "manifest id_scheme is still a TODO — decide the stable id")
+    for field, why in (
+        ("source_scheme", "what kind of source this is (drive/git/http/file/doi/api)"),
+        ("version_token", "the source-native token that changes when the source changes"),
+    ):
+        if field in data and TODO_RE.search(str(data.get(field, ""))):
+            f.add("W", "scaffold-todo", f"manifest {field} is still a TODO — decide {why}")
+
+
+def check_sweep_date(root: Path, cfg: dict, max_age: int, f: Findings) -> None:
+    p = root / (cfg.get("map_file") or "CLAUDE.md")
+    if not p.exists():
+        return
+    m = SWEEP_RE.search(p.read_text(encoding="utf-8"))
+    if not m:
+        f.add("W", "sweep-date", f"no 'Last full sweep: YYYY-MM-DD' line in {p.name}")
+        return
+    try:
+        swept = datetime.strptime(m.group(1), "%Y-%m-%d").date()
+    except ValueError:
+        f.add("W", "sweep-date", f"unparseable sweep date {m.group(1)!r}")
+        return
+    age = (date.today() - swept).days
+    if age > max_age:
+        f.add("W", "sweep-date", f"last full sweep was {age} days ago ({swept}) — run an update")
+
+
+def check_gap_freshness(root: Path, data: dict, cfg: dict, max_age: int, f: Findings) -> None:
+    """A known-upcoming entry nobody has re-read since the last sweep.
+
+    Anti-drift rule 1 says prose gap lists drift, and this was the one rule with no
+    check behind it — which is exactly how it failed in practice: a sweep captured
+    four of the things the gap list was still telling the next sweep to go find, and
+    the audit stayed clean the whole time, because "not captured yet" is a sentence
+    that reads just as true the day after it stops being true.
+
+    Semantics can't be inferred from the prose, so the obligation is dated instead:
+    every entry carries `checked`, a sweep re-affirms them with
+    `manifest.py upcoming touch` (or removes the ones it just resolved), and an entry
+    older than the sweep that followed it is reported. The question becomes "did
+    anyone look?", which is answerable.
+    """
+    rows = data.get("known_upcoming") or []
+    if not rows:
+        return
+    mp = root / (cfg.get("map_file") or "CLAUDE.md")
+    swept = None
+    if mp.exists():
+        m = SWEEP_RE.search(mp.read_text(encoding="utf-8"))
+        if m:
+            try:
+                swept = datetime.strptime(m.group(1), "%Y-%m-%d").date()
+            except ValueError:
+                swept = None
+
+    for e in rows:
+        text = e if isinstance(e, str) else (e.get("text") or "")
+        stamp = "" if isinstance(e, str) else (e.get("checked") or "")
+        label = text[:70]
+        if not stamp:
+            f.add(
+                "W", "gap-stale",
+                f"known-upcoming “{label}” has never been re-checked — confirm it is still "
+                "true (`manifest.py upcoming touch`) or remove it",
+            )
+            continue
+        try:
+            checked = datetime.strptime(stamp, "%Y-%m-%d").date()
+        except ValueError:
+            f.add("W", "gap-stale", f"known-upcoming “{label}” has unparseable checked date {stamp!r}")
+            continue
+        if swept and checked < swept:
+            f.add(
+                "W", "gap-stale",
+                f"known-upcoming “{label}” was last re-checked {checked}, before the "
+                f"{swept} sweep — that sweep may already have captured it",
+            )
+        elif (date.today() - checked).days > max_age:
+            f.add(
+                "W", "gap-stale",
+                f"known-upcoming “{label}” unverified for {(date.today() - checked).days} days",
+            )
+
+
+def check_connections(root: Path, cfg: dict, f: Findings) -> None:
+    cdir = root / "connections"
+    index = cdir / "CONNECTIONS.md"
+    if not cdir.is_dir():
+        return
+    index_text = index.read_text(encoding="utf-8") if index.exists() else ""
+    if not index.exists():
+        f.add("E", "connection-index", "connections/CONNECTIONS.md is missing")
+
+    map_text = (root / (cfg.get("map_file") or "CLAUDE.md")).read_text(encoding="utf-8")
+    themes: dict[str, list[str]] = {}
+
+    for p in sorted(cdir.glob("*.md")):
+        if p.name == "CONNECTIONS.md" or SKIP_FILE_RE.match(p.name):
+            continue
+        text = p.read_text(encoding="utf-8")
+        if p.name not in index_text and p.stem not in index_text:
+            f.add("E", "connection-index", f"connections/{p.name} has no row in CONNECTIONS.md")
+        if not TYPE_RE.search(text):
+            f.add("W", "connection-form", f"connections/{p.name} has no `type:` in frontmatter")
+        endpoints = {
+            t.split("#")[0] for t in MD_LINK_RE.findall(text)
+            if t.split("#")[0].endswith(".md")
+        }
+        if len(endpoints) < 2:
+            f.add(
+                "W", "connection-form",
+                f"connections/{p.name} links {len(endpoints)} document(s) — "
+                "a connection names two endpoints",
+            )
+        tm = THEMES_RE.search(text)
+        if tm:
+            for t in (x.strip().strip("'\"") for x in tm.group(1).split(",")):
+                if t:
+                    themes.setdefault(t, []).append(p.name)
+
+    for theme, files in sorted(themes.items()):
+        if len(files) < 3:
+            continue
+        if not any(fn in map_text for fn in files):
+            f.add(
+                "W", "spine-missing",
+                f"theme '{theme}' has {len(files)} connections but no spine line in "
+                f"{(cfg.get('map_file') or 'CLAUDE.md')} — it has earned one",
+            )
+
+
+def check_connection_decay(root: Path, data: dict, cfg: dict, f: Findings) -> None:
+    """Connections citing a doc that has been re-captured since anyone read them.
+
+    connections/ is the only layer that can't be regenerated, and re-converting a
+    changed source deliberately doesn't touch it. The cost of that safety is this:
+    a `contrasts` resting on a distinction the source has since dropped goes on
+    asserting itself with both of its links resolving perfectly, so neither the link
+    checker nor anything else notices. A claim can rot without breaking.
+
+    Semantics aren't checkable, so the obligation is dated, exactly as with
+    known-upcoming entries: `manifest.py status ID captured` on an already-captured
+    item stamps `recaptured`, and `manifest.py reviewed ID` clears it once the
+    connections have actually been re-read.
+    """
+    conn = root / "connections"
+    if not conn.is_dir():
+        return
+    pending = {}
+    for i in data.get("items", []):
+        if i.get("recaptured"):
+            for rel in files_of(i):
+                pending[rel] = (i.get("id"), i["recaptured"])
+    if not pending:
+        return
+    for p in sorted(conn.glob("*.md")):
+        if p.name == "CONNECTIONS.md":
+            continue
+        text = p.read_text(encoding="utf-8")
+        for rel, (ident, when) in pending.items():
+            # The connection cites the doc by relative path, so its basename is
+            # what appears in the link.
+            if Path(rel).name not in text:
+                continue
+            f.add(
+                "W", "connection-decay",
+                f"connections/{p.name} cites {rel}, re-captured {when} (id={ident}) — re-read the "
+                "claim (the links still resolve either way), then `manifest.py reviewed "
+                f"{ident}`",
+            )
+
+
+def check_verification_log(root: Path, cfg: dict, f: Findings) -> None:
+    """A verification-log row without a cause is a war story, not machinery.
+
+    The individual miss is trivia; the *cause* is the reusable part and the easiest
+    to skip, which is exactly why it gets checked. A KB with no verification log at
+    all is not a finding — it may not have verified anything yet.
+    """
+    p = root / (cfg.get("map_file") or "CLAUDE.md")
+    if not p.exists():
+        return
+    text = p.read_text(encoding="utf-8")
+    m = VERIF_RE.search(text)
+    if not m:
+        return
+    section = text[m.end():]
+    nxt = NEXT_H2_RE.search(section)
+    if nxt:
+        section = section[: nxt.start()]
+
+    cause_col: int | None = None
+    claim_col = 1
+    for line in section.splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if cells and set("".join(cells)) <= set("-: "):
+            continue  # separator row
+        if cause_col is None:  # header row
+            lower = [c.lower() for c in cells]
+            cause_col = lower.index("cause") if "cause" in lower else len(cells) - 1
+            if "claim" in lower:
+                claim_col = lower.index("claim")
+            continue
+        if not any(cells):
+            continue  # empty placeholder row from the scaffold
+        cause = cells[cause_col] if cause_col < len(cells) else ""
+        if not cause or TODO_RE.search(cause):
+            claim = (cells[claim_col] if claim_col < len(cells) else "") or next(
+                (c for c in cells if c), ""
+            )
+            f.add(
+                "W", "verify-cause",
+                f"verification-log row \u201c{claim[:70]}\u201d records no cause — "
+                "the cause is the part that transfers to the next miss",
+            )
+
+
+def check_facts_citations(root: Path, cfg: dict, f: Findings) -> None:
+    """Every fact in the map's facts section names where it came from.
+
+    This section is read *instead of* the corpus — it short-circuits retrieval — so
+    an uncited fact that silently stops being true is unfalsifiable without
+    re-reading everything. Same rule the answers follow, applied to the crib sheet.
+    A bullet may also cite KB-native provenance (the user, a decision) as long as it
+    says so; what is not allowed is nothing at all.
+    """
+    p = root / (cfg.get("map_file") or "CLAUDE.md")
+    if not p.exists():
+        return
+    text = p.read_text(encoding="utf-8")
+    m = FACTS_RE.search(text)
+    if not m:
+        return
+    section = text[m.end():]
+    nxt = NEXT_H2_RE.search(section)
+    if nxt:
+        section = section[: nxt.start()]
+
+    # A bullet is its "- " line plus the indented continuation lines under it.
+    bullets: list[list[str]] = []
+    for line in section.splitlines():
+        if re.match(r"^\s*[-*]\s", line):
+            depth = len(line) - len(line.lstrip())
+            if depth == 0 or not bullets:
+                bullets.append([line])
+            else:
+                bullets[-1].append(line)  # sub-bullet: cited as part of its parent
+        elif bullets and line.startswith((" ", "\t")) and line.strip():
+            bullets[-1].append(line)
+        elif not line.strip():
+            continue
+    for b in bullets:
+        blob = " ".join(b)
+        if CITE_RE.search(blob):
+            continue
+        label = re.sub(r"^\s*[-*]\s*", "", b[0]).strip()
+        f.add(
+            "W", "facts-cite",
+            f"fact \u201c{label[:70]}\u201d cites nothing — name the document + section it "
+            "came from, or say plainly that it is KB-native",
+        )
+
+
+def _sibling_script(root: Path, name: str) -> Path | None:
+    """A helper script, preferring the KB's own copy over the skill's."""
+    for cand in (root / "tools" / name, root / "tools" / name.replace("_", "-"),
+                 Path(__file__).resolve().parent / name):
+        if cand.exists():
+            return cand
+    return None
+
+
+def check_generated_index(root: Path, f: Findings) -> None:
+    """Delegate the Index/disk comparison to kb_index.py, which owns that format.
+
+    Severity follows who can still be misled: a row pointing at nothing, or a
+    document the index never mentions, makes the map lie about what exists — error.
+    A title or summary that disagrees with its document is a warning: the file is
+    findable, the description is just stale.
+    """
+    script = _sibling_script(root, "kb_index.py")
+    if script is None:
+        return  # KB predates kb_index; kb_sync.py will add it
+    try:
+        r = subprocess.run(
+            [sys.executable, str(script), str(root), "--json"],
+            capture_output=True, text=True, timeout=120,
+        )
+    except (OSError, subprocess.SubprocessError) as e:  # pragma: no cover
+        f.add("W", "index-gen", f"could not run {script.name}: {e}")
+        return
+    if r.returncode == 2:  # no Index section / no map file — other checks cover that
+        return
+    try:
+        data = json.loads(r.stdout or "{}")
+    except json.JSONDecodeError:
+        f.add("W", "index-gen", f"{script.name} produced no usable output")
+        return
+    hard = {"missing-row", "dead-row"}
+    for item in data.get("findings", []):
+        sev = "E" if item.get("kind") in hard else "W"
+        f.add(sev, "index-gen", f"{item.get('path')}: {item.get('kind')} — {item.get('why')}")
+
+
+def check_links(root: Path, f: Findings) -> None:
+    script = Path(__file__).resolve().parent / "check_links.py"
+    local = root / "tools" / "check_links.py"
+    hyphen = root / "tools" / "check-links.py"
+    for cand in (local, hyphen, script):
+        if cand.exists():
+            script = cand
+            break
+    try:
+        r = subprocess.run(
+            [sys.executable, str(script), str(root)], capture_output=True, text=True, timeout=120
+        )
+    except (OSError, subprocess.SubprocessError) as e:  # pragma: no cover
+        f.add("W", "links", f"could not run {script.name}: {e}")
+        return
+    if r.returncode != 0:
+        for line in r.stdout.splitlines():
+            line = line.strip()
+            if line and not line.startswith("Dangling links"):
+                f.add("E", "links", line)
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument("root", nargs="?", help="KB root (default: search upward for sources/manifest.json)")
+    p.add_argument("--strict", action="store_true", help="exit non-zero on warnings too")
+    p.add_argument("--max-age", type=int, default=30, help="days before a sweep is stale (default 30)")
+    p.add_argument("--no-links", action="store_true", help="skip the link checker")
+    p.add_argument("--quiet", action="store_true", help="print only the summary line")
+    p.add_argument("--json", action="store_true", help="emit findings as JSON")
+    args = p.parse_args()
+
+    root = find_root(args.root)
+    data = load_manifest(root)
+    cfg = audit_cfg(data)
+    f = Findings()
+
+    check_manifest_disk(root, data, f)
+    check_index(root, data, cfg, f)
+    check_orphans(root, data, cfg, f)
+    check_frontmatter(root, cfg, f)
+    check_todos(root, data, cfg, f)
+    check_sweep_date(root, cfg, args.max_age, f)
+    check_gap_freshness(root, data, cfg, args.max_age, f)
+    check_connections(root, cfg, f)
+    check_connection_decay(root, data, cfg, f)
+    check_verification_log(root, cfg, f)
+    check_facts_citations(root, cfg, f)
+    check_generated_index(root, f)
+    if not args.no_links:
+        check_links(root, f)
+
+    counts: dict[str, int] = {}
+    for i in data.get("items", []):
+        counts[i.get("status", "?")] = counts.get(i.get("status", "?"), 0) + 1
+
+    if args.json:
+        print(json.dumps({
+            "root": str(root),
+            "errors": f.errors(),
+            "warnings": f.warnings(),
+            "manifest": counts,
+            "findings": [
+                {"severity": sev, "check": check, "message": msg} for sev, check, msg in f.rows
+            ],
+        }, indent=2))
+        if f.errors():
+            return 1
+        return 2 if (args.strict and f.warnings()) else 0
+
+    if not args.quiet:
+        if f.rows:
+            order = {"E": 0, "W": 1}
+            by_check: dict[str, list[tuple[str, str]]] = {}
+            for sev, check, msg in f.rows:
+                by_check.setdefault(check, []).append((sev, msg))
+            for check in sorted(by_check, key=lambda c: (order[by_check[c][0][0]], c)):
+                rows = by_check[check]
+                print(f"\n{rows[0][0]}  {check}  ({len(rows)})")
+                for sev, msg in rows:
+                    print(f"     {msg}")
+            print()
+        else:
+            print("No findings.\n")
+
+    tally = "  ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "empty"
+    print(f"{root.name}: {f.errors()} error(s), {f.warnings()} warning(s)  |  manifest: {tally}")
+    if f.errors():
+        return 1
+    if args.strict and f.warnings():
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
