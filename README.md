@@ -1,10 +1,11 @@
 # gooder-writing
 
-A Claude Code skill that writes as you. It drafts and edits in your own voice, checks each draft
+A Claude Code skill that writes as you. It drafts and edits in your own voice, checks its drafts
 with a judge that has never seen your profile, and gets better from what you actually send.
 
-> **Status:** design stage. Nothing is built yet. [DESIGN.md](DESIGN.md) is the spec the whole skill
-> gets built from, and a few decisions in it are still provisional.
+> **Status:** design stage. It will ship as a Claude Code plugin, and only the empty plugin skeleton
+> exists so far. [DESIGN.md](DESIGN.md) is the spec the whole skill gets built from, and a few
+> decisions in it are still provisional.
 
 ## One piece, start to finish
 
@@ -18,9 +19,9 @@ so your profile, your other skills and the conversation can't sway them.
 </picture>
 
 Solid lines happen every time. Dashed lines and boxes happen only sometimes (the audit only runs
-when you gave sources) or on a later piece. Steps 6 and 7 can loop once or twice within a fixed
-budget, and you get the best-scoring version, which isn't always the last one. The dashed line along
-the bottom is the whole point: what you send back shapes the next draft.
+when you gave sources) or on a later piece. Steps 6 and 7 can loop once, within a fixed budget, and
+you get the best-scoring version, which isn't always the last one. The dashed line along the bottom
+is the whole point: what you send back shapes the next draft.
 
 ## Three ways in
 
@@ -31,15 +32,15 @@ writing gets light touches. A piece written from scratch gets the full treatment
 | | Fast path | Refine | Ghostwrite |
 |---|---|---|---|
 | For example | a quick Slack reply or a commit message | "tighten my cover letter" | "write my landlord about the heat" |
-| Reads your profile | base voice and your sign-offs | yes | yes |
+| Reads your profile | base voice, the closest preset's and formality's notes, and your sign-offs | yes | yes |
 | Asks you questions | missing facts only | only what would change it | only what would change it |
 | Pulls your samples | no | yes | yes |
 | Voice rewrite pass | no | no | yes |
-| Source audit | no | only sentences it rewrote | only with sources you gave |
+| Source audit | no | only cited sentences it rewrote, with sources you gave | only with sources you gave |
 | Blind judge calls | 0 | 0 for light edits, else up to 3 | up to 3, or up to 5 at 300+ words |
 | Touches your own words | n/a | only what you asked | n/a |
 | Saves a draft and learns | no | yes | yes |
-| Where the result goes | the reply, in a block ready to copy | a saved copy, or the file itself if you named one | a saved copy you can send from |
+| Where the result goes | the reply, in a code block ready to copy, or the file itself if you named one | a saved copy, or the file itself if you named one | a saved copy you can send from, or the file itself if you named one |
 
 ## Your kinds of writing
 
@@ -57,8 +58,9 @@ that level of formality.
   <img alt="A grid of kinds of writing (email, message, essay) by formality (casual, neutral, formal). Work email, texts and essays each own some cells. An email to your roommate lands in the empty casual email cell, so its layout and sign-off come from the work email preset and its tone from all your casual writing." src="docs/img/presets-light.png">
 </picture>
 
-The counts are an example. A kind of writing gets its own preset once you've given it two pieces,
-and until then it borrows from the closest one. The skill says plainly when it has little to go on.
+The counts are an example. A kind of writing at one level of formality can become its own preset
+once you've given it two pieces, if you agree, and until then it borrows from the closest one. The
+skill says plainly when it has little to go on.
 
 ## The blind test
 
@@ -76,13 +78,13 @@ The scores are an example. The judge is told any number of the pieces might invo
 included) and nothing about your style. Long pieces get judged on one 800-word excerpt so each check
 stays small.
 
-When a draft doesn't pass, the judge points at phrases. Pushing text toward "sounds human" could just
-as easily push it toward a human who isn't you, so every suggested fix goes through two filters
+When a draft doesn't pass, the judge points at phrases. Pushing text toward "sounds human" could
+just as easily push it toward a human who isn't you, so every suggested fix goes through two filters
 first.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/fix-filter-dark.png">
-  <img alt="Judge flags phrases, the skill rewrites each one, then the refusal list drops fixes that invent a fact, cut a citation or make you hedgier or fancier, and the style guard drops fixes that add a word you never use, a phrase you banned, or flip your contractions. What survives is applied and re-judged if budget is left." src="docs/img/fix-filter-light.png">
+  <img alt="Judge flags phrases, the skill rewrites each one, then the refusal list drops fixes that invent a fact, cut a citation or make you hedgier or fancier, and the style guard drops fixes that add a filler, hedge or punctuation mark you never use, add a phrase you banned, or flip your contractions. What survives is applied and re-judged if budget is left." src="docs/img/fix-filter-light.png">
 </picture>
 
 The style guard measures against your own writing and only filters fixes. It never blocks a draft.
@@ -91,13 +93,17 @@ The style guard measures against your own writing and only filters fixes. It nev
 
 Paste back what you actually sent (or edit the saved draft file) and the skill compares it with what
 it showed you. Each change becomes a small typed note, like a word swap, a new sign-off, or a bigger
-move like cutting the opener or trimming a third. One edit could just be a mood, so a note only joins
-your voice once it shows up in two separate pieces to different people. Every update is a git commit,
-so any of it can be undone.
+move like cutting the opener or trimming a third. One edit could just be a mood, so a note only
+joins your voice once it shows up in two separate pieces to different people. Every update is a git
+commit, so any of it can be undone.
 
-Habits land where they belong. One you only show in work emails stays with work emails, one that
-shows up across your casual writing applies to casual writing, and one you show everywhere becomes
-part of your base voice.
+Habits land where they belong. A word habit you only show in work emails stays with work emails,
+one that shows up across your casual writing applies to casual writing, and one you show everywhere
+becomes part of your base voice. Structure habits (openers, sign-offs, length) always stay with the
+kind of writing they came from. If you want one everywhere, just tell it.
+
+Your profile (samples, voice notes, saved drafts) is its own private git repo in a folder you
+choose, `~/.claude/gooder-writing/` by default, so plugin updates and uninstalls never touch it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/learning-dark.png">
@@ -122,7 +128,7 @@ tells you.
   Got it: emails end "Thanks, G", formal emails end "Best regards, G".
 
 > no exclamation marks with my boss
-  Got it, for emails to your boss.
+  Got it, for anything you write to your boss.
 
 > what do you know about how I write?
   Your voice notes and character rules, in plain words.
@@ -143,9 +149,11 @@ written.
 3. It scans for hidden instructions and flags them.
 4. It tags each piece by kind, formality and audience.
 5. **You check** a grouped summary (who, what kind, how formal) and fix anything it got wrong.
-6. **You confirm** the presets, your name and sign-offs, and the character rules.
+6. **You confirm** the presets, their names and sign-offs (including the name you sign with), and
+   the character rules.
 7. It tests that the judge really starts with nothing.
-8. It writes one AI version of each preset to compare against.
+8. It writes one AI version of each preset with enough samples to compare against (smaller presets
+   borrow one).
 9. It writes voice notes, only where you differ from that AI version.
 10. It measures your style (sentence length, punctuation, contractions).
 11. It tells you what it still needs from you.
@@ -155,12 +163,12 @@ written.
 - **It writes how you write, never what you did.** Facts come from you. Anything missing gets asked
   for, or marked `[like this]` if you say to just write it.
 - **It never makes up something you did.** Filler is fine. "I spent a week on this" is not.
-- **Your edited version is final.** It changes your text only as far as you ask, and your small slips
-  stay.
-- **It won't trade quality for a better score.** No hedging, no extra deference, no fancier lines,
-  and it never cuts a citation to pass the judge.
-- **Only your own writing teaches it.** Samples teach style, never facts, and nothing it drafted ever
-  becomes a sample, however much you edited it.
+- **Your edited version is final.** It changes your text only as far as you ask, and your small
+  slips stay.
+- **It won't trade quality for a better score.** No more hedging or deference than you use, no
+  fancier lines, and it never cuts a citation to pass the judge.
+- **Only your own writing teaches it.** Samples teach style, never facts, and nothing it drafted
+  ever becomes a sample, however much you edited it.
 - **What you tell it beats what it guessed.** A rule you state outranks anything it learned or
   measured, and you can ask what it knows or make it forget.
 - **Your project's rules come first.** Rubrics, citation styles and style guides come from what you

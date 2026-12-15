@@ -78,11 +78,11 @@ def journey():
     B(1, 'prof', 'Voice notes', '1-2 samples')
     B(2, 'skill', 'Find gaps', 'what is missing')
     B(2, 'you', 'Answer', 'a few questions')
-    B(3, 'skill', 'Draft', 'tell catalog')
+    B(3, 'skill', 'Draft', 'and char check')
     B(4, 'iso', 'Audit', 'only if sources', 'b b-iso b-opt')
     B(5, 'iso', 'Blind judge', '3 unlabeled')
     B(6, 'skill', 'Filter fixes', 'keep it you')
-    B(7, 'skill', 'Char check', 'then save')
+    B(7, 'skill', 'Save', 'best version')
     B(7, 'prof', 'drafts/', 'every version')
     B(8, 'you', 'Get draft', 'ready to send')
     B(9, 'you', 'Paste back', 'what you sent')
@@ -163,7 +163,7 @@ def filt():
     W, H = 1000, 210
     f = Fig(W, H, 'f', 'Fixes pass through two filters before anything changes: the refusal list drops fixes that '
             'invent facts or things you did, cut citations, or make you hedgier or fancier; the style guard drops fixes '
-            'that add words you never use or phrases you banned, or flip your contractions. What survives is applied '
+            'that add a filler, hedge or punctuation mark you never use or a phrase you banned, or flip your contractions. What survives is applied '
             'and re-judged if budget is left.')
     y = 70
     f.box(90, y, 150, 60, 'b b-iso', 'Judge flags', 'up to 3 phrases')
@@ -176,7 +176,7 @@ def filt():
     f.path('M735,70 H789')
     f.box(880, y, 180, 60, 'b b-skill', 'Apply survivors', 're-judge if budget left')
     for x, lines in ((470, ['invents a fact or deed', 'cuts a citation', 'hedgier or fancier']),
-                     (660, ['a word you never use', 'a phrase you banned', 'flips your contractions'])):
+                     (660, ['adds a filler you never use', 'adds a phrase you banned', 'flips your contractions'])):
         f.path(f'M{x},100 V131')
         f.rect(x - 85, 132, 170, 82, 'b b-drop', rx=6)
         f.text(x - 72, 152, 'dropped if it', 'el', 'start')
@@ -548,7 +548,7 @@ ul.rules span {{ font-size: 14px; color: var(--muted); }}
     <div class="prose">
       <h2>How it learns</h2>
       <p>Paste back what you actually sent, or edit the saved draft file, and the skill compares it with what it showed you. Each change becomes a small, typed note: a word swap, a sign-off, or a bigger move like cutting the opener or trimming a third. One edit could be a mood, so a note only joins your voice once it shows up in two separate pieces to different people. Every update is a git commit, so any of it can be undone.</p>
-      <p>Habits land where they belong. One you only show in work emails stays with work emails; one you show in all your casual writing applies to casual writing; one you show everywhere becomes part of your base voice.</p>
+      <p>Habits land where they belong. A word habit you only show in work emails stays with work emails; one you show in all your casual writing applies to casual writing; one you show everywhere becomes part of your base voice. Structure habits (openers, sign-offs, length) always stay with the kind of writing they came from. If you want one everywhere, just tell it.</p>
     </div>
     <figure>
       <div class="frame">
