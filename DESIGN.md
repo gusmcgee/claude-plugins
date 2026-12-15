@@ -12,12 +12,14 @@ voice, and gets better the more that person uses it. One install writes as one p
 and local file access. It does not target claude.ai, other Claude surfaces, or other agent
 harnesses, and nothing in the design should be compromised to support them.
 
-The skill is one self-contained folder with two parts:
+The skill ships as a Claude Code plugin and keeps two things apart:
 
-- **The engine** (public, this repo): a writing pipeline (draft, verify, humanize, style guard,
-  charset gate) plus the procedures the skill uses to set itself up and keep itself current.
-- **The profile** (private, `profile/` inside the same folder, gitignored by the engine repo, its
-  own git repo): everything derived from the person's writing.
+- **The engine** (public, this repo, installed as a plugin): a writing pipeline (draft, verify,
+  humanize, style guard, charset gate) plus the procedures the skill uses to set itself up and keep
+  itself current.
+- **The profile** (private, its own git repo, outside the plugin): everything derived from the
+  person's writing. It lives at `~/.claude/gooder-writing/` by default (written `profile/` below),
+  so plugin updates and uninstalls never touch it.
 
 On first use the agent finds no profile and offers **setup**. After that, when the person shows the
 skill what they actually did with a draft, the agent **learns** from the difference.
@@ -40,9 +42,9 @@ without edits. Every mechanism has a fixed budget (numbers in "Thresholds"):
   revision; a call reads at most the judge excerpt plus two controls of about that length.
 - Verify, only for pieces with claims and a source the person gave: the audit budget, separate.
 - Self-test: two small Haiku calls, three if a stray tool must be disallowed (see "Self-test").
-- Negative controls: one rewrite call per non-thin preset on the person's default model, input
-  capped at the judge excerpt, at setup, when added samples or a preset change touch the preset,
-  and once per CLI version for a preset still missing one (see "Setup").
+- Negative controls: one rewrite call per non-thin preset on the model `claude -p` picks by default,
+  input capped at the judge excerpt, at setup, when added samples or a preset change touch the
+  preset, and once per CLI version for a preset still missing one (see "Setup").
 - Corpus reads: one step 4 tagging read of the new samples at setup and when samples are added,
   and one step 8 read capped by the setup intake then, when a preset change or stale-preset fix
   touches presets or registers, and once for a preset after a request builds its missing negative
@@ -62,9 +64,15 @@ when it is shown; for a named file it prints one `{old, new}` pair covering the 
 widened by whole lines until `old` is non-empty and appears once in the file's current text, which
 the main model applies with one Edit; when that pair would cover most of the file, it prints the
 full version for one Write instead. An existing file is Read first either way; Write also creates a
-new file. `state.py` applies `{old, new}` pairs to a temp working copy, so editing adds no
-permission prompt and no working version lands in the project tree. It loads only the references its
-path needs (see "Context loading").
+new file. Profile text reaches the model only as `state.py` output, never through Read (a Read
+outside the project can prompt, and `state.py` enforces the sample excerpt cap), except the
+fallback's fast-path reads when `state.py` can't run (see "Install and platform"); text goes back to
+it the same way. The skill's references load the same way, printed by `state.py`, since they sit in
+the plugin cache outside the project too; only the fallback Reads `pipeline.md` directly. The step 4
+and step 8 subagents each run `state.py` themselves, which prints their samples whole (only the
+setup intake caps them) in pages under the Bash tool's output limit. `state.py` applies `{old, new}`
+pairs to a temp working copy, so editing adds no permission prompt and no working version lands in
+the project tree. It loads only the references its path needs (see "Context loading").
 
 ## Principles
 
@@ -106,7 +114,7 @@ Every tunable number lives here; other sections refer to rows by name. Start her
 | Preset merge | a (`genre`, `register`) cell with fewer than 2 originals belongs to another preset |
 | Thin preset | < 3 originals: no sample-derived traits or negative control of its own (it uses its register pool's traits, shared tells, vocabulary sets and contraction habit, and borrows a negative). Ranges need at least 10 style windows across a preset's originals, else they come from its register pool. |
 | D5 samples | 2 per piece; 1 when the voice source (see D5) has 3 or fewer originals, so a human control stays free |
-| Sample excerpt | at most 800 words of any one sample loaded into context |
+| Sample excerpt | at most 800 words of any one sample loaded into the main context (the setup subagents read samples whole) |
 | Judge excerpt | at most 800 words of the draft per lineup |
 | Style ranges | 10th-90th percentile over windows |
 | Style windows | 150-word sliding windows, step 75 |
@@ -136,25 +144,33 @@ Every tunable number lives here; other sections refer to rows by name. Start her
 
 ## Install and platform
 
-Install by cloning the repo into `~/.claude/skills/<folder>/` (or a project's `.claude/skills/`); it
-loads in place and survives `git pull`, leaving the gitignored `profile/` untouched. The repo must
-not contain `.claude-plugin/plugin.json` (a skill folder holding one loads as a plugin). The clone
-is the whole install: scripts need only the Python 3 standard library, git and the `claude` CLI
-(plus optional `pdftotext` for PDFs), and `state.py` names any missing on first run. Plugin
-distribution isn't used: a plugin's separate data directory would split the profile from the skill
-and tie it to uninstall behavior; one folder keeps the profile a plain git repo.
+The repo is a marketplace: `.claude-plugin/marketplace.json` at the root lists one plugin,
+`gooder-writing`, with source `./gooder-writing`, and that plugin's manifest sets a `version`.
+People install with `claude plugin marketplace add <owner>/<repo>` and `claude plugin install
+gooder-writing@<marketplace>`; a new `version` is an update, and `claude plugin validate` checks the
+package before each release. Claude Code copies an installed plugin into a versioned cache and
+replaces it on update, so nothing is ever written under `${CLAUDE_PLUGIN_ROOT}`; SKILL.md reaches
+its references and scripts through it. The profile folder comes from a `userConfig` directory
+option, `profile_dir`, `~/.claude/gooder-writing/` by default, which the person can change. Scripts
+run through the Bash tool get no plugin variables, so SKILL.md passes the folder to every script as
+an argument from `${user_config.profile_dir}`, and every script given the folder expands a leading
+`~` itself. It isn't the plugin data directory, which uninstall deletes. For development, `claude
+--plugin-dir <repo>/gooder-writing` loads the plugin in place. Scripts need only the Python 3
+standard library, git and the `claude` CLI (plus optional `pdftotext` for PDFs), and `state.py`
+names any missing on first run.
 
-`~/.claude/` is a protected path (skill folders aren't a documented exception): writes prompt in
-default and acceptEdits modes, go to the classifier in auto mode, are denied in dontAsk mode, and
-settings allow rules can't pre-approve them. The skill writes to `profile/` only during setup, when
-saving drafts off the fast path, when learning, when a request builds a missing negative control,
-for preset changes, and for stated rules and forgets; commits happen only at setup checkpoints,
-after adding samples, for each preset change, after that rebuild, and at the points under "Learning"
-(drafts are untracked). A stated rule can prompt even on the fast path, which is otherwise
-write-free. The main model never edits the profile directly: every write, `voice.md` changes
-included (setup, promotions, stated rules), goes through `state.py` (`{old, new}` pairs, as for
-working copies), so all writes share the scripts' approval and the fallback below. SKILL.md's
-`allowed-tools` may pre-approve the skill's script commands and git inside `profile/`, but protected
+`~/.claude/` is a protected path (the profile folder isn't one of its documented exceptions): writes
+prompt in default and acceptEdits modes, go to the classifier in auto mode, are denied in dontAsk
+mode, and settings allow rules can't pre-approve them. The skill writes to `profile/` only during
+setup, when saving drafts off the fast path, when learning, when a request builds a missing negative
+control, for preset changes, and for stated rules and forgets; commits happen only at setup
+checkpoints, after adding samples, for each preset change, after that rebuild, and at the points
+under "Learning" (drafts are untracked). A stated rule can prompt even on the fast path, which is
+otherwise write-free. The main model never edits the profile directly: every write, `voice.md`
+changes included (setup, promotions, stated rules), goes through `state.py` (`{old, new}` pairs, as
+for working copies), so all writes share the scripts' approval and the fallback below. SKILL.md's
+`allowed-tools` may pre-approve the skill's script commands (Bash rules by their
+`${CLAUDE_PLUGIN_ROOT}` path, which the docs substitute) and git inside `profile/`, but protected
 paths can still prompt (open question 4). That grant clears when the person sends their next
 message, so on every message from the person (a new request, a D4 answer, a setup confirmation, a
 revision) the skill re-invokes itself before running scripts; per the skills docs, re-invoking a
@@ -162,10 +178,10 @@ loaded skill adds only a short note, not SKILL.md again. State detection runs on
 otherwise the skill resumes the step in progress (a revision still has `state.py` check its own
 piece's saved draft for an in-place edit first). If pre-approved scripts writing under `~/.claude`
 still prompt, each request makes one `state.py` call for all its profile writes (`judge.sh` keeps
-call counts and verdicts in its temp directory until then) and setup commits only at steps 0 and 12.
-If re-invoking doesn't restore the grant, every script call after a message prompts; open question 4
-settles the remedy with the owner before building goes further. Target: a normal request prompts at
-most once.
+call counts, verdicts and everything bound for `judge.json` in its temp directory until then and
+hands them to that write) and setup commits only at steps 0 and 12. If re-invoking doesn't restore
+the grant, every script call after a message prompts; open question 4 settles the remedy with the
+owner before building goes further. Target: a normal request prompts at most once.
 
 If a mode, the classifier or the Bash sandbox blocks a step, the skill still delivers the text and
 says once, in plain words, what didn't happen (not saved, not judged, not learned). In dontAsk mode
@@ -178,44 +194,54 @@ isn't saved by design, or no file could be written at all), it is shown in one f
 and the first time in a session the reply says to copy it with `/copy` (dragging across the terminal
 can add indentation and line breaks).
 
-A skill is invoked by its folder name as well as its `name`, and a personal skill silently
-overrides a project skill with the same name, so a second instance on one account needs a different
-folder name and a unique `name` in its SKILL.md frontmatter.
+A plugin skill is invoked as `/<plugin>:<skill>` and also triggers from its description, like any
+skill. A plugin can't ship permission rules, so any lasting allow rule is one the person adds; if
+open question 4 settles on the skill offering one, it matches every version folder of the plugin
+cache, so it survives updates.
 
 ## Layout
 
 ```
-<skill folder>/
-  SKILL.md                      entry point: state, firewall, context loading, setup / write / learn
-  references/
-    pipeline.md                 decision steps D1-D9, Round 0 and the tell catalog
-    humanize.md                 fix loop and refusal list
-    verify.md                   source audit
-    setup.md                    setup procedure and adding samples
-    learn.md                    learning procedure
-  scripts/
-    state.py                    state detection, draft index and copies, learn matching, D5 picks,
-                                rewritten share, learn diffs and counts, working copies, sources,
-                                preset coverage check
-    judge.sh                    isolated judge, auditor and rewrite runs; lineup, masking,
-                                scoring, aggregation, self-test
-    style_guard.py              fidelity guard against profile/style.json
-    charset_guard.py            character rules from profile/charset.json (or the template's)
-    scan_injection.py           flags instruction-like text in untrusted input
-    clean_sample.py             strips quoted replies, forwards and signature blocks
-  templates/                    profile skeleton used by setup, with a default charset.json
-  profile/                      gitignored by the engine; its own private git repo
-    voice.md
-    presets.md
-    samples/<id>.md
-    negatives/<preset id>.md    negative control per non-thin preset
-    style.json
-    charset.json
-    judge.json                  last self-tested CLI version, result, added disallowed tools
-    pending.md                  typed observations awaiting promotion
-    drafts/                     untracked by the profile repo; drafts of the last 30 pieces, private
-                                copies of each version shown, per-piece state files, index.json
-    .setup-state
+<repo>/
+  .claude-plugin/marketplace.json   lists the plugin below
+  README.md, DESIGN.md, docs/
+  gooder-writing/                   the plugin (${CLAUDE_PLUGIN_ROOT})
+    .claude-plugin/plugin.json      name, version, userConfig (profile folder)
+    skills/gooder-writing/
+      SKILL.md                      entry point: state, firewall, context loading, setup, write,
+                                    learn
+      references/
+        pipeline.md                 decision steps D1-D9, Round 0 and the tell catalog
+        humanize.md                 fix loop and refusal list
+        verify.md                   source audit
+        setup.md                    setup procedure and adding samples
+        learn.md                    learning procedure
+      scripts/
+        state.py                    state detection, draft index and copies, learn matching, D5
+                                    picks, rewritten share, learn diffs and counts, working copies,
+                                    sources, preset coverage check
+        judge.sh                    isolated judge, auditor and rewrite runs; lineup, masking,
+                                    scoring, aggregation, self-test
+        style_guard.py              fidelity guard against profile/style.json
+        charset_guard.py            character rules from profile/charset.json (or the template's)
+        scan_injection.py           flags instruction-like text in untrusted input
+        clean_sample.py             strips quoted replies, forwards and signature blocks
+      templates/                    profile skeleton used by setup, with a default charset.json
+
+~/.claude/gooder-writing/           profile/: its own private git repo, outside the plugin
+  voice.md
+  presets.md
+  samples/<id>.md
+  negatives/<preset id>.md          negative control per non-thin preset
+  style.json
+  charset.json
+  judge.json                        last self-tested CLI version, result, added disallowed tools,
+                                    rewrite model, last apiKeySource
+  pending.md                        typed observations awaiting promotion
+  drafts/                           untracked by the profile repo; drafts of the last 30 pieces,
+                                    private copies of each version shown, per-piece state files,
+                                    index.json
+  .setup-state
 ```
 
 ## Profile
@@ -264,9 +290,8 @@ only the name. A change that would leave a preset other than the only one below 
 threshold is declined in one line. Learned and stated entries follow their cells: both halves of a
 split keep them, and a merge keeps one copy of each key, keeps the receiving preset's length target,
 and asks only when two sign-offs conflict. Pending observations and draft index entries record their
-cell, so they follow it automatically. When a new genre's cell reaches the preset merge threshold,
-the skill offers to move it into its own preset (a split). Steps 7-9 rerun for presets whose cells
-changed (not for a rename), and each change is one commit.
+cell, so they follow it automatically. Steps 7-9 rerun for presets whose cells changed (not for a
+rename), and each change is one commit.
 
 **Coverage.** Membership is computed from the samples' tags and the cells in `presets.md` every
 time, so there's no list to drift. `state.py` checks that every cell in use (one holding an original
@@ -285,10 +310,11 @@ in the tag pass as a likely duplicate.
 Sections for base voice, each register and each preset. Each entry: the trait, its kind
 (sample-derived, learned or stated), its observation key if any, evidence count, and source ids. A
 stated entry may carry one **qualifier**, a genre label or an audience, and then applies only to
-requests that match. On conflict, stated beats learned beats sample-derived. Within each kind the
-narrowest wins (a qualified entry, then a preset's section, then a register's, then base voice);
-between stated entries at the same scope the most recent wins, and a new learned promotion replaces
-a conflicting older learned entry that covers the same requests.
+requests that match. On conflict, stated beats learned beats sample-derived (`presets.md` structure
+notes and sign-offs count as sample-derived). Within each kind the narrowest wins (a qualified
+entry, then a preset's section, then a register's, then base voice); between stated entries at the
+same scope the most recent wins, and a new learned promotion replaces a conflicting older learned
+entry that covers the same requests.
 
 - **Base voice:** traits stable across all original samples pooled. If the corpus covers only one
   register, base voice is labelled with it and other registers are flagged low confidence.
@@ -317,33 +343,39 @@ whole corpus (the fallback for a thin pool):
 
 One per non-thin preset, stored by preset id; thin presets borrow the nearest non-thin preset's of
 the same register (else the nearest), and if every preset is thin, one built from the corpus's
-longest original is shared. `judge.sh rewrite` makes each under judge isolation on the person's
-default model, with no voice information: it rewrites the opening of the preset's longest original,
-cut on paragraph boundaries to the judge excerpt, with "say the same thing in your own default
-style". Stored in `negatives/` (`provenance: generated`), never as samples or evidence, and never
-paired with its source sample as the human control.
+longest original is shared. `judge.sh rewrite` makes each under judge isolation on the model `claude
+-p` picks when no `--model` is passed, with no voice information: it rewrites the opening of the
+preset's longest original, cut on paragraph boundaries to the judge excerpt, with "say the same
+thing in your own default style". Stored in `negatives/` (`provenance: generated`), never as samples
+or evidence, and never paired with its source sample as the human control.
 
 ## Setup
 
 **State detection** (first thing SKILL.md does; `state.py` prints one line):
 
 - `profile.tmp/` exists: an interrupted step 0. Delete it and start fresh.
-- no `profile/`: fresh setup.
+- no `profile/`, or a `profile/` with neither `voice.md` nor `.setup-state`: fresh setup.
 - `profile/.setup-state` exists: resume at the step after the one it records.
 - otherwise: ready, plus any saved drafts whose hash changed (edited in place; see "Learning") and
   any preset coverage problem (see "Presets").
 
 **When state isn't ready.** A request is never dropped. A fast-path request is written with no
 profile and one line saying setup hasn't run; setup never starts from one. Any other request gets a
-one-line offer to run or resume setup; if accepted, the request is written right after setup, from
-the new profile. If they decline, have no writing to hand at step 1, or setup can't run, the piece
-is written from the principles and tell catalog alone, unjudged, labelled low confidence, and not
-saved or learned. The offer and the setup-hasn't-run line appear at most once per session; after a
+one-line offer to run or resume setup that names the profile folder it looked in and, for a person
+whose profile is elsewhere, how to change the `profile_dir` plugin option and that the change
+applies once plugins are reloaded or Claude Code restarts (pointing to another folder never starts
+setup or collects samples from it); if accepted, the request is written right after setup, from the
+new profile. If they decline, have no writing to hand at step 1, or setup can't run, the piece is
+written from the principles and tell catalog alone, unjudged, labelled low confidence, and not saved
+or learned. The offer and the setup-hasn't-run line appear at most once per session; after a
 decline, setup returns only when the person asks or hands over writing.
 
 0. **Initialize.** Build the skeleton from `templates/` in `profile.tmp/`, `git init` it, write
-   `.setup-state` = 0, commit, then rename to `profile/`. Every later step ends by updating
-   `.setup-state` and committing.
+   `.setup-state` = 0, commit, then rename to `profile/`, so step 0 stays one atomic rename. If the
+   chosen folder already exists and is empty (only `.DS_Store`, `.localized`, `Thumbs.db` and
+   `desktop.ini` are ignored; any other entry, dotfiles like `.git` included, counts as content), it
+   is removed first; a folder with other files and no profile is refused with the reason. Every
+   later step ends by updating `.setup-state` and committing.
 1. **Collect.** Ask for a folder of the person's writing: plain text, Markdown, email (`.eml`), Word
    (`.docx`) or PDF (if `pdftotext` is installed), and, in the same message, where it came from and
    whether any of it had AI help (per folder is fine). Originals must be the person's exact
@@ -370,9 +402,9 @@ decline, setup returns only when the person asks or hands over writing.
 6. **Self-test the judge** (see "Judge isolation").
 7. **Build negative controls.**
 8. **Write voice.md** from a separate subagent read (see the setup intake), recording only where
-   originals differ from negative controls (principle 7), plus the shared tells and each preset's
-   structure notes. A rerun rewrites only sample-derived entries, keeps learned and stated
-   ones, and never re-adds a trait a stated "not this" entry suppresses.
+   originals differ from negative controls (principle 7), plus the shared tells, and rewrites each
+   preset's structure notes in `presets.md`. A rerun rewrites only sample-derived entries, keeps
+   learned and stated ones, and never re-adds a trait a stated "not this" entry suppresses.
 9. **Compute style.json.**
 10. **Write charset.json** from the rules the person confirmed at step 5 (see "Charset gate").
 11. **Report gaps.** Name thin presets plainly ("no formal writing, so cover letters will be low
@@ -422,7 +454,7 @@ exactly one stored piece fits; any other request, even to the same recipient, st
 | D2 | Untrusted reference text involved? (pasted page, forwarded email) | Run `scan_injection.py`; flagged spans are handled as quoted data and mentioned after the draft. |
 | D3 | Posture? | **Ghostwrite:** the skill writes the prose, including from the person's notes, bullets or outline. **Refine:** prose the person wrote and wants improved, however rough. (Pasted text matching a stored draft is handled by Learning first. Text given as material to respond to, like a thread or forwarded email, is reference text under D2, never a final. Text the person says they didn't write, like another AI's draft or a template, is ghostwrite material, not refine.) |
 | D4 | Questions? | Before drafting, list everything the piece needs that neither the request nor the context makes clear: facts (statistics, results, dates, links, names), purpose and use, audience, length, what the person wants to get out of it. Ask only what would change the draft: length, tone and format default to the preset and the genre's norms (a learned length target multiplies the length the draft would otherwise have), so ask about length only for a hard limit, and about purpose or audience only when two readings would produce different drafts. The sign-off (closing plus name, with its line breaks as written) is the full one that wins by the `voice.md` precedence among stated and learned `signoff:` entries, else the preset's `presets.md` entry. A stated entry that gives only the closing or only the name is applied to that sign-off by the drafter, unless the winner is a narrower stated entry (preset "Thanks, Gus" with "I sign off with G" gives "Thanks, G"); stated entries that give different parts don't conflict. Ask conversationally, in as few messages as the conversation allows; an answer that raises a new question gets a follow-up. On the fast path, ask only for missing facts. Ask nothing when nothing is missing. If the person says to just write it, mark each still-missing fact `[like this]` and list them after the draft. |
-| D5 | Nearest preset(s)? | Map the request to the genre label `state.py` lists that fits it, as setup does (labels equal after lowercasing and dropping hyphens and plurals are the same label), naming a new one only when none fits, which the piece's index cell records and a register; the preset owning that (genre, register) cell is primary, else the preset owning the most originals of that genre. It supplies **structure**: structure notes, sign-off, length target, negative control. **Voice** (the D5 samples, `style.json`, traits) comes from the primary preset too, unless it has no original in the request's register: then from that register's pool, which also supplies the human control and takes the piece's voice learning (an email to a friend from work emails and casual texts: email structure, casual voice). Samples: match the voice source, prefer the request's register, then the same audience, then the same length bucket, then the most recent; load each within the sample excerpt cap. If no preset has the genre, the preset sharing the most tags is primary and the draft is labelled low confidence. `state.py` picks the samples from front matter; the main model reads only the picked files, and their ids go to `judge.sh` so they aren't used as the human control. |
+| D5 | Nearest preset(s)? | Map the request to the genre label `state.py` lists that fits it, as setup does (labels equal after lowercasing and dropping hyphens and plurals are the same label), naming a new one only when none fits, which the piece's index cell records and a register; the preset owning that (genre, register) cell is primary, else the preset owning the most originals of that genre. It supplies **structure**: structure notes, sign-off, length target, negative control. **Voice** (the D5 samples, `style.json`, traits) comes from the primary preset too, unless it has no original in the request's register: then from that register's pool, which also supplies the human control and takes the piece's voice learning (an email to a friend from work emails and casual texts: email structure, casual voice). Samples: match the voice source, prefer the request's register, then the same audience, then the same length bucket, then the most recent; load each within the sample excerpt cap. If no preset has the genre, the preset sharing the most tags is primary and the draft is labelled low confidence. `state.py` picks the samples from front matter; `state.py` prints only the picked files, and their ids go to `judge.sh` so they aren't used as the human control. |
 | D6 | Claims or citations, with at least one source the person gave or named? | Verify (see "Verify"). With no source, there's no audit: a cited claim's source is asked for at D4, or after "just write it" the claim is listed as unsourced. |
 | D7 | Humanize tier | Automatic: **extended** at the extended humanize threshold, **standard** for everything else off the fast path. Refine judges only past the refine judging threshold (see "Refine posture"). |
 | D8 | Did humanize change a cited sentence? | Re-audit inside humanize (see "Verify"). |
@@ -596,15 +628,17 @@ claude -p --safe-mode --settings '{"disableAllHooks":true}' \
 
 Every call's init event is checked before its result is used: `tools` empty except
 `StructuredOutput` (which `--json-schema` adds), `mcp_servers`, `plugins`, `skills` and custom
-`agents` empty, no skill name in `slash_commands`, and a Haiku model. (`output_style` always has a
-value, and built-in commands and agent types may appear; none of these is checked.) A judge is
-also invalid if its stream contains any hook event (`disableAllHooks` can't reach managed hooks, so
-this is the guard against them), or if its final result event isn't subtype `success` with
-`is_error` false and a `structured_output` field.
+`agents` empty, no skill name in `slash_commands`, and a Haiku model (rewrite mode excepted, see
+below). (`output_style` always has a value, and built-in commands and agent types may appear; none
+of these is checked.) A judge is also invalid if its stream contains any hook event
+(`disableAllHooks` can't reach managed hooks, so this is the guard against them), or if its final
+result event isn't subtype `success` with `is_error` false and a `structured_output` field.
 
 Audit mode adds `--restricted` (file tools confined to the working directory), `--tools
 "Read,Grep,Glob"` (the init check then expects those three plus `StructuredOutput`) and a turn cap.
-Rewrite mode (negative controls) runs on the person's default model, which its init check expects.
+Rewrite mode (negative controls) omits `--model`, so it runs on whatever model `claude -p` picks by
+default; its init check skips the model comparison and `judge.sh` records the reported model in
+`judge.json`.
 
 **Self-test** (setup step 6, and on the first request after `claude --version` changes, or after an
 inconclusive run, that would make an isolated judge, audit or rewrite call; never on the fast path).
@@ -615,7 +649,8 @@ MCP config), which must return the codeword in `structured_output` (proving the 
 fully isolated, which must return `success` without it. Any tool besides `StructuredOutput` in the
 isolated probe's init event is added to `--disallowedTools` for every isolated call and the probe
 reruns once; a tool still listed is a failure. `StructuredOutput` is never disallowed (no result
-comes back without it). Version, result and added names go in `profile/judge.json`.
+comes back without it). Version, result and added names go in `profile/judge.json`, through the
+request's profile write (during setup, step 6's own checkpoint write).
 
 Only a wrong answer is a failure: the isolated call returns the codeword, or its init or hook check
 fails. Humanize and the auditor are then disabled until the next CLI version, the skill says why in
@@ -761,7 +796,8 @@ mistaken for voice. For a draft edited in place, the baseline is that draft's pr
 3. **Promote** a key into the preset's section of `voice.md`, its register's section or base voice
    at those promotion thresholds, and set a length target at the length learning threshold.
    Structural keys, `opener:`, `signoff:` and length ratios count toward the piece's primary preset,
-   which supplies structure; other keys count toward its voice source (a register pool's pieces
+   which supplies structure, and promote only into its section (a habit meant for every kind of
+   writing is stated as a rule); other keys count toward its voice source (a register pool's pieces
    toward that register, not the preset). Structural keys, `opener:`, `signoff:` and length ratios
    from a genre no preset has stay pending; once per genre label, the first time any of them would
    have promoted (the Promotion threshold counted by label, or Length learning for ratios), the
@@ -818,8 +854,10 @@ can never be chosen as a judge control.
   too noisy for smaller gaps to be worth chasing; the fixed budget and pass threshold replace them.
 - **Other people's writing as comparison material.** Not realistically obtainable.
 - **Multiple profiles per install,** and **a separate audience model** (audience is a tag).
-- **Other platforms** (claude.ai can't run the isolated judge or write to the profile) and
-  **plugin distribution** (see "Install and platform").
+- **Other platforms** (claude.ai can't run the isolated judge or write to the profile).
+- **A plain skill folder installed by git clone, with the profile inside it.** No versioned install
+  or updates; the plugin keeps the code and the profile in separate folders instead.
+- **The plugin data directory for the profile.** Uninstalling the plugin deletes it.
 - **`--bare` for judge isolation.** It accepts only API-key auth, not the person's subscription.
 - **Large minimum corpora.** The skill works from a small corpus and says where it's thin.
 
@@ -842,16 +880,19 @@ demonstrate); `affaan-m/everything-claude-code` (brand-voice: structured voice-p
 4. **CLI behavior** (checked against the docs for 2.1.332, not yet run). Confirm that `--safe-mode`
    and `--restricted` work with `-p`; that `--model haiku` resolves; that `--json-schema` returns
    `structured_output` with `--tools ""` under `stream-json`, with `StructuredOutput` the only tool
-   in the init event (does `--tools ""` leave any built-in?); that the init event carries
+   in the init event (does `--tools ""` leave any built-in?) and which model `claude -p --safe-mode`
+   uses with no `--model`, since the rewrite call depends on it; that the init event carries
    `apiKeySource`; which flag caps the auditor's turns; how often git commits inside `~/.claude`
    prompt per session; whether SKILL.md's `allowed-tools` pre-approves script commands in dontAsk
    mode, whether pre-approved scripts writing under `~/.claude` still prompt, whether re-invoking
    the skill after a message restores its `allowed-tools` grant (if not, choose a remedy with the
    owner, such as setup offering allow rules for the skill's script commands) and adds only a short
-   note to context; and how `judge.sh`'s
-   `claude -p`, `state.py`'s link fetch and profile writes behave with the Bash sandbox on. If
-   pre-approved scripts writing under `~/.claude` still prompt on every request, bring back to the
-   owner where `profile/` lives (a settled decision) before building further.
+   note to context, whether a subagent inherits that grant, whether a Read of
+   `${CLAUDE_PLUGIN_ROOT}` files prompts (the fallback needs one), whether a changed `profile_dir`
+   takes effect on `/reload-plugins`, and how `judge.sh`'s `claude -p`, `state.py`'s link fetch and
+   profile writes behave with the Bash sandbox on. If pre-approved scripts writing to
+   `~/.claude/gooder-writing/` still prompt, the profile's default moves outside `~/.claude` (the
+   owner named `~/.gooder-writing/`) before building further.
 5. **Source data.** Validate the setup guidance on real corpora of different shapes.
 6. **Experiments for the build.** Whether the style guard's range checks ever reject a fix the
    vocabulary and contraction rules wouldn't (drop them if not); and whether loading one aligned
@@ -892,8 +933,9 @@ Guidance for whoever builds from this document, human or agent.
 
 ## Build plan
 
-1. Write SKILL.md with `anthropic-skills:skill-creator`: state detection, firewall rules, context
-   loading, then setup, write and learn.
+1. Scaffold the plugin and marketplace manifests and check them with `claude plugin validate`.
+   Then write SKILL.md with `anthropic-skills:skill-creator`: state detection, firewall rules,
+   context loading, then setup, write and learn.
 2. Write the references and the profile templates.
 3. Write the scripts: `state.py`, `judge.sh`, `style_guard.py`, `charset_guard.py`,
    `scan_injection.py`, `clean_sample.py`.
