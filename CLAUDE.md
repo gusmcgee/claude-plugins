@@ -1,0 +1,55 @@
+# gooder-writing
+
+A Claude Code plugin that ships one skill: it writes in its installer's own voice and learns from
+their edits. Nothing is built yet. The repo holds the design, the README and its diagrams.
+
+## Source of truth
+
+- `DESIGN.md` is the spec everything gets built from. Read it before changing anything. Its
+  "Working on this project" section says which calls to make yourself and which to bring to the
+  owner.
+- When a decision changes, update the section of `DESIGN.md` it belongs to in the same change.
+- Any meaningful change to `DESIGN.md` goes through a review round before it counts as settled.
+  A round is independent reviewers on design consistency, Claude Code platform claims (checked
+  against current docs with the claude-code-guide agent), the person's experience and runtime cost,
+  plus a build dry run. Merge duplicate findings, verify the survivors, then check the fixes the
+  same way until a pass comes back clean. Typo-level edits are exempt.
+- Bring big-picture decisions (what the person sees, runtime cost, a settled decision) to the owner
+  in plain words with a concrete example. Make low-level calls yourself.
+- Don't start implementation until the owner has agreed the implementation strategy and said go.
+
+## Layout today
+
+- `DESIGN.md`, `README.md`, `docs/img/` (README diagrams, light and dark).
+- `docs/explainer/`: `build.py` generates the explainer page, `render.py` rebuilds `page.html`
+  and the README images from it. Change the diagrams there, never by editing the PNGs.
+- `NOTES.md` is private and gitignored (owner notes, task stack, review notes). Never commit it.
+- The planned plugin layout (`gooder-writing/` plugin folder, `.claude-plugin/marketplace.json` at
+  the root) is under "Layout" in `DESIGN.md`.
+
+## Commands
+
+- `python3 docs/explainer/render.py`: rebuild the explainer page and README images (needs Chrome).
+- `claude plugin validate --strict ./gooder-writing`: check the plugin before every release.
+- `claude --plugin-dir ./gooder-writing`: run the plugin in place while developing.
+
+## Development tools
+
+These are for building only. The shipped plugin never depends on another skill or plugin.
+
+- `anthropic-skills:skill-creator` for `SKILL.md`, the references and the skill evals.
+- `plugin-dev` for the manifest, marketplace entry, `userConfig` and hooks. Skip its
+  `skill-development` skill so skill-creator stays the one guide for the skill.
+- pyright (through the `pyright-lsp` plugin) to type-check the Python scripts.
+
+## Rules that aren't obvious from the code
+
+- Scripts use only the Python 3 standard library, plus git and the `claude` CLI.
+- Never write state under `${CLAUDE_PLUGIN_ROOT}`. Updates replace it. The profile lives in its
+  own git repo at `~/.claude/gooder-writing/` by default.
+- Keyboard characters only in docs and code: no em dashes, curly quotes or arrows. Leave the
+  existing ones alone (the `≥`/`≤` in the Thresholds table, the `—`-style escapes in the
+  `charset.json` example).
+- `DESIGN.md` prose wraps at 100 columns. Table rows stay on one line, since a line break inside a
+  row breaks the table.
+- Prose written as the owner (README, release notes) goes through the gus-writing skill.
