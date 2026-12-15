@@ -469,7 +469,7 @@ ul.rules span {{ font-size: 14px; color: var(--muted); }}
     <div class="facts">
       <span><b>You see</b> questions when something is missing, then the draft</span>
       <span><b>Judge calls</b> 0 to 5 per piece</span>
-      <span><b>Your profile</b> a private git repo inside the skill folder</span>
+      <span><b>Your profile</b> a private git repo in its own folder, never touched by updates</span>
     </div>
   </header>
 
@@ -591,7 +591,7 @@ ul.rules span {{ font-size: 14px; color: var(--muted); }}
     </ul>
   </section>
 
-  <p class="status">Built from the final DESIGN.md of December 15, 2026, after eight review rounds and follow-up checks. Five decisions are still provisional, and nothing is built yet.</p>
+  <p class="status">Built from DESIGN.md as of December 15, 2026, after nine review rounds and follow-up checks. It ships as a Claude Code plugin; five decisions are still provisional, and nothing is built yet.</p>
 </main>
 '''
 
