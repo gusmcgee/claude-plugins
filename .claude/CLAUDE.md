@@ -13,7 +13,9 @@ their edits. Nothing is built yet. The repo holds the design, the README and its
   A round is independent reviewers on design consistency, Claude Code platform claims (checked
   against current docs with the claude-code-guide agent), the person's experience and runtime cost,
   plus a build dry run. Merge duplicate findings, verify the survivors, then check the fixes the
-  same way until a pass comes back clean. Typo-level edits are exempt.
+  same way until a pass comes back clean. Typo-level edits are exempt. The `design-review`
+  workflow (`.claude/workflows/design-review.js`, args `{"round": N}`) runs one full round; keep its
+  settled-decisions list current when a decision changes.
 - Bring big-picture decisions (what the person sees, runtime cost, a settled decision) to the owner
   in plain words with a concrete example. Make low-level calls yourself.
 - Don't start implementation until the owner has agreed the implementation strategy and said go.
