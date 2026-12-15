@@ -24,12 +24,15 @@ their edits. Nothing is built yet. The repo holds the design, the README and its
 - `docs/explainer/`: `build.py` generates the explainer page, `render.py` rebuilds `page.html`
   and the README images from it. Change the diagrams there, never by editing the PNGs.
 - `NOTES.md` is private and gitignored (owner notes, task stack, review notes). Never commit it.
-- The planned plugin layout (`gooder-writing/` plugin folder, `.claude-plugin/marketplace.json` at
-  the root) is under "Layout" in `DESIGN.md`.
+- `.claude-plugin/marketplace.json` lists the plugin; `gooder-writing/` is the plugin
+  (`.claude-plugin/plugin.json` holds the version and the `profile_dir` setting). The skill folder
+  `gooder-writing/skills/gooder-writing/` is scaffolded but has no `SKILL.md` yet. The full
+  planned layout is under "Layout" in `DESIGN.md`.
 
 ## Commands
 
 - `python3 docs/explainer/render.py`: rebuild the explainer page and README images (needs Chrome).
+- `claude plugin validate --strict .`: check the marketplace listing.
 - `claude plugin validate --strict ./gooder-writing`: check the plugin before every release.
 - `claude --plugin-dir ./gooder-writing`: run the plugin in place while developing.
 

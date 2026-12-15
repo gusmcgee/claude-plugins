@@ -1,0 +1,17 @@
+{
+  "name": "gooder-writing",
+  "version": "0.1.0",
+  "description": "Drafts and edits in your own voice, checks each draft with a blind judge, and learns from what you send",
+  "author": {
+    "name": "gusmcgee"
+  },
+  "repository": "https://github.com/gusmcgee/gooder-writing",
+  "userConfig": {
+    "profile_dir": {
+      "type": "directory",
+      "title": "Profile folder",
+      "description": "Where your private profile lives: your writing samples, voice notes and saved drafts, kept as their own git repo. Plugin updates and uninstalls never touch it.",
+      "default": "~/.claude/gooder-writing"
+    }
+  }
+}
