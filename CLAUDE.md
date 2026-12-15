@@ -21,8 +21,11 @@ their edits. Nothing is built yet. The repo holds the design, the README and its
 ## Layout today
 
 - `DESIGN.md`, `README.md`, `docs/img/` (README diagrams, light and dark).
-- `docs/explainer/`: `build.py` generates the explainer page, `render.py` rebuilds `page.html`
-  and the README images from it. Change the diagrams there, never by editing the PNGs.
+- `README.md` is the reader-facing explanation. Keep it consistent with `DESIGN.md` whenever the
+  design changes.
+- `docs/explainer/`: `build.py` holds the diagrams and `render.py` rebuilds the README images from
+  it. Change the diagrams there, never by editing the PNGs. `render.py` also writes `page.html`, an
+  older explainer page that is no longer maintained.
 - `NOTES.md` is private and gitignored (owner notes, task stack, review notes). Never commit it.
 - `.claude-plugin/marketplace.json` lists the plugin; `gooder-writing/` is the plugin
   (`.claude-plugin/plugin.json` holds the version and the `profile_dir` setting). The skill folder
