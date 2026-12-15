@@ -223,7 +223,7 @@ own schedule. Only the version token answers the question.
 
 ## Scripts
 
-All of them are copied into a KB's `tools/` at init, so a KB works without the skill installed.
+All but `kb_init.py` are copied into a KB's `tools/` at init, so a KB works without the skill installed.
 
 | Script | Does |
 |---|---|
