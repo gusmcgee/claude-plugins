@@ -126,7 +126,7 @@ These are the failure modes that actually kill knowledge bases, in order of how 
 12. **Copied tools rot.** Each KB owns copies of these scripts, which is what makes it portable and
    what makes it go stale. `python3 tools/kb_sync.py` reports the drift; `--apply` refreshes. It
    resolves the skill **vendored-first** — `<kb-root>/.claude/skills/knowledge-base/`, then
-   `$KB_SKILL_DIR`, then `~/.claude/` — so a cloned KB upgrades from the copy that travels with
+   `$KB_SKILL_DIR`, then `~/.claude/skills/`, then the plugin install — so a cloned KB upgrades from the copy that travels with
    it rather than from an install the cloner doesn't have.
    **Never fix a KB's needs by editing its copy** — the next sync overwrites it. Put the change in
    the skill, or in `manifest.json` config where the script already reads one.

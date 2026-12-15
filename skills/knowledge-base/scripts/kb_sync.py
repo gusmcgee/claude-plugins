@@ -15,6 +15,7 @@ The skill is resolved in this order, first hit wins:
   2. <kb-root>/.claude/skills/knowledge-base/   (vendored — travels with the KB)
   3. $KB_SKILL_DIR
   4. ~/.claude/skills/knowledge-base/           (personal install)
+  5. ~/.claude/plugins/cache/*/knowledge-base/   (plugin install, newest version)
 
 Vendored first, deliberately: a KB that someone clones has no personal install to
 sync from, and a KB that ships its own skill should upgrade from the copy that
@@ -39,6 +40,7 @@ import sys
 from pathlib import Path
 
 HOME_SKILL = Path.home() / ".claude" / "skills" / "knowledge-base"
+PLUGIN_CACHE = Path.home() / ".claude" / "plugins" / "cache"
 VENDORED = Path(".claude") / "skills" / "knowledge-base"
 SCRIPTS = ("manifest.py", "check_links.py", "kb_audit.py", "kb_index.py", "kb_scan.py",
            "kb_sync.py")
@@ -55,8 +57,19 @@ def find_root(explicit: str | None) -> Path:
     raise SystemExit(2)
 
 
+def plugin_skill() -> Path | None:
+    """The skill inside the most recently installed version of the knowledge-base plugin.
+
+    Old versions can linger in the cache next to the current one, so newest wins.
+    """
+    found = PLUGIN_CACHE.glob("*/knowledge-base/*/skills/knowledge-base")
+    found = [p for p in found if (p / "scripts").is_dir()]
+    return max(found, key=lambda p: p.parent.parent.stat().st_mtime) if found else None
+
+
 def skill_dir(explicit: str | None, root: Path) -> tuple[Path, str]:
-    """Locate the skill: explicit -> vendored in the KB -> $KB_SKILL_DIR -> personal install.
+    """Locate the skill: explicit -> vendored in the KB -> $KB_SKILL_DIR -> personal
+    install -> plugin install.
 
     Vendored beats personal because a cloned KB has no ~/.claude to sync from, and a
     KB that carries its own skill should upgrade from the copy that travels with it.
@@ -69,6 +82,10 @@ def skill_dir(explicit: str | None, root: Path) -> tuple[Path, str]:
         if os.environ.get("KB_SKILL_DIR"):
             candidates.append((Path(os.environ["KB_SKILL_DIR"]).expanduser(), "$KB_SKILL_DIR"))
         candidates.append((HOME_SKILL, "personal install"))
+        candidates.append(
+            (plugin_skill() or PLUGIN_CACHE / "*" / "knowledge-base" / "*" / "skills" / "knowledge-base",
+             "plugin install")
+        )
 
     for p, origin in candidates:
         if (p / "scripts").is_dir():
@@ -98,7 +115,8 @@ def main() -> int:
     ap.add_argument("--root", help="KB root (default: search upward)")
     ap.add_argument(
         "--skill-dir",
-        help="skill location (default: vendored in the KB, then $KB_SKILL_DIR, then ~/.claude)",
+        help="skill location (default: vendored in the KB, then $KB_SKILL_DIR, then ~/.claude, "
+        "then the plugin install)",
     )
     ap.add_argument("--apply", action="store_true", help="overwrite the KB's copies")
     ap.add_argument("--reverse", action="store_true", help="diff local against skill, don't write")

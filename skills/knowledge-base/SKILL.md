@@ -233,7 +233,7 @@ All of them are copied into a KB's `tools/` at init, so a KB works without the s
 | `kb_index.py` | Generates the index tables from the documents' own frontmatter (`title`/`short_title`, `type`, `covers`). One folder-grouped `## Index` by default; `audit.indexes` declares several, each scoped to its own `dirs` and keyed on any frontmatter field. Reads existing rows **by header**, so adopting a hand-written table of any shape preserves its summaries. Default run reports drift and exits non-zero; `--apply` rewrites. Folded into `kb_audit.py`. |
 | `kb_audit.py` | Whole-KB health check: stale index rows, orphan docs, missing frontmatter, unfilled TODOs, stale sweep date, gap entries nobody re-read since the last sweep, unindexed connections, themes owed a spine line, verification-log rows with no cause, connections citing a re-captured doc nobody re-read, an Index that disagrees with the documents, uncited facts in the map, dead links. `--strict`, `--json`. |
 | `check_links.py` | Link/anchor linter on its own (folded into `kb_audit.py`). |
-| `kb_sync.py` | Refreshes a KB's `tools/` from the skill, resolved **vendored-first**: `<kb-root>/.claude/skills/knowledge-base/`, then `$KB_SKILL_DIR`, then `~/.claude/`. The copies are what make a KB portable; this is what stops them rotting. |
+| `kb_sync.py` | Refreshes a KB's `tools/` from the skill, resolved **vendored-first**: `<kb-root>/.claude/skills/knowledge-base/`, then `$KB_SKILL_DIR`, then `~/.claude/skills/`, then the plugin install. The copies are what make a KB portable; this is what stops them rotting. |
 
 **A KB built last year runs last year's tools.** That's the price of copying them in, and
 `kb_sync.py` is how it's paid. A KB that travels (a repo others clone) should **vendor the skill**
