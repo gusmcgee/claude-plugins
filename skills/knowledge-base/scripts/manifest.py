@@ -217,7 +217,7 @@ def cmd_import(data: dict, path: Path, args: argparse.Namespace) -> int:
         if not sid or sid in known:
             continue
         known.add(sid)
-        entry = {f: "" for f in FIELDS}
+        entry: dict[str, object] = {f: "" for f in FIELDS}
         entry["id"] = sid
         entry["name"] = s_.get("name") or ""
         entry["type"] = s_.get("type") or ""

@@ -285,7 +285,7 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
             "covers": at("covers"),
             "cells": cells,
         })
-    return rows, ((first, last) if first is not None else None)
+    return rows, ((first, last) if first is not None and last is not None else None)
 
 
 def escape(cell: str) -> str:
