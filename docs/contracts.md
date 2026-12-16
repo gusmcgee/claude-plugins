@@ -289,7 +289,7 @@ dropped or skipped (a skipped one's reason says so).
 | Command | Options | Prints |
 |---|---|---|
 | `detect` | | `{"state": "fresh"\|"resume"\|"ready", "resume_step": int\|null, "cleaned_tmp": bool, "edited_drafts": [version ids], "missing_tools": [names], "self_test_due": bool, "allow_rule": bool\|null, "queue": int}` |
-| `refs print NAME` | `pipeline`, `humanize`, `verify`, `setup`, `learn` | *text* |
+| `refs print NAME` | `pipeline`, `humanize`, `verify`, `setup`, `learn`, `rules` | *text* |
 | `setup init` | | `{"profile": path}` (step 0; refuses a non-empty folder with `refused`; `charset.json` is left to step 10) |
 | `setup checkpoint` | `--step N [--data FILE]` | `{"step": N}`, writes `.setup-state` and commits; N is 0-11 |
 | `setup finish` | | `{}`; deletes `.setup-state` and `.intake/`, and commits |

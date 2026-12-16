@@ -39,7 +39,7 @@ AUDIENCE = {"choices": ["self", "friend", "peer", "superior", "public", "unknown
 # command path -> (handler, arguments)
 COMMANDS: Dict[Tuple[str, ...], Tuple[str, List[Arg]]] = {
     ("detect",): ("detect_cmd:run", []),
-    ("refs", "print"): ("refs:print_ref", [_a("name", choices=["pipeline", "humanize", "verify", "setup", "learn"])]),
+    ("refs", "print"): ("refs:print_ref", [_a("name", choices=["pipeline", "humanize", "verify", "setup", "learn", "rules"])]),
     ("setup", "init"): ("setup:init", []),
     ("setup", "checkpoint"): ("setup:checkpoint", [_a("--step", type=int, required=True), _a("--data", **FILE)]),
     ("setup", "finish"): ("setup:finish", []),
