@@ -8,7 +8,7 @@ from typing import List
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from gooder import paths, style  # noqa: E402
+from gooder import formats, paths, pieces, style  # noqa: E402
 from gooder.errors import GWError, emit, run_main  # noqa: E402
 from gooder.inputs import file_arg, take_stdin  # noqa: E402
 from gooder.textutil import normalize  # noqa: E402
@@ -25,6 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
     fixes.add_argument("--text", required=True, type=file_arg)
     fixes.add_argument("--source", required=True)
     fixes.add_argument("--fixes", required=True, type=file_arg)
+    fixes.add_argument("--piece", help="append this run's range_log to the piece state")
     for sub in (compute, check, fixes):
         sub.add_argument("--profile", required=True)
     for sub in (check, fixes):
@@ -59,7 +60,12 @@ def main(argv: List[str]) -> None:
     if args.mode == "check":
         emit(style.check(data, args.source, text, request))
     else:
-        emit(style.check_fixes(data, args.source, text, style.load_fixes(args.fixes), request))
+        piece = pieces.load(profile, args.piece) if args.piece is not None else None
+        result = style.check_fixes(data, args.source, text, style.load_fixes(args.fixes), request)
+        if piece is not None and result["range_log"]:
+            piece["range_log"] = list(piece.get("range_log") or []) + result["range_log"]
+            formats.save_piece(profile, piece)
+        emit(result)
 
 
 if __name__ == "__main__":

@@ -338,6 +338,22 @@ class StyleGuardTest(GWTestCase):
         self.assertEqual(comma["range"], [40.0, 40.0])
         self.assertGreater(comma["after"], comma["before"])
 
+    def test_range_log_appends_to_the_piece(self) -> None:
+        self.compute()
+        earlier = {"index": 2, "phrase": "a", "replacement": "b", "source": "essay", "features": []}
+        state = self.write("drafts/p-1/state.json", json.dumps({"id": "p-1", "range_log": [earlier]}),
+                           base=self.profile)
+        fix = {"phrase": "it's been raining since", "replacement": "it's been raining, on and off, since"}
+        draft = GARDEN + "\n\n" + GARDEN.replace("raining", "drizzling")
+        out = self.fixes(draft, "essay", [fix], "--piece", "p-1")
+        self.assertEqual(json.loads(state.read_text())["range_log"], [earlier] + out["range_log"])
+        self.fixes(GARDEN, "essay", [fix], "--piece", "p-1")
+        self.assertEqual(len(json.loads(state.read_text())["range_log"]), 2)
+        path, fixes_path = self.write("draft.md", draft), self.write("fixes.json", json.dumps([fix]))
+        self.assert_error(self.run_script("style_guard.py", "fixes", "--profile", str(self.profile), "--text",
+                                          str(path), "--source", "essay", "--fixes", str(fixes_path),
+                                          "--piece", "p-gone"), "not-found")
+
     def test_short_draft_logs_no_ranges(self) -> None:
         self.compute()
         fix = {"phrase": "it's been raining since", "replacement": "it's been raining, on and off, since"}

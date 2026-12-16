@@ -442,7 +442,7 @@ The audit schema is `{"claims": [{"claim", "source", "supported", "note"}]}`. Th
 | `clean_sample.py` | `--in FILE [--out FILE]` | `{"out": path, "removed": {"quoted": n, "forwarded": n, "signature": n}, "words_before": n, "words_after": n}` |
 | `style_guard.py compute` | `--profile DIR` | `{"presets": [ids], "windows": {id: n}}`; writes `style.json`, keeping `avoid` |
 | `style_guard.py check` | `--profile DIR --text FILE --source ID [--genre G --audience A --register R]` | `{"hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
-| `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE [--genre G --audience A --register R]` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |
+| `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE [--genre G --audience A --register R] [--piece P]` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |
 
 `--source ID` is a preset id or `corpus`; a preset missing from `style.json` uses the corpus entry.
 The request flags pick the avoid items that apply; without them only unqualified items do. Fixes files are `[{"phrase", "replacement"}]`. `compute`'s
@@ -450,7 +450,9 @@ The request flags pick the avoid items that apply; without them only unqualified
 `hedge`, `punct`, `contraction`, `not-found` or `ambiguous` (its phrase doesn't occur exactly once),
 `overlap` (its span overlaps a fix with a smaller shift) or `together` (dropped when the accepted set
 failed together). Each `range_log` entry is `{"index", "phrase", "replacement", "source",
-"features": [{"feature", "before", "after", "range"}]}`.
+"features": [{"feature", "before", "after", "range"}]}`. With `--piece P`, `fixes` appends this run's
+entries to the piece state's top-level `range_log` (DESIGN.md "Stages": the evidence for open
+question 4).
 
 `charset_guard.py`: text files are UTF-8. `codepoint` is `U+XXXX`; `line` and `col` are 1-based and
 count characters; `sentence` is the 1-based index of the sentence holding the character, as
