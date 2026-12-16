@@ -45,11 +45,12 @@ without edits. Every mechanism has a fixed budget (numbers in "Thresholds"):
 - Negative controls: one rewrite call per non-thin preset on the model `claude -p` picks by default,
   input capped at the judge excerpt, at setup, when added samples or a preset change touch the
   preset, and once per CLI version for a preset still missing one (see "Setup").
-- Corpus reads: one step 4 tagging read of the new samples at setup and when samples are added,
-  and one step 8 read capped by the setup intake then, when a preset change or stale-preset fix
-  touches presets or registers, and once for a preset after a request builds its missing negative
-  control. Both reads run as subagents on the subagent default model (the session's, unless
-  `CLAUDE_CODE_SUBAGENT_MODEL` overrides it).
+- Corpus reads: one step 4 tagging read of the new samples at setup and when samples are added, and
+  one step 8 read capped by the setup intake then, when a preset change or stale-preset fix touches
+  presets or registers, and once for a preset after a request builds its missing negative control.
+  Both reads run as subagents on the subagent default model (the session's, unless
+  `CLAUDE_CODE_SUBAGENT_MODEL` overrides it). Keeping a refine original makes no call; the
+  add-samples run that takes it pays for it.
 - Consolidation: one `voice.md` rewrite when a write would pass the `voice.md` size cap, inside
   that request.
 - Named files: per version shown, one Read of the file (when the request first writes it, or it
@@ -140,6 +141,7 @@ Every tunable number lives here; other sections refer to rows by name. Start her
 | Drafts kept | every version of the last 30 pieces; a 3-gram fingerprint of every version and refine input indefinitely |
 | Learn match | after cleaning, the pasted text is at least 20 words and at least 40% of the shorter text's word 3-grams appear in the other (so trimmed and expanded finals both match) |
 | Setup guidance | 3-5 pieces for each kind of writing (genre and register) the person most wants covered; about 500 words each for long-form kinds |
+| Sample queue | 3 kept refine originals: offer to run adding samples instead of keeping more |
 | Setup intake | at most 40 files or 30,000 words per setup or add-samples run, most recent first; step 8 reads at most this much of the corpus too (originals of the presets and registers being rebuilt first, new samples first among them, then the most recent) |
 
 ## Install and platform
@@ -163,26 +165,27 @@ run.
 `~/.claude/` is a protected path (the profile folder isn't one of its documented exceptions): writes
 prompt in default and acceptEdits modes, go to the classifier in auto mode, are denied in dontAsk
 mode, and settings allow rules can't pre-approve them. The skill writes to `profile/` only during
-setup, when saving drafts off the fast path, when learning, when a request builds a missing negative
-control, for preset changes, and for stated rules and forgets; commits happen only at setup
-checkpoints, after adding samples, for each preset change, after that rebuild, and at the points
-under "Learning" (drafts are untracked). A stated rule can prompt even on the fast path, which is
-otherwise write-free. The main model never edits the profile directly: every write, `voice.md`
-changes included (setup, promotions, stated rules), goes through `state.py` (`{old, new}` pairs, as
-for working copies), so all writes share the scripts' approval and the fallback below. SKILL.md's
-`allowed-tools` may pre-approve the skill's script commands (Bash rules by their
-`${CLAUDE_PLUGIN_ROOT}` path, which the docs substitute) and git inside `profile/`, but protected
-paths can still prompt (open question 2). That grant clears when the person sends their next
-message, so on every message from the person (a new request, a D4 answer, a setup confirmation, a
-revision) the skill re-invokes itself before running scripts; per the skills docs, re-invoking a
-loaded skill adds only a short note, not SKILL.md again. State detection runs only on a new request;
-otherwise the skill resumes the step in progress (a revision still has `state.py` check its own
-piece's saved draft for an in-place edit first). If pre-approved scripts writing under `~/.claude`
-still prompt, each request makes one `state.py` call for all its profile writes (`judge.sh` keeps
-call counts, verdicts and everything bound for `judge.json` in its temp directory until then and
-hands them to that write) and setup commits only at steps 0 and 12. If re-invoking doesn't restore
-the grant, every script call after a message prompts; open question 2 settles the remedy with the
-owner before building goes further. Target: a normal request prompts at most once.
+setup, when saving drafts off the fast path, when keeping a refine original, when learning, when a
+request builds a missing negative control, for preset changes, and for stated rules and forgets;
+commits happen only at setup checkpoints, after adding samples, for each preset change, after that
+rebuild, and at the points under "Learning" (drafts are untracked). A stated rule can prompt even on
+the fast path, which is otherwise write-free. The main model never edits the profile directly: every
+write, `voice.md` changes included (setup, promotions, stated rules), goes through `state.py`
+(`{old, new}` pairs, as for working copies), so all writes share the scripts' approval and the
+fallback below. SKILL.md's `allowed-tools` may pre-approve the skill's script commands (Bash rules
+by their `${CLAUDE_PLUGIN_ROOT}` path, which the docs substitute) and git inside `profile/`, but
+protected paths can still prompt (open question 2). That grant clears when the person sends their
+next message, so on every message from the person (a new request, a D4 answer, a setup confirmation,
+a revision) the skill re-invokes itself, with no arguments, before running scripts; per the skills
+docs, re-invoking adds only a short note, not SKILL.md again, as long as the rendered content
+matches the copy already in context (new arguments append the full file). State detection runs only
+on a new request; otherwise the skill resumes the step in progress (a revision still has `state.py`
+check its own piece's saved draft for an in-place edit first). If pre-approved scripts writing under
+`~/.claude` still prompt, each request makes one `state.py` call for all its profile writes
+(`judge.sh` keeps call counts, verdicts and everything bound for `judge.json` in its temp directory
+until then and hands them to that write) and setup commits only at steps 0 and 12. If re-invoking
+doesn't restore the grant, every script call after a message prompts; open question 2 settles the
+remedy with the owner before building goes further. Target: a normal request prompts at most once.
 
 If a mode, the classifier or the Bash sandbox blocks a step, the skill still delivers the text and
 says once, in plain words, what didn't happen (not saved, not judged, not learned). In dontAsk mode
@@ -240,6 +243,7 @@ cache, so it survives updates.
   judge.json                        last self-tested CLI version, result, added disallowed tools,
                                     rewrite model
   pending.md                        typed observations awaiting promotion
+  queue/                            kept refine originals awaiting the next add-samples run
   drafts/                           untracked by the profile repo; drafts of the last 30 pieces,
                                     private copies of each version shown, per-piece state files,
                                     index.json
@@ -436,12 +440,30 @@ uses a banned character prompts the step 10 question once; still-thin presets ar
 fingerprint never qualifies (principle 8), unless it matches the person's own input to a refine
 piece better than any version the skill showed; rejected files are named with the reason.
 
+**Keeping refine originals.** When a saved refine piece (not on the fast path, and not when the save
+was blocked) has a thin voice source (a preset or register pool below the thin preset count) or a
+genre no preset has, which `state.py` reports, the first version's notes offer in one line to keep
+the person's original text as a writing sample. The offer appears at most once per session; any
+reply but a yes ends it for that piece, and a no also stops it for that preset or genre label
+(`state.py` records this, as for the learning note). On a yes the skill asks only what the
+conversation hasn't answered of step 1's questions (AI help, where it was written); text with AI
+help isn't kept. `state.py` then copies the piece's stored refine input into `queue/` with those
+answers (no model call, and the model never passes the text again), and the skill says in one line
+that it counts from the next time samples are added. A refine input pasted into the conversation
+reached the store as the model's copy, so it is tagged `converts: true` and never decides a
+character rule. Queued pieces aren't samples and count toward nothing until the next add-samples
+run, which takes them first, ahead of the setup intake, along with anything else added. While the
+queue is at the sample queue threshold, no keep offer is made; that one line instead offers to run
+adding samples on the queue, at most once per session until the person does, and a yes runs it right
+away.
+
 ## Writing pipeline
 
 The goal is text the person can use as-is. When the request doesn't give enough for that, the skill
 asks first (D4), conversationally, then writes. It never asks about its internals (humanize tier,
 whether to verify); the only questions about the skill itself are the setup offer, the confirmations
-in Setup, Adding samples and preset changes, and the charset prompts. D1-D4 run on every request.
+in Setup, Adding samples and preset changes, the offers to keep a refine original and to run adding
+samples for a full queue, and the charset prompts. D1-D4 run on every request.
 
 **Pieces.** A piece is one requested text from its first draft through every revision the person
 asks for, including a request that comes with their final of it. It keeps one id, D5 sample set,
@@ -485,7 +507,8 @@ confidence, a draft that may still read as generated (see the generated note thr
 unaudited, claims changed, unsettled or unsourced, flagged spans in pasted text, flagged phrases or
 banned characters in the person's own text, a detail that would make the draft more specific, and,
 the first time, that pasting back what they sent or editing the saved file is how the skill learns.
-A promotion, a stated rule's scope, learning that waits for samples of a new kind of writing, a
+A promotion, a stated rule's scope, an offer to keep a refine original or to run adding samples for
+a full queue (see "Adding samples"), learning that waits for samples of a new kind of writing, a
 declined preset change, a preset coverage problem (once per session) or a self-test failure gets one
 line. No scores, gaps, tiers, call counts or judge terms unless asked.
 
@@ -848,10 +871,10 @@ pending observations, so it can come back only from new finals; forgetting a sam
 records a stated "not this" entry, so a step 8 rerun doesn't bring it back.
 
 **Commits.** Each promotion and each stated rule is one commit with a one-line message, mentioned in
-passing; consolidations and charset changes are their own commits, and `pending.md` rides along
-with the next commit. Before a `voice.md` write that would pass the size cap, consolidate it.
-Consolidation never merges a learned or stated entry into a sample-derived one, and a merged entry
-keeps every observation key it absorbed. Git is the undo; updates don't wait for approval.
+passing; consolidations and charset changes are their own commits, and `pending.md` and `queue/`
+ride along with the next commit. Before a `voice.md` write that would pass the size cap, consolidate
+it. Consolidation never merges a learned or stated entry into a sample-derived one, and a merged
+entry keeps every observation key it absorbed. Git is the undo; updates don't wait for approval.
 
 Learned text never enters `samples/`, never counts toward coverage, never feeds `style.json`, and
 can never be chosen as a judge control.

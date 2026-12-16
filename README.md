@@ -59,7 +59,10 @@ that level of formality.
 
 The counts are an example. A kind of writing at one level of formality can become its own preset
 once you've given it two pieces, if you agree, and until then it borrows from the closest one. The
-skill says plainly when it has little to go on.
+skill says plainly when it has little to go on. When you ask it to polish something you wrote in a
+kind of writing it has little of, it offers to keep your original as a sample. It asks whether you
+had AI help first, and kept pieces start counting the next time you add samples (once three are
+waiting, it offers to do that). Ignore the offer and nothing happens.
 
 ## The blind test
 
