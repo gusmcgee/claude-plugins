@@ -171,10 +171,14 @@ def derived_docs(root: Path, cfg: dict, only: list[str] | None = None) -> list[P
 def scalar(val: str) -> str:
     """One YAML scalar: quoted (with its escapes undone) or bare (minus any comment)."""
     val = val.strip()
-    if len(val) >= 2 and val[0] == val[-1] == '"':
-        return val[1:-1].replace('\\"', '"').replace("\\\\", "\\")
-    if len(val) >= 2 and val[0] == val[-1] == "'":
-        return val[1:-1].replace("''", "'")
+    # Match the quoted span itself, so a trailing `# comment` (as in the doc
+    # template) doesn't leave the quotes in the Index row.
+    m = re.match(r'"((?:[^"\\]|\\.)*)"(?:\s+#.*)?$', val)
+    if m:
+        return m.group(1).replace('\\"', '"').replace("\\\\", "\\")
+    m = re.match(r"'((?:[^']|'')*)'(?:\s+#.*)?$", val)
+    if m:
+        return m.group(1).replace("''", "'")
     return val.split(" #")[0].strip()
 
 

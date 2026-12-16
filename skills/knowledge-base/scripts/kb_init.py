@@ -54,7 +54,7 @@ SOURCE_SCHEMES: dict[str, dict[str, str]] = {
     "git": {"id": "<repo>@<path>", "version": "commit SHA touching that path"},
     "http": {"id": "canonical URL", "version": "ETag, else Last-Modified, else body sha256"},
     "file": {"id": "path relative to the pile root (or sha256 if names churn)",
-             "version": "mtime+size, or mtime+sha256 when kb_scan.py --id hash is used"},
+             "version": "mtime+size+sha256, as kb_scan.py writes it"},
     "doi": {"id": "DOI", "version": "publisher version / preprint vN"},
     "api": {"id": "record id", "version": "TODO: the API's own updated_at / revision field"},
 }
@@ -393,9 +393,10 @@ def main() -> int:
     # --- manifest ---
     manifest = {
         "_comment": (
-            "Single source of truth for capture status. Maintained via tools/manifest.py — "
-            "don't hand-edit; use `manifest.py status` so the file stays well-formed and sorted. "
-            "See UPDATE-PLAYBOOK.md Steps 2 and 5."
+            "Single source of truth for capture status. Change items via tools/manifest.py — "
+            "use `manifest.py status` so the list stays well-formed and sorted. The config "
+            "fields (id_scheme, source_scheme, version_token, categories, audit) are yours to "
+            "edit by hand. See UPDATE-PLAYBOOK.md Steps 2 and 5."
         ),
         "project": args.name,
         "updated": today,

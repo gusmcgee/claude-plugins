@@ -43,6 +43,13 @@ SKIP_DIRS = {".git", "node_modules", ".venv", "__pycache__", ".obsidian"}
 SKIP_FILE_RE = re.compile(r"^TEMPLATE-")
 
 
+def is_original(root: Path, p: Path) -> bool:
+    """An original filed in sources/ keeps its links as published, broken or not;
+    it can't be edited to fix them. SOURCES.md is the KB's own and stays checked."""
+    rel = p.relative_to(root).parts
+    return len(rel) > 1 and rel[0] == "sources" and p.name != "SOURCES.md"
+
+
 def skip_dirs_for(root: Path) -> set[str]:
     """SKIP_DIRS plus anything the project adds via manifest.json's audit.skip_dirs.
 
@@ -105,6 +112,7 @@ def main() -> int:
         p
         for p in root.rglob("*.md")
         if not skip & set(p.parts) and not SKIP_FILE_RE.match(p.name)
+        and not is_original(root, p)
     )
     if not md_files:
         if not quiet:

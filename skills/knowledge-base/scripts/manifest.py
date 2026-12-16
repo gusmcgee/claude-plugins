@@ -481,7 +481,9 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
             if args.version and i.get("stale"):
                 # Re-captured at the version that made it stale: the queue entry is spent.
                 i.pop("stale", None)
-            if was_captured and args.status == "captured":
+            # Only a new file or version is a re-capture; adding --notes or --also to a
+            # captured item changes nothing the connections rest on.
+            if was_captured and args.status == "captured" and (args.file or args.version):
                 # A RE-capture: the derived doc just changed under the connections
                 # built on it. Links still resolve, so nothing is broken and nothing
                 # would ever flag it -- stamp the date so kb_audit.py can ask whether

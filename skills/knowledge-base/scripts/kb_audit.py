@@ -507,7 +507,7 @@ def _sibling_script(root: Path, name: str) -> Path | None:
     return None
 
 
-def check_generated_index(root: Path, f: Findings) -> None:
+def check_generated_index(root: Path, cfg: dict, f: Findings) -> None:
     """Delegate the Index/disk comparison to kb_index.py, which owns that format.
 
     Severity follows who can still be misled: a row pointing at nothing, or a
@@ -526,6 +526,13 @@ def check_generated_index(root: Path, f: Findings) -> None:
     except (OSError, subprocess.SubprocessError) as e:  # pragma: no cover
         f.add("W", "index-gen", f"could not run {script.name}: {e}")
         return
+    if cfg.get("indexes"):
+        # A declared index whose section doesn't exist yet hides every document it
+        # should list: the coverage check counts them as covered and kb_index can't
+        # report rows for a table that isn't there.
+        for line in r.stderr.splitlines():
+            if line.startswith("No '## "):
+                f.add("E", "index-gen", line)
     if r.returncode == 2:  # no Index section / no map file — other checks cover that
         return
     try:
@@ -533,7 +540,7 @@ def check_generated_index(root: Path, f: Findings) -> None:
     except json.JSONDecodeError:
         f.add("W", "index-gen", f"{script.name} produced no usable output")
         return
-    hard = {"missing-row", "dead-row"}
+    hard = {"missing-row", "dead-row", "unindexed-doc"}
     for item in data.get("findings", []):
         sev = "E" if item.get("kind") in hard else "W"
         f.add(sev, "index-gen", f"{item.get('path')}: {item.get('kind')} — {item.get('why')}")
@@ -589,7 +596,7 @@ def main() -> int:
     check_connection_decay(root, data, cfg, f)
     check_verification_log(root, cfg, f)
     check_facts_citations(root, cfg, f)
-    check_generated_index(root, f)
+    check_generated_index(root, cfg, f)
     if not args.no_links:
         check_links(root, f)
 

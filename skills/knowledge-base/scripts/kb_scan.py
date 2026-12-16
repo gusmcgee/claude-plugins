@@ -17,8 +17,7 @@ Usage:
   --id path  (default)  the file's path relative to DIR. Stable while nobody
                         renames or moves anything; readable in the manifest; a
                         rename looks like a brand-new item plus an orphan.
-Every record carries a "version" token (mtime+size, plus the content digest when
---id hash already computed one) so `manifest.py diff` can report not just new files
+Every record carries a "version" token (mtime+size+sha256) so `manifest.py diff` can report not just new files
 but captured ones whose bytes have changed since capture.
 
   --id hash             sha256 of the file's bytes, first 12 hex. Survives any
@@ -97,7 +96,7 @@ def main() -> int:
     else:
         exts = DEFAULT_EXTS
 
-    items, collisions = [], {}
+    items, collisions, left_out = [], {}, {}
     for p in sorted(root.rglob("*")):
         if not p.is_file() or SKIP_DIRS & set(p.parts) or p.name in SKIP_NAMES:
             continue
@@ -105,6 +104,7 @@ def main() -> int:
             continue
         ext = p.suffix.lower()
         if exts is not None and ext not in exts:
+            left_out[ext or "(none)"] = left_out.get(ext or "(none)", 0) + 1
             continue
         rel = str(p.relative_to(root))
         digest = sha12(p)
@@ -116,8 +116,8 @@ def main() -> int:
         collisions.setdefault(digest, []).append(rel)
         st = p.stat()
         # Version token for the `file` source scheme: what changes when the file does.
-        # mtime+size is free from the stat we already do; when ids are hashes the
-        # content digest is already computed, so fold it in and get an exact token.
+        # mtime+size is free from the stat we already do, and the content digest is
+        # already computed for duplicate detection, so fold it in for an exact token.
         version = f"{int(st.st_mtime)}+{st.st_size}+sha256:{digest}"
         items.append({
             "id": sid,
@@ -145,6 +145,13 @@ def main() -> int:
             + "  ".join(f"{k}={v}" for k, v in sorted(by_type.items())),
             file=sys.stderr,
         )
+        if left_out:
+            print(
+                f"\n  Left out {sum(left_out.values())} file(s) by extension: "
+                + "  ".join(f"{k}={v}" for k, v in sorted(left_out.items()))
+                + "\n  Re-run with --all (or --ext) if any of those are sources.",
+                file=sys.stderr,
+            )
         if dupes:
             print(
                 f"\n  {len(dupes)} DUPLICATE file(s) — identical content under different names:",
