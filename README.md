@@ -6,7 +6,8 @@ with a judge that has never seen your profile, and gets better from what you act
 > **Status:** design stage. It will ship as a Claude Code plugin, and only the empty plugin skeleton
 > exists so far. [DESIGN.md](DESIGN.md) is the spec the whole skill gets built from. It ships in two
 > stages. The first writes, checks drafts and sources, and takes the rules you state. Learning from
-> what you send, presets split by formality, and Word or PDF intake come in the second.
+> what you send, presets split by formality, reshaping presets after setup, and Word or PDF intake
+> come in the second.
 
 ## One piece, start to finish
 

@@ -5,3 +5,4 @@ __pycache__/
 .claude/settings.local.json
 spikes/
 .claude/worktrees/
+skills/gooder-writing-workspace/

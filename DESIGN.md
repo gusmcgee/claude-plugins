@@ -179,20 +179,21 @@ files, since file tools ask for approval in default mode and reading outside the
 profile text reaches the model only as script output. In the 2.1.345 spike those scripts wrote and
 committed under `~/.claude` with no prompt in default, acceptEdits, auto and dontAsk (auto mode's
 classifier can still block a command listed in `allowed-tools`, which the fallback below covers); a
-command whose text spans lines still matched its rule; and subagents the skill started inherited the
-grant, which the docs don't say. The skill writes to `profile/` only during setup, when saving
-drafts off the fast path, when keeping a refine original, when learning, when a request builds a
-missing negative control, for preset changes, and for stated rules and forgets; commits happen only
-at setup checkpoints, after adding samples, for each preset change, after that rebuild, and at the
-points under "Learning" (drafts are untracked). The grant clears when the person sends their next
-message, so on every message from the person (a new request, a D4 answer, a setup confirmation, a
-revision) the skill re-invokes itself, with no arguments, before running scripts, which restored it
-in the spike (the docs don't say); per the skills docs, re-invoking adds only a short note, not
-SKILL.md again, as long as the rendered content matches the copy already in context (new arguments
-append the full file). State detection runs only on a new request; otherwise the skill resumes the
-step in progress (a revision still has `state.py` check its own piece's saved draft for an in-place
-edit first). Target: no permission prompt on a normal request once the skill may run (see below),
-beyond a named file's own edit approval.
+multi-line command passing text on stdin through a quoted heredoc still matched its rule, though the
+docs treat a newline as a command separator; and subagents the skill started inherited the grant,
+which the docs don't say. The skill writes to `profile/` only during setup, when saving drafts off
+the fast path, when keeping a refine original, when learning, when a request builds a missing
+negative control, for preset changes, and for stated rules and forgets; commits happen only at setup
+checkpoints, after adding samples, for each preset change, after that rebuild, and at the points
+under "Learning" (drafts are untracked). The grant clears when the person sends their next message,
+so on every message from the person (a new request, a D4 answer, a setup confirmation, a revision)
+the skill re-invokes itself, with no arguments, before running scripts, which restored it in the
+spike (the docs don't say); per the skills docs, re-invoking adds only a short note, not SKILL.md
+again, as long as the rendered content matches the copy already in context (new arguments append the
+full file). State detection runs only on a new request; otherwise the skill resumes the step in
+progress (a revision still has `state.py` check its own piece's saved draft for an in-place edit
+first). Target: no permission prompt on a normal request once the skill may run (see below), beyond
+a named file's own edit approval.
 
 If a mode, the classifier or the Bash sandbox blocks a step, the skill still delivers the text and
 says once, in plain words, what didn't happen (not saved, not judged, not learned). In dontAsk mode
@@ -271,8 +272,8 @@ line for `/permissions`.
   pending.md                        typed observations awaiting promotion
   queue/                            kept refine originals awaiting the next add-samples run
   drafts/                           untracked by the profile repo; drafts of the last 30 pieces,
-                                    private copies of each version shown, per-piece state files,
-                                    index.json
+                                    private copies of each version shown or judged, per-piece
+                                    state files, index.json
   .setup-state
 ```
 
@@ -958,13 +959,13 @@ demonstrate); `affaan-m/everything-claude-code` (brand-voice: structured voice-p
 2. **CLI behavior.** Checked on 2.1.345: the judge and audit commands as written (with
    `StructuredOutput` the only tool and `structured_output` under `stream-json`), the auth
    preflight, `--max-turns`, the person's configured model for rewrite mode, script writes and
-   commits under `~/.claude` with no prompt in each mode, multi-line commands, subagents inheriting
-   the grant, re-invoking restoring it, and the skill-use prompt (the last four undocumented, so
-   rechecked on each new CLI version before a release). Still to confirm before the build relies on
-   them: how `judge.sh`'s `claude -p`, link fetches and profile writes behave with the Bash sandbox
-   on, and whether a changed `profile_dir` applies only after a restart.
-3. **Source data.** Validate the setup guidance on real corpora of different shapes.
-4. **Experiments for the build.** Whether the style guard's range checks ever reject a fix the
+   commits under `~/.claude` with no prompt in each mode, multi-line heredoc commands, subagents
+   inheriting the grant, re-invoking restoring it, and the skill-use prompt (the last five
+   undocumented, so rechecked on each new CLI version before a release). Still to confirm before the
+   build relies on them: how `judge.sh`'s `claude -p`, link fetches and profile writes behave with
+   the Bash sandbox on, and whether a changed `profile_dir` applies only after a restart. 3.
+   **Source data.** Validate the setup guidance on real corpora of different shapes. 4.
+   **Experiments for the build.** Whether the style guard's range checks ever reject a fix the
    vocabulary and contraction rules wouldn't (drop them if not); and whether loading one aligned
    pair from a negative control and its source ("how the model says it / how they say it") when
    drafting improves first drafts.
@@ -1057,8 +1058,8 @@ ways:
   material to respond to gets a request to paste its text, or after "just write it" is listed as
   unsourced.
 - **No preset changes after setup.** Step 5 still allows renames and genre relabels; a later request
-  to change presets gets one line saying it isn't available yet. Adding samples adds a preset only for
-  a genre no preset owns; a genre that already joined a preset stays there.
+  to change presets gets one line saying it isn't available yet. Adding samples adds a preset only
+  for a genre no preset owns; a genre that already joined a preset stays there.
 
 **v2.** Learning from finals (observations, promotion, structural keys, length learning,
 consolidation, the charset relaxation prompt, the new-genre note), designed against the finals v1
