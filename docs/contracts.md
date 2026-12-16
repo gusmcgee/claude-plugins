@@ -433,6 +433,23 @@ The request flags pick the avoid items that apply; without them only unqualified
 failed together). Each `range_log` entry is `{"index", "phrase", "replacement", "source",
 "features": [{"feature", "before", "after", "range"}]}`.
 
+`charset_guard.py`: text files are UTF-8. `codepoint` is `U+XXXX`; `line` and `col` are 1-based and
+count characters; `sentence` is the 1-based index of the sentence holding the character, as
+`gooder.charset.sentence_starts` splits the text (terminal punctuation, blank lines, list items, and
+lines of 4 words or fewer, like greetings and sign-offs). Occurrences exempt as quoted spans are left
+out. `pass` is false when any listed occurrence isn't person-authored. `warned` counts the non-exempt
+warned occurrences.
+
+`scan_injection.py`: `file` is the path as given. `offset` and `length` count characters of the
+file's UTF-8 text with line endings normalized to `\n`. `kind` is `role-marker`, `ai-instruction` or
+`hidden-unicode` (high), or `command-syntax` or `imperative` (low). A role marker's span is its line,
+and an AI instruction's or imperative's span is its sentence, so a span left out of a diff takes the
+whole instruction. Low flags inside a high span are dropped.
+
+`clean_sample.py`: the `removed` counts are blocks. `--in` may be plain text, `.eml`-derived text (a
+header block on top) or a raw `.eml`, decoded strictly by `gooder.eml` as setup's intake does (an
+undecodable body is `invalid-file`); headers are dropped and `words_before` counts the body. `--out` is written through `gooder.store` (atomic), UTF-8 with `\n` line endings.
+
 ## Tests
 
 - `python3 -m unittest discover -s tests -t .` runs everything; no test calls a model or the network.
