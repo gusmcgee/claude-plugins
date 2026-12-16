@@ -121,6 +121,7 @@ class PieceState(TypedDict):
     audit: AuditLedger
     range_log: list[dict[str, Any]]
     offers: dict[str, bool]
+    input_pasted: bool | None
 
 
 class FinalRecord(TypedDict):

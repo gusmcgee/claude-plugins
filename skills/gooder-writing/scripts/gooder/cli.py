@@ -66,7 +66,9 @@ COMMANDS: Dict[Tuple[str, ...], Tuple[str, List[Arg]]] = {
     ("piece", "new"): ("pieces:new", [
         _a("--posture", required=True, choices=["ghostwrite", "refine"]), _a("--genre", required=True),
         _a("--register", required=True, **REGISTER), _a("--audience", required=True, **AUDIENCE),
-        _a("--context-key", required=True), _a("--named-file"), _a("--input", **FILE)]),
+        _a("--context-key", required=True), _a("--named-file"), _a("--input", **FILE),
+        _a("--primary-preset"), _a("--voice-source"), _a("--low-confidence", type=_bool, default=False),
+        _a("--d5-ids"), _a("--pasted", action="store_true")]),
     ("piece", "show"): ("pieces:show", [_a("id")]),
     ("piece", "find"): ("pieces:find", [_a("--context-key"), _a("--text", **FILE)]),
     ("working", "new"): ("pieces:working_new", [
@@ -76,12 +78,15 @@ COMMANDS: Dict[Tuple[str, ...], Tuple[str, List[Arg]]] = {
     ("version", "save"): ("pieces:version_save", [_a("--piece", required=True), _a("--parent")]),
     ("version", "show"): ("pieces:version_show", [_a("version")]),
     ("version", "pair"): ("pieces:version_pair", [_a("version"), _a("--file", required=True, **FILE)]),
-    ("share",): ("pieces:share", [_a("--piece", required=True), _a("--version", required=True)]),
+    ("share",): ("pieces:share", [
+        _a("--piece", required=True), _a("--version", required=True),
+        _a("--against", choices=["input", "parent"], default="input")]),
     ("learn", "match"): ("learn:match", [_a("--text", required=True, **FILE)]),
     ("learn", "keep"): ("learn:keep", [
         _a("--version", required=True), _a("--text", required=True, **FILE), _a("--source", required=True),
         _a("--converts", required=True, type=_bool), _a("--register", required=True, **REGISTER)]),
-    ("queue", "keep"): ("learn:queue_keep", [_a("--piece", required=True), _a("--source", required=True)]),
+    ("queue", "keep"): ("learn:queue_keep", [
+        _a("--piece", required=True), _a("--source", required=True), _a("--converts", type=_bool)]),
     ("sources", "add"): ("sources:add", [
         _a("--piece", required=True), _a("--file", **FILE), _a("--text", **FILE), _a("--name")]),
     ("sources", "audit-dir"): ("sources:audit_dir", [_a("--piece", required=True), _a("--version", required=True)]),
