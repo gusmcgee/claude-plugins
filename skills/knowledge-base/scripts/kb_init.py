@@ -370,7 +370,7 @@ def main() -> int:
     # --- directory map for CLAUDE.md ---
     rows = [
         "| `sources/` | **Original, untouched** files + `SOURCES.md` (canonical URLs) + "
-        "`manifest.json` (capture-status ground truth, mutated only via `tools/manifest.py`). "
+        "`manifest.json` (capture-status ground truth; items change only via `tools/manifest.py`, config fields by hand). "
         "Convert from here; never edit. |"
     ]
     rows += [f"| `{name}/` | {desc} |" for name, desc in folders.items()]

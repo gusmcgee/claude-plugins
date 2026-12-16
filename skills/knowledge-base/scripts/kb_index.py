@@ -233,7 +233,7 @@ def frontmatter(p: Path) -> dict[str, str]:
             # A block scalar (`covers: >-`) is the indented lines under it, not the marker.
             out[m.group(1)] = " ".join(more)
             continue
-        if more and val and not more[0].startswith("- ") and val[0] not in "[{":
+        if more and not more[0].startswith("- ") and (not val or val[0] not in "[{"):
             val = " ".join([val, *more])  # a plain or quoted value wrapped onto more lines
         out[m.group(1)] = scalar(val)
     return out
@@ -311,6 +311,7 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
     rows: list[dict] = []
     roles: dict[str, int] | None = None
     headers: list[str] = []
+    names: list[str] = []
     unread: list[int] = []  # columns no role claims, kept only to warn before dropping them
     key_real = False  # a key column that isn't just a row counter
     first = last = None
@@ -323,6 +324,8 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
         last = start + i
         if is_divider(cells):
             continue
+        if roles is not None and [header_name(c) for c in cells] == names:
+            continue  # the header repeated where a table was split in two
         if roles is None:  # the header row, whatever it is called
             roles = map_header(cells)
             names = [header_name(c) for c in cells]
@@ -418,7 +421,10 @@ def build_one(
     for n, p in enumerate(docs, 1):
         rel = str(p.relative_to(root))
         seen.add(rel)
-        fm = frontmatter(p)
+        # A template placeholder (covers: "TODO") is no value, so it never beats a real
+        # summary in the table.
+        fm = {k: v for k, v in frontmatter(p).items()
+              if not (k in ("title", "short_title", "type", "covers") and TODO_RE.search(v))}
         # A row filed under another declared section still carries its summary over.
         old = by_path.get(rel) or (pool or {}).get(rel)
         # `short_title` is what the index shows when the document's own name is too
@@ -475,11 +481,13 @@ def build_one(
         titles = {(fm.get(k) or "").strip() for k in ("title", "short_title")} - {""}
         lost = " | ".join(f"{h}={v}" for h, v in (old or {}).get("unread", [])
                           if (fm.get(header_name(h)) or "").strip() != v.strip()
-                          and LINK_TEXT_RE.sub(r"\1", v).strip() not in titles)
+                          and LINK_TEXT_RE.sub(r"\1", v).strip() not in titles
+                          and cell_path(v) != rel)
         key_in_fm = bool(old) and ((fm.get(header_name(old.get("key_header", ""))) or "").strip()
                                    == (old or {}).get("key")
                                    or LINK_TEXT_RE.sub(r"\1", (old or {}).get("key", "")).strip()
-                                   in titles)
+                                   in titles
+                                   or cell_path((old or {}).get("key", "")) == rel)
         if old and old.get("key_real") and old["key"] and not (key_field and key_match) \
                 and not key_in_fm:
             # The default index renumbers its first column, and a keyed one fills it from
@@ -721,8 +729,8 @@ def main() -> int:
             for _, where, why in unparsed:
                 print(f"  {where}: {why}", file=sys.stderr)
             print(
-                "\nGive each unparsed row a file link, move the text into the documents' "
-                "frontmatter, or delete it first.\nPass --force to overwrite them anyway.",
+                "\nFix each one as its message says first.\n"
+                "Pass --force to overwrite them anyway.",
                 file=sys.stderr,
             )
             return 2

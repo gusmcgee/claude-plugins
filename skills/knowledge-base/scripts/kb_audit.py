@@ -507,8 +507,8 @@ def check_leftover_index(root: Path, cfg: dict, f: Findings) -> None:
         if re.search(r"index", heading, re.IGNORECASE) and any(
                 d.endswith(".md") and not d.endswith("INDEX.md") for d in docs):
             f.add("W", "index-leftover",
-                  f"{map_name} still has a '## {heading}' table, but audit.indexes no longer "
-                  "generates it — replace it with a short list pointing at where the index "
+                  f"{map_name} still has a '## {heading}' table, but nothing generates "
+                  "it — replace it with a short list pointing at where the index "
                   "now lives")
 
 
@@ -573,13 +573,14 @@ def check_facts_citations(root: Path, cfg: dict, f: Findings) -> None:
     if not p.exists():
         return
     text = p.read_text(encoding="utf-8")
-    m = FACTS_RE.search(text)
-    if not m:
+    sections = []
+    for m in FACTS_RE.finditer(text):
+        rest = text[m.end():]
+        nxt = NEXT_H2_RE.search(rest)
+        sections.append(rest[: nxt.start()] if nxt else rest)
+    if not sections:
         return
-    section = text[m.end():]
-    nxt = NEXT_H2_RE.search(section)
-    if nxt:
-        section = section[: nxt.start()]
+    section = "\n".join(sections)
 
     # A bullet is its "- " line plus the indented continuation lines under it.
     bullets: list[list[str]] = []

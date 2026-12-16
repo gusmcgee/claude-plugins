@@ -57,12 +57,19 @@ DEFAULT_EXTS = {
 }
 SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules", ".obsidian", ".Trash"}
 SKIP_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
-# the KB's own bookkeeping is not corpus material, even when scanning sources/
+# the KB's own bookkeeping is not corpus material, even when scanning sources/; a pile's own
+# SOURCES.md or TEMPLATE-NDA.docx is, so these are skipped only inside a KB
 KB_FILES = {
     "SOURCES.md", "manifest.json", "CLAUDE.md", "UPDATE-PLAYBOOK.md", "CONNECTIONS.md",
     "manifest.json.bak", "manifest.json.lock",
 }
 SKIP_PREFIXES = ("TEMPLATE-",)
+
+
+def in_kb(p: Path) -> bool:
+    return any((d / "sources" / "manifest.json").is_file()
+               or (d.name == "sources" and (d / "manifest.json").is_file())
+               for d in p.parents)
 
 
 def sha12(p: Path) -> str:
@@ -101,7 +108,9 @@ def main() -> int:
     for p in sorted(root.rglob("*")):
         if not p.is_file() or SKIP_DIRS & set(p.relative_to(root).parts) or p.name in SKIP_NAMES:
             continue
-        if p.name.startswith(".") or p.name in KB_FILES or p.name.startswith(SKIP_PREFIXES):
+        if p.name.startswith("."):
+            continue
+        if (p.name in KB_FILES or p.name.startswith(SKIP_PREFIXES)) and in_kb(p):
             continue
         ext = p.suffix.lower()
         if exts is not None and ext not in exts:
