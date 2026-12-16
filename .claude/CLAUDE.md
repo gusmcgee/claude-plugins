@@ -1,8 +1,9 @@
 # gooder-writing
 
 A Claude Code plugin that ships one skill: it writes in its installer's own voice and learns from
-their edits. v1 is built on the `build/v1` branch (scripts, SKILL.md, references and skill evals);
-packaging and the end-to-end run on the owner's writing are what's left before release.
+their edits. v1 is built (scripts, SKILL.md, references and skill evals), packaged and tested end to
+end on the owner's writing and as an installed plugin; trigger tuning and the owner's own use are
+what's left before release.
 
 ## Source of truth
 

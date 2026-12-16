@@ -202,8 +202,9 @@ Run `style_guard.py compute`. Checkpoint step 9.
 ### 10. Write the character rules
 
 Run `state.py setup status` and take `setup.data.charset`, the rules confirmed at step 5. Run
-`state.py charset write --file -` with that object on stdin as it is (`{"banned", "warned",
-"exempt_quoted"}`); it commits. Checkpoint step 10.
+`state.py charset write --file -` with that object on stdin, sent as YAML (SKILL.md) and keeping
+each `U+XXXX` code as it is (`{"banned", "warned", "exempt_quoted"}`); it commits. Checkpoint step
+10.
 
 ### 11. Report gaps
 
@@ -254,7 +255,8 @@ The person can add writing at any time.
    confirm, run `samples add` with the corrected tags (a source they give or correct sets `converts`
    again by the tagger's rule) and name any `skipped` file with its reason.
 3. **Presets:** run `presets derive`. Existing presets keep their names. A new genre with fewer than
-   2 originals joins its nearest preset (`new_cells`); a new genre with 2 or more becomes its own
+   2 originals joins its nearest preset (`new_cells` and `folded`; name each with what it takes from
+   that preset, as step 5 does, so they can move it); a new genre with 2 or more becomes its own
    preset (`new`); a genre that already joined a preset stays there. If anything changes, confirm it
    in one message, then run `presets write --file -` with the full list on stdin (omit `signoffs`
    and `structure` for existing presets to keep them).

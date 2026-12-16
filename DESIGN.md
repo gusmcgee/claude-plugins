@@ -180,24 +180,26 @@ files, since file tools ask for approval in default mode and reading outside the
 profile text reaches the model only as script output. Structured data goes on stdin as block-style
 YAML, never JSON: in 2.1.345 a command whose text had an opening brace followed by a quote was
 refused as possible expansion obfuscation even inside a quoted heredoc and with the command
-pre-approved, so every script reads that YAML subset as well as JSON. In the 2.1.345 spike those
-scripts wrote and committed under `~/.claude` with no prompt in default, acceptEdits, auto and
-dontAsk (auto mode's classifier can still block a command listed in `allowed-tools`, which the
-fallback below covers); a multi-line command passing text on stdin through a quoted heredoc still
-matched its rule, though the docs treat a newline as a command separator; and subagents the skill
-started inherited the grant, which the docs don't say. The skill writes to `profile/` only during
-setup, when saving drafts off the fast path, when keeping a refine original, when learning, when a
-request builds a missing negative control, for preset changes, and for stated rules and forgets;
-commits happen only at setup checkpoints, after adding samples, for each preset change, after that
-rebuild, and at the points under "Learning" (drafts are untracked). The grant clears when the person
-sends their next message, so on every message from the person (a new request, a D4 answer, a setup
-confirmation, a revision) the skill re-invokes itself, with no arguments, before running scripts,
-which restored it in the spike (the docs don't say); per the skills docs, re-invoking adds only a
-short note, not SKILL.md again, as long as the rendered content matches the copy already in context
-(new arguments append the full file). State detection runs only on a new request; otherwise the
-skill resumes the step in progress (a revision still has `state.py` check its own piece's saved
-draft for an in-place edit first). Target: no permission prompt on a normal request once the skill
-may run (see below), beyond a named file's own edit approval.
+pre-approved, so every script reads that YAML subset as well as JSON. A command holding an invisible
+space (zero-width, non-breaking) is refused too, so text containing one or an opening brace followed
+by a quote is never retyped: the person saves it as a file and the skill passes the path. In the
+2.1.345 spike those scripts wrote and committed under `~/.claude` with no prompt in default,
+acceptEdits, auto and dontAsk (auto mode's classifier can still block a command listed in
+`allowed-tools`, which the fallback below covers); a multi-line command passing text on stdin
+through a quoted heredoc still matched its rule, though the docs treat a newline as a command
+separator; and subagents the skill started inherited the grant, which the docs don't say. The skill
+writes to `profile/` only during setup, when saving drafts off the fast path, when keeping a refine
+original, when learning, when a request builds a missing negative control, for preset changes, and
+for stated rules and forgets; commits happen only at setup checkpoints, after adding samples, for
+each preset change, after that rebuild, and at the points under "Learning" (drafts are untracked).
+The grant clears when the person sends their next message, so on every message from the person (a
+new request, a D4 answer, a setup confirmation, a revision) the skill re-invokes itself, with no
+arguments, before running scripts, which restored it in the spike (the docs don't say); per the
+skills docs, re-invoking adds only a short note, not SKILL.md again, as long as the rendered content
+matches the copy already in context (new arguments append the full file). State detection runs only
+on a new request; otherwise the skill resumes the step in progress (a revision still has `state.py`
+check its own piece's saved draft for an in-place edit first). Target: no permission prompt on a
+normal request once the skill may run (see below), beyond a named file's own edit approval.
 
 If a mode, the classifier or the Bash sandbox blocks a step, the skill still delivers the text and
 says once, in plain words, what didn't happen (not saved, not judged, not learned). In dontAsk mode
@@ -262,7 +264,7 @@ line for `/permissions`.
       charset_guard.py              character rules from profile/charset.json (or the template's)
       scan_injection.py             flags instruction-like text in untrusted input
       clean_sample.py               strips quoted replies, forwards and signature blocks
-      gooder/                       shared package: profile write path, file formats, judge module
+      gooder/                       shared package: write path, formats, JSON or YAML input, judge
     templates/                      profile skeleton used by setup, with a default charset.json
     evals/                          skill eval cases (claude plugin eval format)
 
@@ -1003,8 +1005,9 @@ Guidance for whoever builds from this document, human or agent.
 
 The skill ships in two stages. v1 is the part the person uses every day; v2 adds what is better
 built against real use of v1. Two spikes come before any shipped code. Implementation starts only
-after the owner says go. Status: v1 build steps 1-3 are done on `build/v1`; packaging and the end
-to end run remain.
+after the owner says go. Status: v1 is built, and its packaging passes every validator; it has run
+end to end on the owner's writing and as an installed plugin. Trigger tuning and the owner's own use
+remain before release.
 
 ### Spikes
 
@@ -1156,5 +1159,8 @@ Tests for each stage cover its features from this list:
   base voice, structural keys and length targets, the pending cap; stated rules (scope, avoid
   list, charset), asking what it knows, and forgetting;
 - charset gate: rule files, quoted spans, `--original`, converting sources, relaxation prompt;
-- `clean_sample.py` on emails with quotes, forwards and signatures.
+- `clean_sample.py` on emails with quotes, forwards and signatures, and `--in-place` refusing files
+  outside staging; `charset_guard.py --each`;
+- structured input: JSON and the YAML subset (block scalars, `#` lines inside them, escapes, tabs
+  refused); `charset write` with `U+XXXX` codes.
 

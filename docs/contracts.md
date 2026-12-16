@@ -32,11 +32,11 @@ here first, in the same commit as the code.
   `judge.sh audit --claims`) also takes `-`, meaning stdin: the skill can't use the Write tool
   without a permission prompt, so it pipes text through a quoted heredoc. Stdin is read as exact
   bytes, handled as that file's would be; at most one `-` per command (exit 2 otherwise).
-  Every structured input (pairs, fixes, claims, tags, presets, voice entries, checkpoint data) is
+  Every structured input (pairs, fixes, claims, tags, presets, voice entries, charset rules, checkpoint data) is
   read by `gooder.structured`: JSON, or else the block-style YAML subset its docstring defines.
   The skill sends YAML, since Claude Code asks before any command whose text has an opening brace
   followed by a quote, even inside a quoted heredoc. Shapes below are written as JSON.
-  `{old, new}` pairs are a JSON file: `[{"old": "...", "new": "..."}]`; each `old` must occur
+  `{old, new}` pairs are a file: `[{"old": "...", "new": "..."}]`; each `old` must occur
   exactly once in the current text, applied in order.
 - **Time** is UTC ISO 8601 with seconds (`2026-12-15T20:41:07Z`). **Hashes** are hex SHA-256 of the
   UTF-8 text with line endings normalized to `\n` and trailing whitespace dropped.
@@ -277,7 +277,7 @@ is unreadable) and unflowed when `format=flowed`. Kept refine originals in
 text equals a sample's or an earlier file's, or matches a stored draft by the learn match threshold
 without matching a refine input better. `setup finish` deletes `.intake/`.
 
-`samples add --tags FILE` takes a JSON list with one object per staged file: `{"name", "drop":
+`samples add --tags FILE` takes a list with one object per staged file: `{"name", "drop":
 true}` to leave it out, else `name`, `date` (optional; defaults to an email's Date), `provenance`,
 `source`, `converts`, `register`, `audience`, `genre`, `why` and optional `signoff` (must appear in
 the text). `id` and `length` are computed. A queue item's `provenance`, `source` and `converts` come
@@ -307,7 +307,7 @@ dropped or skipped (a skipped one's reason says so).
 | `samples list` | | `{"samples": [{"id", ...front matter, "refine_only": bool, "words": n}]}` by id, no bodies |
 | `negatives show` | `[--id shared]` | *text*: first line JSON `{"ok": true, ...front matter, "words": n}`, then the text in one data block framed as `samples print` frames it, described as model-written text; `not-found` when missing |
 | `presets derive` | | `{"presets": [{"id", "name", "cells", "originals": n, "thin", "registers", "observed_signoffs": {register: text}, "new": bool, "new_cells", "folded"}]}`; keeps existing presets and adds unowned cells; `folded` lists the new cells that joined because they had too few originals for a preset of their own |
-| `presets write` | `--file FILE` (JSON list of `presets.md` entries) | `{"presets": [ids]}`; validates every cell has one owner (`invalid-file`) and refuses a preset under the merge threshold unless it is the only one (`refused`); an omitted `signoffs`, `structure` or `length_target` keeps the current value; sign-offs only for registers the preset has originals in; after setup, existing presets may only gain unowned cells and new presets may be added (`refused` otherwise); no commit |
+| `presets write` | `--file FILE` (list of `presets.md` entries) | `{"presets": [ids]}`; validates every cell has one owner (`invalid-file`) and refuses a preset under the merge threshold unless it is the only one (`refused`); an omitted `signoffs`, `structure` or `length_target` keeps the current value; sign-offs only for registers the preset has originals in; after setup, existing presets may only gain unowned cells and new presets may be added (`refused` otherwise); no commit |
 | `presets show` | | *text* |
 | `voice show` | `[--preset ID] [--no-derived]` | *text*: base voice plus the preset's section, each derived trait marked with how many samples show it ("seen in N samples"); `--no-derived` leaves out derived entries (stated and learned only) |
 | `voice write-derived` | `--file FILE` | `{"entries": n, "suppressed": n}`; replaces derived entries in the sections the file names, keeps learned and stated, drops traits an unqualified `not` entry suppresses |
@@ -422,7 +422,7 @@ budgets follow DESIGN.md "Humanize"; fixes come back unmasked and only for the d
 `audit` and `rewrite` run the self-test first when it's due; `judge` reports `skipped` (and `audit`
 `unaudited`) with the reason when isolation hasn't passed, there is no `negatives/shared.md` yet
 (SKILL.md runs `rewrite`, then judges), or no original is free for the human control. `audit
---claims FILE` is a batched re-audit; FILE is a JSON list of claim strings (or `{"claim"}` objects).
+--claims FILE` is a batched re-audit; FILE is a list of claim strings (or `{"claim"}` objects).
 Re-audits allow one per piece plus, with `--revision`, one per revision version. `selftest`
 without `--force` returns the stored result when the self-test isn't due; an `error` result (API
 or network failure) leaves `result`, `cli_version` and `inconclusive_runs` in `judge.json` as they

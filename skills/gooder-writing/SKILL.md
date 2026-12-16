@@ -71,15 +71,16 @@ only for a project file the person named (see "Named files").
 
 **Structured data goes in as YAML, never JSON.** Claude Code asks before any command whose text has
 an opening brace followed by a quote, heredoc or not, so a JSON object on stdin prompts every time.
-Every script that takes structured data on stdin (pairs, fixes, tags, presets, rules, checkpoint
-data, claims) reads block-style YAML. The references write each shape in JSON-like notation for
-short; send it as YAML: one `key: value` per line, nested by two spaces, list items as `- `, every
-string in double quotes (JSON escapes such as `\n` work; write any character you're naming, like the
-ones in character rules, and any invisible space even inside quoted text, as an escape such as
-`\u2014` or `\u00a0`, since a literal invisible space in a command is refused too), `[]` and `{}`
-only when empty, and a one-line list only of plain values (`["email", "notes"]`). A text value over
-one line goes in double quotes with `\n`, or as a `|` block. For example, `{"answers": {"folder":
-"~/w", "ai_help": "none"}}` and `[{"old": "a", "new": "b"}]` are sent as:
+Every script that takes structured data on stdin (pairs, fixes, tags, presets, voice entries,
+character rules, checkpoint data, claims) reads block-style YAML. The references write each shape in
+JSON-like notation for short; send it as YAML: one `key: value` per line, nested by two spaces, list
+items as `- `, every string in double quotes (JSON escapes such as `\n` work; name a character in
+character rules by its code (`"U+2014"`), and write any other special or invisible character, even
+inside quoted text, as an escape such as `\u00a0`, since a literal invisible space in a command is
+refused too), `[]` and `{}` only when empty, and a one-line list only of plain values (`["email",
+"notes"]`). A text value over one line goes in double quotes with `\n`, or as a `|` block. For
+example, `{"answers": {"folder": "~/w", "ai_help": "none"}}` and `[{"old": "a", "new": "b"}]` are
+sent as:
 
 ```
 answers:
