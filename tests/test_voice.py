@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Optional
 
 from tests.support.harness import GWTestCase
 from gooder import frontmatter, presets_md, store, voice_md
-from gooder.voice import Request, normalize_label, resolve, resolve_signoff
+from gooder.voice import Request, avoid_lists, normalize_label, resolve, resolve_signoff
 
 PRESETS = [
     {"id": "email", "name": "Work email", "cells": ["email"],
@@ -139,6 +139,59 @@ class PrecedenceTest(unittest.TestCase):
         self.assertEqual(normalize_label("class"), "class")
 
 
+def read_avoid(avoid: Dict[str, Any], r: Request) -> List[str]:
+    """The style.json avoid resolution rule as docs/contracts.md states it."""
+    items = [(i, False) for i in avoid["base"]] + [(i, True) for i in avoid["presets"].get(r.preset, [])]
+    best: Dict[str, Any] = {}
+    for item, in_preset in items:
+        q = item["qualifier"] or {}
+        if any((normalize_label(v) != normalize_label(getattr(r, k)) if k == "genre" else v != getattr(r, k))
+               for k, v in q.items()):
+            continue
+        rank = (int("genre" in q or "audience" in q), int(in_preset), int("register" in q), item["at"])
+        if item["phrase"] not in best or rank > best[item["phrase"]][0]:
+            best[item["phrase"]] = (rank, item)
+    return sorted(p for p, (_, item) in best.items() if not item.get("lift"))
+
+
+class AvoidListTest(unittest.TestCase):
+    def test_qualified_items_and_lifts_match_resolve(self) -> None:
+        sections: voice_md.Sections = {
+            "Base voice": [
+                entry("Avoids circle back", key="avoid:circle back", at="2026-12-01T00:00:00Z"),
+                entry("Avoids circle back", key="avoid:circle back", at="2026-12-02T00:00:00Z",
+                      qualifier={"audience": "friend"}, negated=True),
+                entry("Avoids hey with the boss", key="avoid:hey", at="2026-12-01T00:00:00Z",
+                      qualifier={"audience": "superior"}),
+                entry("Avoids synergy formally", key="avoid:synergy", at="2026-12-01T00:00:00Z",
+                      qualifier={"register": "formal"}),
+                entry("Avoids gonna in emails", key="avoid:gonna", at="2026-12-01T00:00:00Z",
+                      qualifier={"genre": "email"}),
+                entry("Avoids gonna with the boss", key="avoid:gonna", at="2026-12-03T00:00:00Z",
+                      qualifier={"audience": "superior"}, negated=True),
+                entry("Avoids old", key="avoid:old", at="2026-12-01T00:00:00Z"),
+                entry("Avoids old", key="avoid:old", at="2026-12-04T00:00:00Z", negated=True)],
+            "Preset: email": [
+                entry("Avoids per my last", key="avoid:per my last", at="2026-12-01T00:00:00Z"),
+                entry("Avoids synergy", key="avoid:synergy", at="2026-11-01T00:00:00Z", negated=True)],
+        }
+        avoid = avoid_lists(sections)
+        base = {(i["phrase"], json.dumps(i["qualifier"]), bool(i.get("lift"))) for i in avoid["base"]}
+        self.assertIn(("hey", '{"audience": "superior"}', False), base)
+        self.assertIn(("circle back", '{"audience": "friend"}', True), base)
+        self.assertFalse(any(p == "old" for p, _, _ in base))
+        self.assertEqual([(i["phrase"], bool(i.get("lift"))) for i in avoid["presets"]["email"]],
+                         [("per my last", False), ("synergy", True)])
+        for preset in ("email", "message"):
+            for genre in ("email", "message"):
+                for register in ("casual", "neutral", "formal"):
+                    for audience in ("friend", "peer", "superior"):
+                        r = Request(preset, genre, register, audience)
+                        want = sorted(f.split(":", 1)[1] for f in resolve(sections, r) if f.startswith("avoid:"))
+                        with self.subTest(r=r):
+                            self.assertEqual(read_avoid(avoid, r), want)
+
+
 class SignoffTest(unittest.TestCase):
     preset = presets_md.parse(presets_md.dump(PRESETS))[0]  # type: ignore[arg-type]
 
@@ -202,7 +255,8 @@ class VoiceCommandTest(ProfileCase):
         self.make_profile()
         for data in ({"trait": "x"}, {"trait": "x", "key": "k", "preset": "nope"},
                      {"trait": "x", "key": "k", "qualifier": {"register": "loud"}},
-                     {"trait": "two\nlines", "key": "k"}, {"trait": "x", "key": "k", "extra": 1}):
+                     {"trait": "two\nlines", "key": "k"}, {"trait": "x", "key": "k", "extra": 1},
+                     {"trait": "x", "key": "k", "qualifier": {"genre": "email", "audience": "superior"}}):
             with self.subTest(data=data):
                 result = self.state("voice", "state", "--file", self.entry_file(data))
                 self.assertIn(result.json["error"]["code"], ("invalid-file", "not-found"))
@@ -213,14 +267,27 @@ class VoiceCommandTest(ProfileCase):
         self.stated(trait="Never says circle back", key="avoid:Circle Back")
         self.stated(trait="No per my last email in work email", key="avoid:per my last email", preset="email")
         style = json.loads((self.profile / "style.json").read_text())
-        self.assertEqual(style["avoid"], {"base": ["circle back"], "presets": {"email": ["per my last email"]}})
+        strip = {"base": [{k: v for k, v in i.items() if k != "at"} for i in style["avoid"]["base"]],
+                 "presets": {p: [{k: v for k, v in i.items() if k != "at"} for i in items]
+                             for p, items in style["avoid"]["presets"].items()}}
+        self.assertEqual(strip, {"base": [{"phrase": "circle back", "qualifier": None}],
+                                 "presets": {"email": [{"phrase": "per my last email", "qualifier": None}]}})
         self.assertEqual(style["corpus"], {"x": 1})
-        out = self.assert_ok(self.state("voice", "forget", "--key", "avoid:circle back"))
+        out = self.assert_ok(self.state("voice", "forget", "--key", "AVOID:  circle back"))
         self.assertEqual(out, {"ok": True, "removed": 1, "not_entry": False})
         style = json.loads((self.profile / "style.json").read_text())
         self.assertEqual(style["avoid"]["base"], [])
         self.assertTrue(self.commits()[0].startswith("Forget a voice entry"))
         self.assertEqual([e["trait"] for e in self.sections()["Base voice"]], [])
+
+    def test_forget_key_matching(self) -> None:
+        self.make_profile()
+        self.stated(trait="Emails end Thanks, G", key="signoff:Thanks,\nG", preset="email")
+        self.stated(trait="Keep posts Short", key="length:Short", preset="email")
+        self.assert_error(self.state("voice", "forget", "--key", "signoff:thanks,\ng"), "not-found")
+        self.assert_error(self.state("voice", "forget", "--key", "length: Short"), "not-found")
+        self.assert_ok(self.state("voice", "forget", "--key", "length:Short"))
+        self.assert_ok(self.state("voice", "forget", "--key", "signoff:Thanks,\nG"))
 
     def test_forget_derived_records_not_this_and_rerun_respects_it(self) -> None:
         self.make_profile()

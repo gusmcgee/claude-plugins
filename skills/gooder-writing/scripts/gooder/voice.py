@@ -180,6 +180,17 @@ def _norm_trait(trait: str) -> str:
     return " ".join(trait.lower().split())
 
 
+def norm_key(key: str) -> str:
+    """Keys compare ignoring case and spacing after the colon, except sign-off and length keys,
+    which keep the person's wording as written."""
+    if key.startswith(("signoff", "length:")):
+        return key
+    prefix, sep, value = key.partition(":")
+    if not sep:
+        return " ".join(key.lower().split())
+    return prefix.strip().lower() + ":" + " ".join(value.split()).lower()
+
+
 def family(entry: Entry) -> str:
     """Entries in one family conflict; precedence picks one winner per family for a request."""
     key = entry["key"]
@@ -188,7 +199,7 @@ def family(entry: Entry) -> str:
     for prefix in _PREFIX_FAMILIES:
         if key.startswith(prefix):
             return prefix[:-1]
-    return key.lower()
+    return norm_key(key)
 
 
 def narrowness(row: Row) -> Tuple[int, int, int]:
@@ -303,24 +314,32 @@ def resolve_length(sections: Sections, req: Request) -> Optional[str]:
     return key_value(r.entry) or r.entry["trait"]
 
 
+def resolve_avoid(sections: Sections, req: Request) -> List[str]:
+    won = resolve(sections, req)
+    return sorted(key_value(r.entry).strip() for f, r in won.items()
+                  if f.startswith("avoid:") and r.entry["kind"] == "stated")
+
+
 def avoid_lists(sections: Sections) -> Dict[str, Any]:
-    """style.json's `avoid` from the stated `avoid:` entries. Its lists have no qualifiers, so a
-    qualified entry is listed for its whole section: the guard over-applies it rather than miss
-    the requests it names."""
+    """style.json's `avoid` from the stated `avoid:` entries: items carry their qualifier, and a
+    "not this" entry that beats an avoid for some requests is listed as a lift item."""
     all_rows = rows(sections)
     gone = dead(all_rows)
+    live = [r for r in all_rows if r.entry["kind"] == "stated" and r.pos not in gone
+            and (r.entry["key"] or "").startswith("avoid:")]
+    avoided = {key_value(r.entry).strip() for r in live if not r.entry.get("negated")}
     out: Dict[str, Any] = {"base": [], "presets": {}}
-    for r in all_rows:
-        e = r.entry
-        key = e["key"]
-        if (e["kind"] != "stated" or e.get("negated") or r.pos in gone or key is None
-                or not key.lower().startswith("avoid:")):
+    for r in live:
+        phrase = key_value(r.entry).strip()
+        lift = bool(r.entry.get("negated"))
+        if not phrase or (lift and phrase not in avoided):
             continue
-        phrase = key[len("avoid:"):].strip()
+        item: Dict[str, Any] = {"phrase": phrase, "qualifier": r.entry.get("qualifier") or None,
+                                "at": r.entry.get("at", "")}
+        if lift:
+            item["lift"] = True
         pid = preset_of(r.section)
-        target: List[str] = out["base"] if pid is None else out["presets"].setdefault(pid, [])
-        if phrase and phrase not in target:
-            target.append(phrase)
+        (out["base"] if pid is None else out["presets"].setdefault(pid, [])).append(item)
     return out
 
 
@@ -493,13 +512,14 @@ def state(profile: Path, args: argparse.Namespace) -> None:
             raise GWError("invalid-file", f"qualifier {k!r} isn't genre, audience or register")
         if (k == "register" and v not in REGISTERS) or (k == "audience" and v not in AUDIENCES):
             raise GWError("invalid-file", f"qualifier {k} can't be {v!r}")
+        if k == "genre" and "audience" in qualifier:
+            raise GWError("invalid-file", "a stated rule takes a genre or an audience qualifier, not both")
         if k == "genre":
             labels = labels_in_use(profile, sections, load_samples(profile), presets)
             v, new_label = map_label(v, labels)
             similar = [lb for lb in labels if normalize_label(lb) != normalize_label(v) and shares_word(lb, v)]
         clean_q[k] = v
-    if key.lower().startswith("avoid:"):
-        key = "avoid:" + key[len("avoid:"):].strip().lower()
+    key = norm_key(key.strip())
     entry: Entry = {"trait": trait.strip(), "kind": "stated", "key": key, "evidence": 1, "sources": []}
     if clean_q:
         entry["qualifier"] = clean_q
@@ -543,11 +563,7 @@ def _short(text: str, limit: int = 60) -> str:
 
 
 def _key_matches(entry_key: Optional[str], key: str) -> bool:
-    if entry_key is None:
-        return False
-    if entry_key.startswith("signoff"):
-        return entry_key == key
-    return entry_key.lower() == key.lower()
+    return entry_key is not None and norm_key(entry_key) == norm_key(key)
 
 
 def forget(profile: Path, args: argparse.Namespace) -> None:

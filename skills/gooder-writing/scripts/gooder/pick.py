@@ -137,11 +137,19 @@ def choose(profile: Path, genre_arg: str, register: str, audience: str, words: i
     else:
         source, low = None, True
 
-    eligible = [s for s in originals if not s.refine_only]
     source_ids = {s.id for s in source_members}
-    in_source = sum(1 for s in eligible if s.id in source_ids)
-    count = D5_SAMPLES if in_source > SMALL_SOURCE else D5_SAMPLES_SMALL_SOURCE
-    picked = rank_samples(eligible, source_ids, register, audience, bucket)[:count]
+    controls_left = sum(1 for s in source_members if not s.refine_only)
+    count = D5_SAMPLES if controls_left > SMALL_SOURCE else D5_SAMPLES_SMALL_SOURCE
+    picked: List[Sample] = []
+    for s in rank_samples(originals, source_ids, register, audience, bucket):
+        if len(picked) == count:
+            break
+        control = s.id in source_ids and not s.refine_only
+        if control and controls_left == 1:
+            # The last possible human control from the voice source stays free for the judge.
+            continue
+        picked.append(s)
+        controls_left -= int(control)
 
     req = Request(primary["id"] if primary is not None else None, genre, register, audience)
     return {
@@ -150,6 +158,7 @@ def choose(profile: Path, genre_arg: str, register: str, audience: str, words: i
         "voice_source": source, "low_confidence": low, "ids": [s.id for s in picked],
         "signoff": voice.resolve_signoff(sections, req, primary, [s.register for s in own]),
         "length": voice.resolve_length(sections, req),
+        "avoid": voice.resolve_avoid(sections, req),
         "_samples": picked,
     }
 
