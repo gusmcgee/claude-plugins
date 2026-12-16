@@ -125,7 +125,7 @@ only when the person asks for it or hands over writing.
    lift facts from samples, including facts about their situation that the samples only imply. Ask
    for what's missing (D4 in `pipeline.md`).
 2. **Never invent an account of their actions.** Filler can be invented; "I spent a week on this"
-   cannot.
+   or "I had nearly given up on it" cannot: what they did, felt, tried or plan is theirs to say.
 3. **Their final word is final.** Text they hand back after editing is changed only as far as they
    ask. Their small errors are deliberate voice.
 4. **Never trade quality for passing a check.** Don't make them hedgier, more deferential or more

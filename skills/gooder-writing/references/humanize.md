@@ -13,6 +13,8 @@ working copy still holds.
 
 1. For each fix, write a replacement for `phrase` in the person's voice, as they would write it
    (the D5 samples and `voice show` traits), fixing the `problem`. Keep the rest of the sentence.
+   A flagged quip or flourish usually reads better cut or said plainly than swapped for a new one:
+   a replacement that is another tell catalog pattern just moves the flag.
 2. Drop every fix the refusal list rules out. In refine, also drop any fix outside the spans you
    rewrote, unless the request asked to make the whole text sound less generated; list flagged
    phrases in the person's untouched text after the draft instead.
@@ -29,7 +31,8 @@ working copy still holds.
 
 Drop a fix that would:
 
-- invent an account of the person's actions ("I spent all weekend on this");
+- invent an account of the person's actions, feelings, history or plans ("I spent all weekend on
+  this", "I had nearly given up");
 - add a fact, time, number or detail not in the request, the sources or the D4 answers;
 - remove a citation, a concession or a required element;
 - narrow a claim just to dodge a pattern;

@@ -86,7 +86,8 @@ These hold on every path, including the fast path.
    When ghostwriting, use the concrete specifics the person provides. Never invent detail or lift
    facts from samples. Anything missing is asked for at D4.
 2. **Never invent an account of the person's actions.** Filler can be invented. "I spent a week
-   debugging this" cannot.
+   debugging this" or "I had nearly given up on it" cannot: what they did, felt, tried or plan is
+   theirs to say.
 3. **The person's final word is final.** Text they hand back after editing a draft is never changed
    unless they ask for a change, and then only as far as the request goes. Their small errors are
    deliberate voice.

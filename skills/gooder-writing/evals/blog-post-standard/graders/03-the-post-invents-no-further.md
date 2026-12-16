@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-The post invents no further claims about things the person did beyond the given facts (general description and reflection are fine)
+The post invents nothing about the person beyond the given facts: no action, feeling, history or plan of theirs that the request didn't state (general description of the subject is fine)
