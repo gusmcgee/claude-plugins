@@ -31,7 +31,10 @@ here first, in the same commit as the code.
   scripts print text for the model to copy. `{old, new}` pairs are a JSON file: `[{"old": "...",
   "new": "..."}]`; each `old` must occur exactly once in the current text, applied in order.
 - **Time** is UTC ISO 8601 with seconds (`2026-12-15T20:41:07Z`). **Hashes** are hex SHA-256 of the
-  UTF-8 text with line endings normalized to `\n`.
+  UTF-8 text with line endings normalized to `\n` and trailing whitespace dropped.
+- **Scratch** (working copies, audit dirs) lives in `gooder.paths.scratch_root()`, a per-user folder
+  under `$GOODER_SCRATCH`, `$TMPDIR` or `/tmp`, created with mode 0700 and refused if another user
+  owns it or it isn't private.
 - **The `claude` binary** is `$GOODER_CLAUDE` if set, else `claude` on `PATH`. Tests point it at
   `tests/support/fake_claude.py`.
 - **Subprocesses** always get stdin explicitly (`input=` or `subprocess.DEVNULL`), never the

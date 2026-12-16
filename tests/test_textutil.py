@@ -12,8 +12,27 @@ class TextUtilTest(unittest.TestCase):
         self.assertEqual(textutil.words("word\u2014word \u201cquoted\u201d it\u2019s caf\u00e9"),
                          ["word", "word", "quoted", "it\u2019s", "caf\u00e9"])
 
-    def test_hash_ignores_line_endings(self) -> None:
+    def test_hash_ignores_line_endings_and_trailing_whitespace(self) -> None:
         self.assertEqual(textutil.text_hash("a\r\nb"), textutil.text_hash("a\nb"))
+        self.assertEqual(textutil.text_hash("a\nb"), textutil.text_hash("a\nb\n\n"))
+        self.assertNotEqual(textutil.text_hash("a\nb"), textutil.text_hash("a\nb."))
+
+    def test_scratch_root_is_private(self) -> None:
+        import os
+        import stat
+        import tempfile
+        from unittest import mock
+
+        from gooder import paths
+        from gooder.errors import GWError
+
+        base = tempfile.mkdtemp()
+        with mock.patch.dict(os.environ, {"GOODER_SCRATCH": base}):
+            root = paths.scratch_root()
+            self.assertEqual(stat.S_IMODE(root.stat().st_mode), 0o700)
+            root.chmod(0o755)
+            with self.assertRaises(GWError):
+                paths.scratch_root()
 
     def test_length_bucket(self) -> None:
         self.assertEqual(textutil.length_bucket("word " * 149), "short")

@@ -12,7 +12,8 @@ def normalize(text: str) -> str:
 
 
 def text_hash(text: str) -> str:
-    return hashlib.sha256(normalize(text).encode("utf-8")).hexdigest()
+    """Ignores trailing whitespace, which editors add on save without the person changing anything."""
+    return hashlib.sha256(normalize(text).rstrip().encode("utf-8")).hexdigest()
 
 
 def words(text: str) -> list[str]:

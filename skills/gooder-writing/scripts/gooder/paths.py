@@ -40,6 +40,17 @@ def claude_bin() -> str:
 
 
 def scratch_root() -> Path:
-    """Working copies and audit dirs live here, outside the profile and the project."""
+    """Working copies and audit dirs live here, outside the profile and the project.
+
+    Created private to this user. A shared /tmp could hold a folder another user made first, who
+    could then read or swap a working copy, so anything not owned by us with private mode is refused.
+    """
     base = os.environ.get("GOODER_SCRATCH") or os.environ.get("TMPDIR") or "/tmp"
-    return Path(base) / "gooder-writing"
+    root = Path(base) / f"gooder-writing-{os.getuid()}"
+    root.mkdir(mode=0o700, exist_ok=True)
+    st = root.lstat()
+    if root.is_symlink() or st.st_uid != os.getuid() or st.st_mode & 0o077:
+        from .errors import GWError
+
+        raise GWError("refused", f"{root} isn't a private folder owned by you; remove it and try again")
+    return root
