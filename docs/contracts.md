@@ -141,16 +141,22 @@ U+201D, U+2018, U+2019, U+2026 and U+00A0, warns nothing, and sets `exempt_quote
 ```json
 {
   "version": 1,
-  "corpus": {"ranges": {...}, "vocab": {...}, "contraction_habit": "contracted"},
-  "presets": {"email": {"ranges": {...}, "vocab": {...}, "contraction_habit": null, "windows": 14}},
+  "corpus": {"ranges": {...}, "vocab": {...}, "contraction_habit": "contracted", "windows": 40},
+  "presets": {"email": {"ranges": {...}, "vocab": {...}, "contraction_habit": null, "windows": 14,
+                        "thin": false}},
   "avoid": {"base": ["circle back"], "presets": {"email": ["per my last email"]}}
 }
 ```
 
 `ranges` maps `sentence_length`, `paragraph_length`, `contraction_rate` and `punct_per_1000.<mark>`
-to `[p10, p90]`, or is `null` when there are fewer than 10 windows. `vocab` has `fillers`,
-`intensifiers`, `hedges` and `punct`, each a sorted list. `contraction_habit` is `contracted`,
-`expanded` or null.
+to `[p10, p90]`, or is `null` when there are fewer than 10 windows; a single feature is null when
+fewer than 10 windows measure it (`contraction_rate` needs a contractible spot). Marks are named:
+`period`, `comma`, `semicolon`, `colon`, `question`, `exclamation`, `parenthesis`, `quote`,
+`em_dash`, `en_dash`, `spaced_hyphen`, `ellipsis`, `slash`, `ampersand`. `vocab` has `fillers`,
+`intensifiers`, `hedges` and `punct` (mark names), each a sorted list. `contraction_habit` is
+`contracted`, `expanded` or null. `thin` marks a preset with fewer than 3 originals; the guard uses
+the corpus's sets for it. `avoid.base` is base voice's list and `avoid.presets[id]` that preset's
+own items; a check against a preset uses both.
 
 ### judge.json
 
@@ -289,7 +295,12 @@ The audit schema is `{"claims": [{"claim", "source", "supported", "note"}]}`. Th
 | `style_guard.py check` | `--profile DIR --text FILE --source ID` | `{"hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
 | `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |
 
-`--source ID` is a preset id or `corpus`. Fixes files are `[{"phrase", "replacement"}]`.
+`--source ID` is a preset id or `corpus`. Fixes files are `[{"phrase", "replacement"}]`. `compute`'s
+`windows` also has a `corpus` key. A rejected fix's `rule` is `avoid`, `filler`, `intensifier`,
+`hedge`, `punct`, `contraction`, `not-found` or `ambiguous` (its phrase doesn't occur exactly once),
+`overlap` (its span overlaps a fix with a smaller shift) or `together` (dropped when the accepted set
+failed together). Each `range_log` entry is `{"index", "phrase", "replacement", "source",
+"features": [{"feature", "before", "after", "range"}]}`.
 
 ## Tests
 
