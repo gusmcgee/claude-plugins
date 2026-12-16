@@ -56,9 +56,19 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import shutil
 import sys
+import tempfile
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
+from typing import Iterator
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows has no fcntl; runs unlocked there
+    fcntl = None
 
 VALID_STATUS = {"captured", "pending", "skip"}
 
@@ -91,8 +101,28 @@ def find_manifest(explicit: str | None, root: str | None) -> Path:
 
 
 def load(path: Path) -> dict:
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except json.JSONDecodeError as e:
+        backup = path.with_name(path.name + ".bak")
+        hint = f" The last good copy is {backup.name}." if backup.exists() else ""
+        sys.exit(f"{path} is not valid JSON ({e}).{hint}")
+
+
+@contextmanager
+def locked(path: Path) -> Iterator[None]:
+    """Hold an exclusive lock for a whole load-edit-save, so parallel subagents or
+    sessions updating the manifest queue up instead of overwriting each other."""
+    if fcntl is None:
+        yield
+        return
+    with open(path.with_name(path.name + ".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def save(path: Path, data: dict) -> None:
@@ -103,9 +133,29 @@ def save(path: Path, data: dict) -> None:
         return (0, int(i), "") if i.isdigit() else (1, 0, i)
 
     data["items"].sort(key=sort_key)
-    with open(path, "w", encoding="utf-8") as f:
+    # Write beside it and swap in, so a crash mid-write can't leave half a file,
+    # and keep the previous version as .bak.
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
+    if path.exists():
+        # Copy, not move: the manifest must exist at every instant, or a process
+        # just starting can't find it.
+        shutil.copy2(path, path.with_name(path.name + ".bak"))
+    os.replace(tmp, path)
+
+
+SHA_RE = re.compile(r"sha256:([0-9a-f]+)$")
+
+
+def same_version(a: str, b: str) -> bool:
+    """Tokens that carry a content hash (kb_scan's mtime+size+sha256) are compared
+    on the hash alone: a copy, clone or restore changes mtime without changing a byte."""
+    ha, hb = SHA_RE.search(a), SHA_RE.search(b)
+    if ha and hb:
+        return ha.group(1) == hb.group(1)
+    return a == b
 
 
 def categories_of(data: dict) -> set[str] | None:
@@ -129,6 +179,8 @@ def read_scrape(args: argparse.Namespace) -> list[dict]:
     if args.ids:
         with open(args.ids, encoding="utf-8") as f:
             return [{"id": line.strip()} for line in f if line.strip()]
+    if not args.scrape:
+        sys.exit("Give an enumeration file (JSON) or --ids FILE.")
     with open(args.scrape, encoding="utf-8") as f:
         scraped = json.load(f)
     if isinstance(scraped, dict):  # tolerate {"items": [...]}
@@ -155,8 +207,20 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
         # a missing token is a gap in the capture, not evidence of a change.
         live = str(s.get("version") or "")
         stored = str(item.get("version") or "")
-        if item.get("status") == "captured" and live and stored and live != stored:
+        if item.get("status") == "captured" and live and stored and not same_version(live, stored):
             changed.append((item, live))
+    # The enumeration is complete by design, so a tracked id missing from it has been
+    # removed, renamed or withdrawn upstream and is still being cited as current.
+    gone = [i for i in data["items"]
+            if i.get("status") in ("captured", "pending") and str(i["id"]) not in seen]
+
+    if gone:
+        print(f"{len(gone)} tracked id(s) MISSING from this enumeration (removed, renamed or "
+              "withdrawn upstream?):")
+        for i in gone:
+            print(f"  id={str(i['id']):<12} status={i.get('status'):<9} {i.get('name', '')}")
+        print("Check each at the source. A rename shows up as one missing id plus one new id; "
+              "a withdrawn source gets a note in the manifest and its derived docs flagged.\n")
 
     if not new_items and not changed:
         print("No new ids, no version drift — nothing to triage.")
@@ -167,7 +231,8 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
         for s in new_items:
             print(f"  id={str(s['id']):<12} type={str(s.get('type', '')):<10} name={s.get('name', '')}")
         print(
-            "\nFor each: capture it and run `manifest.py status ID captured --file PATH`,"
+            "\nFor each: capture it and run"
+            "\n`manifest.py status ID captured --file PATH --version TOKEN`,"
             "\nor mark it `manifest.py status ID skip --name ... --type ... --category admin"
             " --notes 'why'` if it isn't real content."
         )
@@ -391,8 +456,9 @@ def cmd_pending(data: dict, path: Path, args: argparse.Namespace) -> int:
         items = [i for i in items if i.get("category") == args.category]
         stale = [i for i in stale if i.get("category") == args.category]
 
-    if not items and not stale and not data.get("known_upcoming"):
-        print("Nothing pending.")
+    upcoming = data.get("known_upcoming") and not args.category
+    if not items and not stale and not upcoming:
+        print("Nothing pending" + (f" in category {args.category!r}." if args.category else "."))
         return 0
     if items:
         _print_grouped(data, items)
@@ -471,6 +537,8 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
     for i in data["items"]:
         if str(i["id"]) == args.id:
             was_captured = i.get("status") == "captured"
+            moved = (args.file is not None and args.file != i.get("file")) or (
+                args.version is not None and args.version != i.get("version"))
             i["status"] = args.status
             for f in FIELDS:
                 v = getattr(args, f, None)
@@ -483,7 +551,7 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
                 i.pop("stale", None)
             # Only a new file or version is a re-capture; adding --notes or --also to a
             # captured item changes nothing the connections rest on.
-            if was_captured and args.status == "captured" and (args.file or args.version):
+            if was_captured and args.status == "captured" and moved:
                 # A RE-capture: the derived doc just changed under the connections
                 # built on it. Links still resolve, so nothing is broken and nothing
                 # would ever flag it -- stamp the date so kb_audit.py can ask whether
@@ -595,8 +663,9 @@ def main() -> int:
 
     args = p.parse_args()
     path = find_manifest(args.manifest, args.root)
-    data = load(path)
-    return args.func(data, path, args)
+    with locked(path):
+        data = load(path)
+        return args.func(data, path, args)
 
 
 if __name__ == "__main__":
