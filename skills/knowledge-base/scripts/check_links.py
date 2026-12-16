@@ -78,7 +78,8 @@ def find_root(start: Path) -> Path:
 
 def slugify(heading: str) -> str:
     """Replicate GitHub's heading-anchor slug algorithm."""
-    s = heading.strip().lower()
+    # GitHub slugs the rendered text: [Issues](x.md) and ![alt](x.png) become their text.
+    s = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading).strip().lower()
     # strip Markdown emphasis/code markers so `**A**` and `` `A` `` match text A
     s = s.replace("`", "").replace("*", "").replace("_", "")
     # drop anything that isn't a word char, whitespace, or hyphen
@@ -95,9 +96,9 @@ def headings_of(path: Path) -> set[str]:
         fence = None
         for line in path.read_text(encoding="utf-8").splitlines():
             # A "## x" inside a fenced block renders as code, so it's no anchor.
-            f = re.match(r"^\s*(`{3,}|~{3,})", line)
+            f = FENCE_RE.match(line)
             if f:
-                fence = None if fence and f.group(1)[0] == fence else (fence or f.group(1)[0])
+                fence = fence_step(fence, f.group(1))
                 continue
             m = None if fence else HEADING_RE.match(line)
             if m:
@@ -111,8 +112,16 @@ def headings_of(path: Path) -> set[str]:
     return slugs
 
 
+def fence_step(fence: str | None, run: str) -> str | None:
+    """CommonMark: only a run of the same character, at least as long, closes a fence."""
+    if fence is None:
+        return run
+    return None if run[0] == fence[0] and len(run) >= len(fence) else fence
+
+
 def is_local(target: str) -> bool:
-    return not target.startswith(("http://", "https://", "mailto:", "tel:", "ftp://", "#!"))
+    return not target.startswith(("http://", "https://", "mailto:", "tel:", "ftp://", "#!",
+                                   "data:", "//"))
 
 
 def main() -> int:
@@ -143,11 +152,7 @@ def main() -> int:
         for lineno, line in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
             m = FENCE_RE.match(line)
             if m:  # opening or closing a fenced block
-                marker = m.group(1)[0]
-                if fence is None:
-                    fence = marker
-                elif marker == fence:
-                    fence = None
+                fence = fence_step(fence, m.group(1))
                 continue
             if fence is not None:  # inside a fenced example — not real links
                 continue

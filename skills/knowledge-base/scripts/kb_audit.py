@@ -30,6 +30,8 @@ Checks (E = error, W = warning):
   W index-leftover   after a split, the map's old ## Index table that nothing maintains
   E index-gen        doc on disk with no Index row, or a row pointing at nothing
   W index-gen        Index row whose title/type/summary disagrees with the document
+  W provenance       a doc's id/version/source/withdrawn frontmatter disagrees with the manifest
+  W sources-row      a captured doc with no row in sources/SOURCES.md
 
 Exit 0 clean, 1 if any error, 2 with --strict if any warning. Read-only.
 
@@ -479,19 +481,22 @@ def check_connection_decay(root: Path, data: dict, cfg: dict, f: Findings) -> No
     item stamps `recaptured`, and `manifest.py reviewed ID` clears it once the
     connections have actually been re-read.
     """
-    conn = root / "connections"
-    if not conn.is_dir():
+    # Native docs (a person sheet, reading notes, a memo) quote sources the same way
+    # connections do, and rot the same way.
+    readers = [p for p in sorted((root / "connections").glob("*.md")) if p.name != "CONNECTIONS.md"]
+    for d in cfg.get("native") or []:
+        readers += sorted((root / d.strip("/")).rglob("*.md"))
+    if not readers:
         return
-    pending = {}
+    # Several ids can claim one doc (a chat channel's days); name them all at once.
+    pending: dict[str, list[tuple[str, str]]] = {}
     for i in data.get("items", []):
         if i.get("recaptured"):
             for rel in files_of(i):
-                pending[rel] = (i.get("id"), i["recaptured"])
+                pending.setdefault(rel, []).append((str(i.get("id")), i["recaptured"]))
     if not pending:
         return
-    for p in sorted(conn.glob("*.md")):
-        if p.name == "CONNECTIONS.md":
-            continue
+    for p in readers:
         text = p.read_text(encoding="utf-8")
         # Resolve each link to a KB path: two folders can each hold an 01-intro.md,
         # so a bare filename match flags connections that cite the other one.
@@ -504,14 +509,15 @@ def check_connection_decay(root: Path, data: dict, cfg: dict, f: Findings) -> No
                 cited.add(str((p.parent / target).resolve().relative_to(root.resolve())))
             except ValueError:
                 continue
-        for rel, (ident, when) in pending.items():
+        for rel, stamps in pending.items():
             if str(Path(rel)) not in cited:
                 continue
+            ids = " ".join(ident for ident, _ in stamps)
             f.add(
                 "W", "connection-decay",
-                f"connections/{p.name} cites {rel}, re-captured {when} (id={ident}) — re-read the "
-                "claim (the links still resolve either way), then `manifest.py reviewed "
-                f"{ident}`",
+                f"{p.relative_to(root)} cites {rel}, re-captured {max(w for _, w in stamps)} "
+                f"(id={ids}) — re-read the claim (the links still resolve either way), then "
+                f"`manifest.py reviewed` each id",
             )
 
 
