@@ -51,8 +51,8 @@ each, then `manifest.py status ID captured --version NEW_TOKEN` to clear it.
   stored path): update the doc's
   `source:`, its SOURCES.md row and the original's path by hand, then pass `--path NEW`.
 - **Edited under `hash` ids** (one missing id plus one new one, content changed): re-convert the
-  doc (new `id:`/`version:` and SOURCES.md Source id), record the new id captured as above, skip
-  the old one with `--notes "replaced by NEW"`, and re-read the connections citing it yourself.
+  doc (new `id:`/`version:` and SOURCES.md Source id), record the new id captured as above
+  (which stamps the connection re-read), and skip the old one with `--notes "replaced by NEW"`.
 - **Withdrawn or deleted** (a retraction still listed shows up as version drift instead):
   `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`.
   Keep the original, add `withdrawn: YYYY-MM-DD` to the doc's frontmatter and a line atop its

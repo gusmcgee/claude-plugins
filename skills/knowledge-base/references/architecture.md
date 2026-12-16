@@ -44,7 +44,7 @@ open questions → references. Subdivide by *kind* of material, not by topic:
 |---|---|
 | Research project | `papers/`, `notes/`, `data/`, `background/` |
 | Course | `units/`, `slides/`, `quizzes/`, `assignments/`, `syllabus/` |
-| Policy/legal corpus | `statutes/`, `regulations/`, `cases/`, `filings/`, `memos/` |
+| Policy/legal corpus | `statutes/`, `regulations/`, `cases/`, `commentary/`, `filings/`, `memos/` |
 | Competitive intel | `vendors/`, `analysts/`, `field/`, `measurements/` |
 
 Topic-based folders rot, because topics get discovered *after* filing and every document belongs

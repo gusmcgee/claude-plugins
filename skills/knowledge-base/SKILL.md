@@ -79,8 +79,8 @@ Run them **without being asked**, at these moments:
 
 | When | Run |
 |---|---|
-| You're about to say the KB is current, complete, or clean | `kb_audit.py --strict` and `manifest.py pending` (a stale queue shows only there) — verify it, don't claim it |
-| Finishing any capture, however small | `kb_audit.py --strict`, and fix what it reports in the same pass (after a single-item capture, report an overdue `sweep-date` and offer a sweep instead). A finding you can't fix without the user, like an item waiting on their download, gets reported plainly, never gamed away by skipping a real gap |
+| You're about to say the KB is current, complete, or clean | `kb_audit.py --strict` and `manifest.py pending` (which lists the stale queue the audit only counts) — verify it, don't claim it |
+| Finishing any capture, however small | `kb_audit.py --strict`, and fix what it reports in the same pass (after a single-item capture, report an overdue `sweep-date` and offer a sweep instead). A finding you can't fix without the user, like an item waiting on their download, gets reported plainly |
 | After editing connections, indexes, or renaming a file | `kb_audit.py` (folds in the link check) |
 | First substantive turn in a KB you haven't touched this session | `kb_audit.py --quiet`, and `kb_sync.py` (with `--skill-dir`, as above) if it's been a while |
 | The user mentions material you haven't captured (without handing it over) | Record it as pending before anything else: `manifest.py diff` / `import`, or `manifest.py upcoming add "..."` if it has no id yet. Capture it once handed over; sweep only when asked |
@@ -183,8 +183,8 @@ different filenames, which a dumped-for-two-years folder always has.
 **Pick the id scheme before importing, and never mix them.** `--id path` is readable and stable
 until someone renames a file; `--id hash` survives any rename but changes when a file is edited or
 re-exported. Settled archive you control → `path`. Inconsistently-named downloads → `hash`. Record
-the choice in `manifest.json`'s `id_scheme`. With `hash` ids an edit means a new id, which nothing
-stamps for a connection re-read; do that yourself (*Removed sources* in `capture-loop.md`).
+the choice in `manifest.json`'s `id_scheme`. With `hash` ids an edit means a new id (*Removed
+sources* in `capture-loop.md`).
 
 ## Provenance and staleness
 
@@ -193,8 +193,8 @@ Two fields per source carry provenance, universal in job and source-specific in 
 | Scheme | id | version token |
 |---|---|---|
 | `drive` | `drive:/folder/file` | `modifiedTime` |
-| `git` | `repo@path` | commit SHA touching that path |
-| `http` | canonical URL | `ETag`, else `Last-Modified`, else body sha256; when those churn on every fetch (per-render ids, CDN cache times), a revision marker in the page: a wiki revision id, `dateModified` |
+| `git` | `repo@path` | commit SHA touching that path or any file it includes |
+| `http` | canonical URL | `ETag`, else `Last-Modified`, else body sha256; a revision marker in the page if those churn |
 | `file` | path from the pile root (or the first 12 hex of its sha256 if names churn) | `mtime`+size+sha256, as `kb_scan.py` writes it |
 | `doi` | DOI | publisher version / preprint `vN` |
 | `api` | record id | the API's own `updated_at` / revision |
@@ -255,7 +255,7 @@ All but `kb_init.py` are copied into a KB's `tools/` at init, so a KB works with
 |---|---|
 | `kb_init.py` | Scaffolds the layers, indexes, manifest, templates, and tools. `--layout research\|course\|corpus\|project\|legal\|intel\|archive\|custom`, plus `--claim-types` and `--source-scheme`. |
 | `kb_scan.py` | Enumerates a local pile into the Step-1 JSON, with `--id path\|hash` and duplicate detection. The on-ramp for material that already exists. |
-| `manifest.py` | Capture status per stable id. `diff` a fresh enumeration (new ids **and** captured ids whose version token moved; `--mark-stale` queues them), `import` it as pending, `status` to triage, `pending`/`stats`/`check` to report. Re-capturing an already-captured id (with a new `--file` or `--version`) stamps `recaptured`, which `kb_audit.py` turns into a re-read-the-connections obligation until `reviewed ID`. `upcoming list/add/remove/touch` for items with no id yet. One source, several derived docs: `--file` plus `--also` (`--no-also` resets them). `--withdrawn DATE` records a source removed upstream. |
+| `manifest.py` | Capture status per stable id. `diff` a fresh enumeration (new ids **and** captured ids whose version token moved; `--mark-stale` queues them), `import` it as pending, `status` to triage, `pending`/`stats`/`check` to report. Re-capturing an already-captured id (with a new `--file` or `--version`), or a new id adding new content to a doc a connection cites, stamps `recaptured`, which `kb_audit.py` turns into a re-read-the-connections obligation until `reviewed ID`. `upcoming list/add/remove/touch` for items with no id yet. One source, several derived docs: `--file` plus `--also` (`--no-also` resets them). `--withdrawn DATE` records a source removed upstream. |
 | `kb_index.py` | Generates the index tables from the documents' own frontmatter (`title`/`short_title`, `type`, `covers`). One `## Index` by default, ordered by folder; `audit.indexes` declares several, each scoped to its own `dirs` and keyed on any frontmatter field. Reads existing rows **by header**, so adopting a hand-written table of any shape preserves its summaries, or refuses `--apply` rather than drop one. Default run reports drift and exits non-zero; `--apply` rewrites. Folded into `kb_audit.py`. |
 | `kb_audit.py` | Whole-KB health check: manifest entries whose files are missing, stale index rows, orphan docs, missing version tokens, missing frontmatter, unfilled TODOs, stale sweep date, gap entries nobody re-read since the last sweep, unindexed or malformed connections, themes owed a spine line, an oversized map, a leftover map Index after a split, verification-log rows with no cause, connections citing a re-captured doc nobody re-read, an Index that disagrees with the documents, uncited facts in the map, dead links. `--strict`, `--json`. |
 | `check_links.py` | Link/anchor linter on its own (folded into `kb_audit.py`). |

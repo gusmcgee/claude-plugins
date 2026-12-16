@@ -170,7 +170,7 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 | `index-gen` | the Index and the documents disagree (#5, mechanically); kinds marked `gen` print under it |
 | `facts-cite` | a fact in the map that names no source (#11) — any `## <Something> facts` heading |
 | `gap-stale` | a known-upcoming entry not re-checked since the last sweep (#1) |
-| `connection-decay` | a connection citing a doc re-captured since anyone read it (#10) |
+| `connection-decay` | a connection, or a doc in an `audit.native` folder, citing a doc re-captured since anyone read it (#10) |
 | `unindexed-doc` / `double-indexed` | a derived doc no index covers, or two do (#5, `gen`) |
 | `unparsed-row` | an index row `--apply` can't read, so it refuses until fixed (#5, `gen`) |
 | `version-missing` | a captured item with no version token, so `diff` can't see it change |

@@ -149,7 +149,7 @@ files, dead links, an overdue sweep. On your first turn in this KB each session,
 
 **Claude runs it — not the user.** At the end of every update (the plain run after editing
 connections or indexes mid-task), and before ever saying this KB is current or complete (with `python3 tools/manifest.py pending`,
-the only place a stale-source queue shows). Verify it; don't claim it. Never
+which lists the stale-source queue the audit only counts). Verify it; don't claim it. Never
 hand these commands to the user to run themselves unless they ask how something works; the only
 other exceptions are steps that need their credentials, browser session, or a manual download. `python3 tools/kb_sync.py` reports when `tools/`
 has drifted from the skill; `--apply` refreshes it. Pass `--skill-dir` with the installed skill's

@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import unicodedata
 import shutil
 import subprocess
 import sys
@@ -201,7 +202,8 @@ LAYOUTS: dict[str, dict] = {
 
 
 def slugify(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "kb"
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-") or "kb"
 
 
 def parse_claim_types(raw: str) -> list[tuple[str, str]]:

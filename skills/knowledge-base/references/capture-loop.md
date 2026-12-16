@@ -78,11 +78,8 @@ Long documents exceed extraction limits. The general fix is chunked extraction w
 offset, tracking total length so you know when you're done — not guessing a slice size.
 
 Real piles are uneven. The calls the scripts can't make for you:
-- **Encoding:** check it (`file -I`) before reading; old piles hold cp1252, Mac Roman and UTF-16
-  text, which `iconv` converts.
-- **Email** (.eml, mbox): use a real MIME parser so quoted-printable, base64 and encoded subjects
-  come out right. An attachment worth keeping is its own derived doc (`--also`); so is each member
-  of a .zip worth keeping.
+- **Email and archives:** parse email with a real MIME parser. An attachment or .zip member worth
+  keeping is its own derived doc (`--also`).
 - **HTML and wiki exports:** keep the main content, drop nav, banners, footers and scripts, and
   turn `[[wikilinks]]` and embeds into ordinary Markdown links.
 - **OCR'd or garbled text:** repair it and list each repair in the doc, so a reader can check it
@@ -93,11 +90,8 @@ Real piles are uneven. The calls the scripts can't make for you:
 - **Data, code and notebooks:** capture what they document or conclude (schema, quirks, stated
   findings), not their rows, and re-check a notebook's saved outputs against the data before
   citing them.
-- **A source with its own frontmatter:** keep the KB's fields and rename its clashing keys
-  (`wiki_type:`).
-- **One feed of dated entries** on the web: one id per entry, versioned by the entry's own date.
-  A local mbox or chat export stays one id per file, and its doc covers the entries. Resolve
-  user ids to names once, in one doc the others link to.
+- **A web feed:** one id per entry from a fixed start date, versioned by the entry's updated
+  time. A local mbox or chat export stays one id per file.
 
 ## 5. Convert and file
 
@@ -204,8 +198,8 @@ source before acting:
   path in `sources/` by hand, then pass `--path NEW` so the next diff stops listing it.
 - **Edited, under `hash` ids:** also one missing id plus one new one, but the content changed.
   Re-convert the doc (new `id:`, `version:` and `SOURCES.md` Source id), record the new id as
-  captured as above, mark the old one `status OLD skip --notes "replaced by NEW"`, and re-read the
-  connections citing the doc yourself, since nothing stamps a brand-new id.
+  captured as above (which stamps a re-read when a connection cites the doc), and mark the old
+  one `status OLD skip --notes "replaced by NEW"`.
 - **Withdrawn, repealed, retracted or deleted** (a retraction still listed shows up as version
   drift instead; treat it the same): keep it `captured` and run
   `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`, which stops `diff` from
