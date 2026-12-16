@@ -24,7 +24,8 @@ Usage:
   manifest.py upcoming remove 2 | --match "Week 7"
   manifest.py upcoming touch            # re-affirm all of them as still true
   manifest.py reviewed ID               # connections citing a re-captured doc re-read
-  manifest.py status ID STATUS [--file F] [--also F ...] [--url U] [--notes N]
+  manifest.py status ID STATUS [--file F] [--also F ...] [--no-also] [--version V]
+                                [--url U] [--path P] [--notes N] [--withdrawn DATE]
                                 [--name N] [--type T] [--category C] [--group G]
 
 The normal sweep is: `diff` to see the work list, `import` to park it all as
@@ -206,7 +207,12 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
     reverted = False
     by_path = {str(i["path"]): i for i in data["items"] if i.get("path")}
     moved: list[tuple[dict, str]] = []
-    for s in read_scrape(args):
+    scraped = read_scrape(args)
+    # Under hash ids duplicates share an id, one record per copy.
+    paths_of: dict[str, set[str]] = {}
+    for s in scraped:
+        paths_of.setdefault(str(s.get("id") or ""), set()).add(str(s.get("path") or ""))
+    for s in scraped:
         sid = str(s.get("id") or "")
         if not sid or sid in seen:
             continue
@@ -216,7 +222,7 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
             new_items.append(s)
             continue
         live_path = str(s.get("path") or "")
-        if item.get("path") and live_path and live_path != item["path"] \
+        if item.get("path") and live_path and item["path"] not in paths_of[sid] \
                 and item.get("status") == "captured":
             moved.append((item, live_path))
         # Version drift: the source has moved since we captured it. Only meaningful
@@ -235,6 +241,12 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
     gone = [i for i in data["items"]
             if i.get("status") in ("captured", "pending") and str(i["id"]) not in seen
             and not i.get("withdrawn")]
+    # A session that stops after diff would otherwise forget these entirely.
+    lost = [i for i in gone if i.get("status") == "captured" and i.get("stale") != "missing"]
+    if args.mark_stale and lost:
+        for i in lost:
+            i["stale"] = "missing"
+        reverted = True
     if reverted and not changed:
         save(path, data)
 
@@ -247,7 +259,8 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
             m = SHA_RE.search(str(i.get("version") or ""))
             if m and m.group(1) in by_sha:
                 print(f"      same bytes as NEW id={by_sha[m.group(1)]['id']}: a rename")
-        print("Check each at the source. A rename shows up as one missing id plus one new id; "
+        print("Check each at the source. A rename under path ids shows up as one missing id plus "
+              "one new id; "
               "a withdrawn captured one gets `status ID captured --withdrawn YYYY-MM-DD --notes "
               "'...'`, and a pending one that's gone gets `status ID skip --notes '...'` (see the "
               "playbook's Step 2, or the skill's capture-loop.md).\n")
@@ -276,7 +289,7 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
             "\nFor each: capture it and run"
             "\n`manifest.py status ID captured --file PATH --version TOKEN` (an id that"
             "\nwasn't imported also needs --name, --type and --category),"
-            "\nor mark it `manifest.py status ID skip --name ... --type ... --category admin"
+            "\nor mark it `manifest.py status ID skip --name ... --type ... --category CATEGORY"
             " --notes 'why'` if it isn't real content."
         )
 
@@ -571,11 +584,24 @@ def cmd_check(data: dict, path: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-def joins_doc(data: dict, sid: str, paths: list[str]) -> bool:
+def cited_by_connection(data: dict, repo: Path, paths: list[str]) -> bool:
+    """Connections and native docs (person sheets, notes) are what a change can falsify."""
+    names = {Path(p).name for p in paths}
+    readers = [c for c in (repo / "connections").glob("*.md") if c.name != "CONNECTIONS.md"]
+    for d in (data.get("audit") or {}).get("native") or []:
+        readers += list((repo / d.strip("/")).rglob("*.md"))
+    return any(n in c.read_text(encoding="utf-8", errors="replace")
+               for c in readers for n in names)
+
+
+def joins_doc(data: dict, sid: str, paths: list[str], version: str) -> bool:
     """A newly captured id writing into a doc other captured items already claim (a new
-    chat day into a channel doc) changes that doc as surely as a re-capture does."""
+    chat day into a channel doc) changes that doc as surely as a re-capture does. The same
+    bytes under a new id are a rename, which changes nothing the connections rest on."""
     return any(str(i["id"]) != sid and i.get("status") == "captured" and set(paths) & {
-        *([i["file"]] if i.get("file") else []), *(i.get("also") or [])} for i in data["items"])
+        *([i["file"]] if i.get("file") else []), *(i.get("also") or [])}
+        and not (version and same_version(version, str(i.get("version") or "")))
+        for i in data["items"])
 
 
 JOIN_NOTE = ("New material in a doc that's already captured: re-read the connections citing it, "
@@ -595,6 +621,8 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
     # Paths are compared as strings everywhere, so ./papers/a.md must become papers/a.md.
     if args.file:
         args.file = os.path.normpath(args.file)
+    if args.path:
+        args.path = os.path.normpath(args.path)
     if args.also:
         args.also = [os.path.normpath(a) for a in args.also if a]
     for i in data["items"]:
@@ -630,7 +658,8 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
                 print(f"Re-capture noted ({i['recaptured']}): re-read the connections citing "
                       f"this doc, then `manifest.py reviewed {args.id}`.")
             elif not was_captured and args.status == "captured" \
-                    and joins_doc(data, args.id, ([i["file"]] if i.get("file") else []) + (i.get("also") or [])):
+                    and cited_by_connection(data, path.parent.parent, files_of(i)) and joins_doc(data, args.id, ([i["file"]] if i.get("file") else []) + (i.get("also") or []),
+                                  str(i.get("version") or "")):
                 i["recaptured"] = date.today().isoformat()
                 print(JOIN_NOTE.format(id=args.id))
             save(path, data)
@@ -651,7 +680,9 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
     entry["group"] = args.group if args.group else None
     if args.also:
         entry["also"] = sorted(set(args.also))
-    if args.status == "captured" and joins_doc(data, args.id, ([args.file] if args.file else []) + (args.also or [])):
+    if args.status == "captured" and cited_by_connection(data, path.parent.parent, files_of(entry)) \
+            and joins_doc(data, args.id, ([args.file] if args.file else []) + (args.also or []),
+                                                 args.version or ""):
         entry["recaptured"] = date.today().isoformat()
         print(JOIN_NOTE.format(id=args.id))
     data["items"].append(entry)

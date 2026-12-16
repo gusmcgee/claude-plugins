@@ -54,7 +54,8 @@ TYPES = {
 # without --all, only things that plausibly hold content worth converting
 DEFAULT_EXTS = {
     ".pdf", ".epub", ".docx", ".doc", ".rtf", ".pptx", ".ppt",
-    ".md", ".txt", ".html", ".htm", ".eml", ".vtt", ".srt", ".csv",
+    ".md", ".txt", ".html", ".htm", ".eml", ".mbox", ".vtt", ".srt", ".csv", ".tsv", ".json",
+    ".rst", ".org", ".tex", ".ipynb",
 }
 SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules", ".obsidian", ".Trash"}
 SKIP_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
@@ -107,6 +108,7 @@ def main() -> int:
 
     items, collisions, left_out = [], {}, {}
     unreadable: list[str] = []
+    hidden = 0
     for p in sorted(root.rglob("*")):
         if not p.is_file() or SKIP_DIRS & set(p.relative_to(root).parts) or p.name in SKIP_NAMES:
             continue
@@ -114,6 +116,7 @@ def main() -> int:
         # Office lock files.
         if any(part.startswith(".") or part == "__MACOSX" for part in p.relative_to(root).parts) \
                 or p.name.startswith("~$"):
+            hidden += 1
             continue
         if (p.name in KB_FILES or p.name.startswith(SKIP_PREFIXES)) and in_kb(p):
             continue
@@ -143,7 +146,7 @@ def main() -> int:
         items.append({
             "id": sid,
             # Notion exports end every name with a 32-hex page id.
-            "name": re.sub(r"\s+", " ", re.sub(r"\s[0-9a-f]{32}$", "", p.stem)
+            "name": re.sub(r"\s+", " ", re.sub(r"\s[0-9a-f]{32}$", "", unicodedata.normalize("NFC", p.stem))
                            .replace("_", " ").replace("-", " ")).strip(),
             "type": TYPES.get(ext, ext.lstrip(".") or "file"),
             "path": rel,
@@ -168,6 +171,8 @@ def main() -> int:
             + "  ".join(f"{k}={v}" for k, v in sorted(by_type.items())),
             file=sys.stderr,
         )
+        if hidden:
+            print(f"\n  Skipped {hidden} hidden, lock or __MACOSX file(s).", file=sys.stderr)
         if unreadable:
             print(f"\n  Couldn't read {len(unreadable)} file(s), so they aren't listed: "
                   + ", ".join(unreadable[:10]), file=sys.stderr)
