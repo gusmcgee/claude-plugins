@@ -16,7 +16,7 @@ Checks (E = error, W = warning):
   E links            dangling links/anchors (delegates to check_links.py)
   W orphan-doc       derived .md on disk that no manifest item points at
   W scaffold-todo    TODO markers left in CLAUDE.md / UPDATE-PLAYBOOK.md / SOURCES.md / id_scheme
-  W sweep-date       no "Last full sweep:" line, or older than --max-age days
+  W sweep-date       no "Last full sweep:" line, or older than max_age days (default 30)
   W frontmatter      derived doc with no YAML frontmatter block
   W connection-form  connection file missing type: or naming fewer than two documents
   W spine-missing    theme with >=3 connections that CLAUDE.md's spine never links
@@ -24,6 +24,8 @@ Checks (E = error, W = warning):
   W facts-cite       a "Project facts"-style bullet with no source citation
   W gap-stale        a known-upcoming entry not re-checked since the last sweep
   W connection-decay a connection citing a doc re-captured since anyone read it
+  W version-missing  captured item with no version token, so diff can never see it change
+  W map-size         the map is past ~40,000 characters, loaded on every turn
   E index-gen        doc on disk with no Index row, or a row pointing at nothing
   W index-gen        Index row whose title/type/summary disagrees with the document
 
@@ -37,7 +39,8 @@ Configure per project by adding an "audit" object to sources/manifest.json:
   "audit": {
     "content_dirs": ["units", "slides"],   # default: top-level dirs minus the non-content ones
     "ignore": ["resources/scratch.md"],    # paths exempt from orphan/frontmatter checks
-    "map_file": "CLAUDE.md"                # where the index tables live
+    "map_file": "CLAUDE.md",               # where the facts, spine, sweep date and log live
+    "max_age": 30                          # days before a sweep (or gap entry) is stale
   }
 """
 from __future__ import annotations
@@ -64,12 +67,14 @@ VERIF_RE = re.compile(r"^#{2,3}\s*Verification log\s*$", re.MULTILINE | re.IGNOR
 INDEX_SECTION_RE = re.compile(r"^##\s+Index\s*$", re.MULTILINE)
 # Any "<Something> facts" heading: Project/Key facts, but also a course KB's "Course facts"
 # or a legal KB's "Case facts". The crib sheet gets named after the corpus, not the tool.
-FACTS_RE = re.compile(r"^#{2,3}\s*(?:[A-Za-z][\w-]*\s+)?facts\s*$", re.MULTILINE | re.IGNORECASE)
+FACTS_RE = re.compile(
+    r"^#{2,3}\s*(?:[A-Za-z][\w-]*\s+){0,3}facts\b[^\n]*$", re.MULTILINE | re.IGNORECASE
+)
 # A citation is *(Document → Section)*, a link into the corpus, or an explicit
 # statement that the fact is KB-native (a user decision, not a corpus claim).
 CITE_RE = re.compile(
-    r"\*\([^)]*→[^)]*\)\*"
-    r"|\]\([^)]+\.md[^)]*\)"
+    r"\*\([^)]*(?:→|->|>)[^)]*\)\*"
+    r"|\]\((?!https?:)[^)]+\)"
     r"|\*\([^)]*(?:KB-native|user, \d{4}-\d{2}-\d{2})[^)]*\)\*"
 )
 NEXT_H2_RE = re.compile(r"^#{2}\s", re.MULTILINE)
@@ -133,6 +138,9 @@ def content_dirs(root: Path, cfg: dict) -> list[Path]:
 
 def derived_docs(root: Path, cfg: dict) -> list[Path]:
     ignore = {(root / p).resolve() for p in cfg.get("ignore", [])}
+    # A declared index file (papers/INDEX.md) sits in a content folder but is the
+    # KB's own table, not a document to capture or index.
+    ignore |= {(root / i["file"]).resolve() for i in cfg.get("indexes") or [] if i.get("file")}
     out: list[Path] = []
     for d in content_dirs(root, cfg):
         for p in sorted(d.rglob("*.md")):
@@ -325,7 +333,8 @@ def check_connections(root: Path, cfg: dict, f: Findings) -> None:
     if not index.exists():
         f.add("E", "connection-index", "connections/CONNECTIONS.md is missing")
 
-    map_text = (root / (cfg.get("map_file") or "CLAUDE.md")).read_text(encoding="utf-8")
+    map_path = root / (cfg.get("map_file") or "CLAUDE.md")
+    map_text = map_path.read_text(encoding="utf-8") if map_path.exists() else ""
     themes: dict[str, list[str]] = {}
 
     for p in sorted(cdir.glob("*.md")):
@@ -391,10 +400,19 @@ def check_connection_decay(root: Path, data: dict, cfg: dict, f: Findings) -> No
         if p.name == "CONNECTIONS.md":
             continue
         text = p.read_text(encoding="utf-8")
+        # Resolve each link to a KB path: two folders can each hold an 01-intro.md,
+        # so a bare filename match flags connections that cite the other one.
+        cited = set()
+        for target in MD_LINK_RE.findall(text):
+            target = target.split("#")[0].strip()
+            if not target or "://" in target:
+                continue
+            try:
+                cited.add(str((p.parent / target).resolve().relative_to(root.resolve())))
+            except ValueError:
+                continue
         for rel, (ident, when) in pending.items():
-            # The connection cites the doc by relative path, so its basename is
-            # what appears in the link.
-            if Path(rel).name not in text:
+            if str(Path(rel)) not in cited:
                 continue
             f.add(
                 "W", "connection-decay",
@@ -402,6 +420,33 @@ def check_connection_decay(root: Path, data: dict, cfg: dict, f: Findings) -> No
                 "claim (the links still resolve either way), then `manifest.py reviewed "
                 f"{ident}`",
             )
+
+
+def check_versions(data: dict, f: Findings) -> None:
+    """A captured item with no version token is invisible to `manifest.py diff`'s
+    drift check forever, so a source that changes never shows up as stale."""
+    scheme = str(data.get("source_scheme") or "")
+    if not scheme or TODO_RE.search(scheme):
+        return
+    missing = [str(i["id"]) for i in data.get("items", [])
+               if i.get("status") == "captured" and not i.get("version")]
+    if missing:
+        shown = ", ".join(missing[:5]) + (" …" if len(missing) > 5 else "")
+        f.add("W", "version-missing",
+              f"{len(missing)} captured item(s) with no version token ({shown}) — "
+              "`manifest.py status ID captured --version TOKEN`")
+
+
+MAP_LIMIT = 40_000
+
+
+def check_map_size(root: Path, cfg: dict, f: Findings) -> None:
+    """The map is loaded on every turn, so its size is a cost paid every turn."""
+    p = root / (cfg.get("map_file") or "CLAUDE.md")
+    if p.exists() and (n := len(p.read_text(encoding="utf-8"))) > MAP_LIMIT:
+        f.add("W", "map-size",
+              f"{p.name} is {n:,} characters, loaded on every turn — split the index into "
+              "per-folder INDEX.md files through audit.indexes (see architecture.md)")
 
 
 def check_verification_log(root: Path, cfg: dict, f: Findings) -> None:
@@ -574,7 +619,8 @@ def main() -> int:
     )
     p.add_argument("root", nargs="?", help="KB root (default: search upward for sources/manifest.json)")
     p.add_argument("--strict", action="store_true", help="exit non-zero on warnings too")
-    p.add_argument("--max-age", type=int, default=30, help="days before a sweep is stale (default 30)")
+    p.add_argument("--max-age", type=int,
+                   help="days before a sweep is stale (default: audit.max_age, else 30)")
     p.add_argument("--no-links", action="store_true", help="skip the link checker")
     p.add_argument("--quiet", action="store_true", help="print only the summary line")
     p.add_argument("--json", action="store_true", help="emit findings as JSON")
@@ -590,11 +636,14 @@ def main() -> int:
     check_orphans(root, data, cfg, f)
     check_frontmatter(root, cfg, f)
     check_todos(root, data, cfg, f)
-    check_sweep_date(root, cfg, args.max_age, f)
-    check_gap_freshness(root, data, cfg, args.max_age, f)
+    max_age = args.max_age or int(cfg.get("max_age") or 30)
+    check_sweep_date(root, cfg, max_age, f)
+    check_gap_freshness(root, data, cfg, max_age, f)
     check_connections(root, cfg, f)
     check_connection_decay(root, data, cfg, f)
     check_verification_log(root, cfg, f)
+    check_versions(data, f)
+    check_map_size(root, cfg, f)
     check_facts_citations(root, cfg, f)
     check_generated_index(root, cfg, f)
     if not args.no_links:

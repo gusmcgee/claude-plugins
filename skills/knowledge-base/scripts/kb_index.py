@@ -97,6 +97,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -155,6 +156,9 @@ def derived_docs(root: Path, cfg: dict, only: list[str] | None = None) -> list[P
     so a scoped index is ordered the same way the whole-corpus one would be.
     """
     ignore = {(root / p).resolve() for p in cfg.get("ignore", [])}
+    # A declared index file (papers/INDEX.md) sits in a content folder but is the
+    # KB's own table, not a document to capture or index.
+    ignore |= {(root / i["file"]).resolve() for i in cfg.get("indexes") or [] if i.get("file")}
     dirs = content_dirs(root, cfg)
     if only is not None:
         wanted = {(root / d).resolve() for d in only}
@@ -200,7 +204,9 @@ def frontmatter(p: Path) -> dict[str, str]:
 
 
 def split_row(line: str) -> list[str]:
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+    # escape() writes a literal pipe as \|, so only an unescaped pipe ends a cell.
+    body = line.strip().strip("|")
+    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", body)]
 
 
 def is_divider(cells: list[str]) -> bool:
@@ -279,7 +285,9 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
         # link, which is what a hand-written index always has somewhere.
         path = at("file")
         if not LINK_RE.search(path) and not path.endswith(".md"):
-            path = next((c for c in cells if LINK_RE.search(c)), path)
+            # No link anywhere means no path: report the row as unparsed rather than
+            # treating its prose as a filename and dropping it as a dead row.
+            path = next((c for c in cells if LINK_RE.search(c)), "")
         lm = LINK_RE.search(path)
         rows.append({
             "key": at("key"),
@@ -318,6 +326,20 @@ def build_one(
     # readable in a diff instead of turning into ragged pipes.
     divider = re.sub(r"[^|]", "-", header)
 
+    # Links are written relative to the file the table lives in (papers/INDEX.md
+    # links to x.md, not papers/x.md), and read back the same way.
+    idx_dir = (root / spec["file"]).parent
+
+    def from_link(link: str) -> str:
+        target = os.path.normpath(idx_dir / link)
+        try:
+            return str(Path(target).relative_to(root))
+        except ValueError:
+            return link
+
+    for r in existing:
+        if r["path"]:
+            r["path"] = from_link(r["path"])
     by_path = {r["path"]: r for r in existing if r["path"]}
     docs = derived_docs(root, cfg, spec.get("dirs"))
     docs = sorted(docs, key=lambda p: sort_key(frontmatter(p), p, key_field))
@@ -372,8 +394,9 @@ def build_one(
         if not covers or TODO_RE.search(covers):
             findings.append(("no-covers", rel, "no 'covers…' summary — the row can't earn its place"))
 
+        link = Path(os.path.relpath(p, idx_dir)).as_posix()
         lines.append(
-            f"| {escape(key)} | {escape(title)} | {escape(typ)} | [{rel}]({rel}) | {escape(covers)} |"
+            f"| {escape(key)} | {escape(title)} | {escape(typ)} | [{link}]({link}) | {escape(covers)} |"
         )
 
     for r in existing:
@@ -508,9 +531,10 @@ def main() -> int:
             path.write_text("\n".join(src) + "\n", encoding="utf-8")
         where = ", ".join(sorted(p.name for p in edits))
         print(f"Rewrote {rows_on_disk} row(s) across {len(specs)} index section(s) in {where}.")
-        # missing-row and dead-row are what the rewrite just fixed; the rest are
-        # disagreements between a document and itself that only a human can settle.
-        left = [f for f in findings if f[0] not in ("missing-row", "dead-row")]
+        # The rewrite takes rows and their title, type and covers from the documents,
+        # so those findings are settled; what's left needs someone to edit a document.
+        settled = ("missing-row", "dead-row", "title-drift", "type-drift", "covers-drift")
+        left = [f for f in findings if f[0] not in settled]
         if left:
             print(f"{len(left)} thing(s) still want a human:")
             for kind, where, why in left:
