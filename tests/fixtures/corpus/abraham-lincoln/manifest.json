@@ -1,0 +1,167 @@
+[
+  {
+    "file": "01-lyceum-address.txt",
+    "title": "Address before the Young Men's Lyceum of Springfield, Illinois",
+    "author": "Abraham Lincoln",
+    "date": "1838-01-27",
+    "genre": "speech",
+    "audience": "Young Men's Lyceum, Springfield, Illinois",
+    "words": 3543,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1838; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "02-letter-to-speed.txt",
+    "title": "Letter to Joshua F. Speed",
+    "author": "Abraham Lincoln",
+    "date": "1855-08-24",
+    "genre": "letter",
+    "audience": "Joshua F. Speed, an old friend",
+    "words": 1546,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1855; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "03-on-slavery-in-a-democracy.txt",
+    "title": "On Slavery in a Democracy",
+    "author": "Abraham Lincoln",
+    "date": "1858-08",
+    "genre": "note",
+    "audience": "none (private fragment)",
+    "words": 35,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1858; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "04-letter-to-grace-bedell.txt",
+    "title": "Letter to Grace Bedell",
+    "author": "Abraham Lincoln",
+    "date": "1860-10-19",
+    "genre": "letter",
+    "audience": "Grace Bedell, an 11-year-old girl who had written to him",
+    "words": 89,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1860; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "05-farewell-at-springfield.txt",
+    "title": "Farewell Address at Springfield, Illinois",
+    "author": "Abraham Lincoln",
+    "date": "1861-02-11",
+    "genre": "speech",
+    "audience": "crowd of neighbors at the Springfield train station",
+    "words": 220,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1861; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "06-letter-to-greeley.txt",
+    "title": "Letter to Horace Greeley",
+    "author": "Abraham Lincoln",
+    "date": "1862-08-22",
+    "genre": "letter",
+    "audience": "Horace Greeley, editor of the New York Tribune (open letter)",
+    "words": 407,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1862; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "07-telegram-to-mcclellan.txt",
+    "title": "Telegram to General George B. McClellan",
+    "author": "Abraham Lincoln",
+    "date": "1862-10",
+    "genre": "telegram",
+    "audience": "General George B. McClellan",
+    "words": 45,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1862; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "08-letter-to-hooker.txt",
+    "title": "Letter to General Joseph Hooker",
+    "author": "Abraham Lincoln",
+    "date": "1863-01-26",
+    "genre": "letter",
+    "audience": "General Joseph Hooker",
+    "words": 353,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1863; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "09-letter-to-grant.txt",
+    "title": "Letter to General Ulysses S. Grant",
+    "author": "Abraham Lincoln",
+    "date": "1863-07-13",
+    "genre": "letter",
+    "audience": "General Ulysses S. Grant",
+    "words": 165,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1863; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "10-letter-to-conkling.txt",
+    "title": "Letter to James C. Conkling",
+    "author": "Abraham Lincoln",
+    "date": "1863-08-26",
+    "genre": "letter",
+    "audience": "James C. Conkling, to be read aloud at a Union mass meeting in Springfield",
+    "words": 1678,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1863; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "11-gettysburg-address.txt",
+    "title": "Address at Gettysburg",
+    "author": "Abraham Lincoln",
+    "date": "1863-11-19",
+    "genre": "speech",
+    "audience": "crowd at the dedication of the Soldiers' National Cemetery",
+    "words": 265,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1863; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "12-telegram-to-meade.txt",
+    "title": "Telegram to General George G. Meade",
+    "author": "Abraham Lincoln",
+    "date": "1863-11-20",
+    "genre": "telegram",
+    "audience": "General George G. Meade",
+    "words": 39,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1863; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "13-letter-to-hodges.txt",
+    "title": "Letter to Albert G. Hodges",
+    "author": "Abraham Lincoln",
+    "date": "1864-04-04",
+    "genre": "letter",
+    "audience": "Albert G. Hodges, Kentucky newspaper editor",
+    "words": 823,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1864; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "14-telegram-to-grant.txt",
+    "title": "Telegram to General Ulysses S. Grant",
+    "author": "Abraham Lincoln",
+    "date": "1864-08-17",
+    "genre": "telegram",
+    "audience": "General Ulysses S. Grant",
+    "words": 46,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1864; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  },
+  {
+    "file": "15-second-inaugural.txt",
+    "title": "Second Inaugural Address",
+    "author": "Abraham Lincoln",
+    "date": "1865-03-04",
+    "genre": "speech",
+    "audience": "the nation, at his second inauguration",
+    "words": 699,
+    "source_url": "https://www.gutenberg.org/ebooks/3253",
+    "license": "written 1865; text from the Constitutional Edition ed. Arthur Brooks Lapsley, published 1905-06, US public domain"
+  }
+]

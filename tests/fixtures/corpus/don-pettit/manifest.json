@@ -1,0 +1,200 @@
+[
+  {
+    "file": "01-atmosphere-on-edge.txt",
+    "title": "Space Chronicles #1",
+    "author": "Don Pettit",
+    "date": "2003-01-29",
+    "genre": "essay",
+    "audience": "general public (readers of the NASA website)",
+    "words": 217,
+    "source_url": "https://web.archive.org/web/20030201121640/http://spaceflight.nasa.gov:80/station/crew/exp6/spacechronicles1.html",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "02-noctilucent-cloud-log.txt",
+    "title": "Space Chronicles #3: Noctilucent Cloud Observations in the Southern Hemisphere",
+    "author": "Don Pettit",
+    "date": "2003-01-29",
+    "genre": "observation log",
+    "audience": "general public (readers of the NASA website)",
+    "words": 1373,
+    "source_url": "https://web.archive.org/web/20030201133633/http://spaceflight.nasa.gov:80/station/crew/exp6/spacechronicles3.html",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "03-smell-of-space.txt",
+    "title": "Space Chronicles #4",
+    "author": "Don Pettit",
+    "date": "2003-02-01",
+    "genre": "essay",
+    "audience": "general public (readers of the NASA website)",
+    "words": 276,
+    "source_url": "https://web.archive.org/web/20030210180828/http://spaceflight.nasa.gov:80/station/crew/exp6/spacechronicles4.html",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "04-water-films.txt",
+    "title": "Space Chronicles #8",
+    "author": "Don Pettit",
+    "date": "2003-02-19",
+    "genre": "essay",
+    "audience": "general public (readers of the NASA website)",
+    "words": 1380,
+    "source_url": "https://web.archive.org/web/20030220150341/http://spaceflight.nasa.gov:80/station/crew/exp6/spacechronicles8.html",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "05-aurora.txt",
+    "title": "Space Chronicles #12",
+    "author": "Don Pettit",
+    "date": "2003-02-26",
+    "genre": "essay",
+    "audience": "general public (readers of the NASA website)",
+    "words": 770,
+    "source_url": "https://web.archive.org/web/20030227105745/http://spaceflight.nasa.gov:80/station/crew/exp6/spacechronicles12.html",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "06-invisible-spoon.txt",
+    "title": "Space Chronicles #15: The Invisible Spoon of Marangoni",
+    "author": "Don Pettit",
+    "date": "2003-03-27",
+    "genre": "essay",
+    "audience": "general public (readers of the NASA website)",
+    "words": 957,
+    "source_url": "https://web.archive.org/web/20030405084033/http://www.spaceflight.nasa.gov:80/station/crew/exp6/spacechronicles15.html",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "07-dark-jungles.txt",
+    "title": "Space Chronicles #16",
+    "author": "Don Pettit",
+    "date": "2003-03-27",
+    "genre": "essay",
+    "audience": "general public (readers of the NASA website)",
+    "words": 390,
+    "source_url": "https://web.archive.org/web/20030405084515/http://www.spaceflight.nasa.gov:80/station/crew/exp6/spacechronicles16.html",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "08-caldrons-bubble.txt",
+    "title": "Space Chronicles #18: Caldrons Bubble",
+    "author": "Don Pettit",
+    "date": "2003-04-29",
+    "genre": "essay",
+    "audience": "general public (readers of the NASA website)",
+    "words": 1093,
+    "source_url": "https://web.archive.org/web/20030511085122/http://spaceflight.nasa.gov:80/station/crew/exp6/spacechronicles18.html",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "09-candid-and-the-camera.txt",
+    "title": "Candid and the Camera",
+    "author": "Don Pettit",
+    "date": "2012-01-17",
+    "genre": "blog post",
+    "audience": "general public (readers of the NASA website)",
+    "words": 322,
+    "source_url": "https://web.archive.org/web/20160405012427/https://blogs.nasa.gov/letters/2012/01/17/post_1326827670759/",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "10-lost-chopstick.txt",
+    "title": "Lost Chopstick",
+    "author": "Don Pettit",
+    "date": "2012-01-19",
+    "genre": "blog post",
+    "audience": "general public (readers of the NASA website)",
+    "words": 223,
+    "source_url": "https://web.archive.org/web/20160323043706/https://blogs.nasa.gov/letters/2012/01/19/post_1326991840179/",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "11-flying-without-wings.txt",
+    "title": "Flying without Wings",
+    "author": "Don Pettit",
+    "date": "2012-02-01",
+    "genre": "blog post",
+    "audience": "general public (readers of the NASA website)",
+    "words": 697,
+    "source_url": "https://web.archive.org/web/20160404214044/https://blogs.nasa.gov/letters/2012/02/01/post_1328128688417/",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "12-lab-for-science.txt",
+    "title": "A Lab for Science, and for Thinking",
+    "author": "Don Pettit",
+    "date": "2012-02-02",
+    "genre": "blog post",
+    "audience": "general public (readers of the NASA website)",
+    "words": 1043,
+    "source_url": "https://web.archive.org/web/20160404204921/https://blogs.nasa.gov/letters/2012/02/02/post_1328198773375/",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "13-leonardos-closet.txt",
+    "title": "Leonardo’s Closet",
+    "author": "Don Pettit",
+    "date": "2012-02-23",
+    "genre": "blog post",
+    "audience": "general public (readers of the NASA website)",
+    "words": 800,
+    "source_url": "https://web.archive.org/web/20160323141710/https://blogs.nasa.gov/letters/2012/02/23/post_1329342040601/",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "14-earth-photography.txt",
+    "title": "Earth Photography: It’s Harder Than It Looks",
+    "author": "Don Pettit",
+    "date": "2012-02-24",
+    "genre": "blog post",
+    "audience": "general public (readers of the NASA website)",
+    "words": 600,
+    "source_url": "https://web.archive.org/web/20160404152835/https://blogs.nasa.gov/letters/2012/02/24/post_1330118334979/",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "15-trails-of-stars.txt",
+    "title": "On the Trails of Stars",
+    "author": "Don Pettit",
+    "date": "2012-03-26",
+    "genre": "blog post",
+    "audience": "general public (readers of the NASA website)",
+    "words": 375,
+    "source_url": "https://web.archive.org/web/20160405061833/https://blogs.nasa.gov/letters/2012/03/26/post_1332772622638/",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "16-space-zucchini-diary.txt",
+    "title": "Diary of a Space Zucchini",
+    "author": "Don Pettit",
+    "date": "2012-04-03",
+    "genre": "diary",
+    "audience": "general public (readers of the NASA website)",
+    "words": 1674,
+    "source_url": "https://web.archive.org/web/20160304122252/https://blogs.nasa.gov/letters/2012/04/03/post_1333471169633/",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "17-slice-of-time-pie.txt",
+    "title": "A Slice of Time Pie",
+    "author": "Don Pettit",
+    "date": "2012-06-22",
+    "genre": "blog post",
+    "audience": "general public (readers of the NASA website)",
+    "words": 1019,
+    "source_url": "https://web.archive.org/web/20160323142609/https://blogs.nasa.gov/letters/2012/06/22/post_1340397309756/",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  },
+  {
+    "file": "18-space-etiquette.txt",
+    "title": "An Astronaut’s Guide to Space Etiquette",
+    "author": "Don Pettit",
+    "date": "2012-06-27",
+    "genre": "blog post",
+    "audience": "general public (readers of the NASA website)",
+    "words": 911,
+    "source_url": "https://web.archive.org/web/20150703113109/http://blogs.nasa.gov:80/letters/2012/06/27/post_1340836750669/",
+    "license": "US federal government work (written by a NASA astronaut as part of his duties), public domain"
+  }
+]
