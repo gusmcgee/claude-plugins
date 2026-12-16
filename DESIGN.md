@@ -377,10 +377,13 @@ whole corpus (the fallback for a thin pool):
 One per non-thin preset, stored by preset id; thin presets borrow the nearest non-thin preset's of
 the same register (else the nearest), and if every preset is thin, one built from the corpus's
 longest original is shared. `judge.sh rewrite` makes each under judge isolation on the model `claude
--p` picks when no `--model` is passed, with no voice information: it rewrites the opening of the
-preset's longest original, cut on paragraph boundaries to the judge excerpt, with "say the same
-thing in your own default style". Stored in `negatives/` (`provenance: generated`), never as samples
-or evidence, and never paired with its source sample as the human control.
+-p` picks when no `--model` is passed, with no voice information: it reads the opening of the
+preset's longest original, cut on paragraph boundaries to the judge excerpt, only for its topic and
+kind of writing, and writes a new piece of that kind on that topic in typical assistant prose,
+reusing none of its details, about as long. A rewrite of the original kept its concrete details,
+which the judge read as human whatever the prose, so every judge went invalid in the first eval
+rounds. Stored in `negatives/` (`provenance: generated`), never as samples or evidence, and never
+paired with its source sample as the human control.
 
 ## Setup
 
@@ -966,8 +969,8 @@ demonstrate); `affaan-m/everything-claude-code` (brand-voice: structured voice-p
    the Bash sandbox on, and whether a changed `profile_dir` applies only after a restart.
 3. **Source data.** Validate the setup guidance on real corpora of different shapes.
 4. **Experiments for the build.** Whether the style guard's range checks ever reject a fix the
-   vocabulary and contraction rules wouldn't (drop them if not); and whether loading one aligned
-   pair from a negative control and its source ("how the model says it / how they say it") when
+   vocabulary and contraction rules wouldn't (drop them if not); and whether loading a negative
+   control beside a sample of the same topic ("how the model says it / how they say it") when
    drafting improves first drafts.
 
 ## Working on this project

@@ -122,10 +122,10 @@ def journey():
 def blind():
     W, H = 920, 300
     f = Fig(W, H, 'b', 'The judge sees three unlabeled pieces: your draft, a real sample of your writing, and an '
-            'AI rewrite. It scores each for how likely AI wrote it. Example: draft 34, real sample 28, AI rewrite 81. '
-            'The draft passes because it is within 15 of your real writing, and the judge counts because the AI rewrite '
+            'AI-written piece. It scores each for how likely AI wrote it. Example: draft 34, real sample 28, AI-written piece 81. '
+            'The draft passes because it is within 15 of your real writing, and the judge counts because the AI piece '
             'scored at least 20 above your real writing.')
-    cards = [('your draft', 40), ('a real sample', 120), ('an AI rewrite', 200)]
+    cards = [('your draft', 40), ('a real sample', 120), ('an AI piece', 200)]
     for i, (truth, y) in enumerate(cards):
         f.rect(24, y - 30, 176, 60, 'b b-paper', rx=6)
         f.text(52, y + 9, '?', 'qmark', 'middle')
@@ -144,7 +144,7 @@ def blind():
         f.a(f'<line class="grid" x1="{sc(v)}" y1="30" x2="{sc(v)}" y2="232"/>')
         f.text(sc(v), 248, str(v), 'el', 'middle')
     bars = [('Your draft', 34, 70, 'bar bar-draft'), ('Real sample', 28, 130, 'bar bar-real'),
-            ('AI rewrite', 81, 190, 'bar bar-ai')]
+            ('AI piece', 81, 190, 'bar bar-ai')]
     for name, v, y, cls in bars:
         f.text(x0 - 10, y + 5, name, 'bt', 'end')
         f.rect(x0, y - 13, sc(v) - x0, 26, cls, rx=4)
@@ -294,7 +294,7 @@ SETUP = [
     ('Stop 1: check', 'a grouped summary: who, what kind, how formal', True),
     ('Stop 2: confirm', 'presets, your name and sign-offs, character rules', True),
     ('Test the judge', 'proves it starts with nothing', False),
-    ('AI comparisons', 'one rewrite per preset', False),
+    ('AI comparisons', 'one AI piece per preset', False),
     ('Voice notes', 'only where you differ from AI', False),
     ('Style ranges', 'sentence length, punctuation', False),
     ('Gaps', 'what it still needs from you', False),

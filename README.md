@@ -70,13 +70,14 @@ waiting, it offers to do that). Ignore the offer and nothing happens.
 ## The blind test
 
 A separate Claude model (Sonnet) reads three unlabeled pieces and guesses how likely it is that AI
-wrote each one. One is your draft, one is something you actually wrote, and one is an AI rewrite of
-your writing. The draft passes when the judge rates it about the same as your real writing. If the
-judge can't tell the AI rewrite from your real writing, its verdict gets thrown out.
+wrote each one. One is your draft, one is something you actually wrote, and one is an AI-written
+piece on a topic you've written about. The draft passes when the judge rates it about the same as
+your real writing. If the judge can't tell the AI piece from your real writing, its verdict gets
+thrown out.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/blind-test-dark.png">
-  <img alt="Three shuffled pieces go to a judge that has never seen your profile. Example scores: your draft 34, a real sample 28, an AI rewrite 81. The draft passes because it is within 15 of your real writing, and the judge counts because the AI rewrite scored at least 20 above it." src="docs/img/blind-test-light.png">
+  <img alt="Three shuffled pieces go to a judge that has never seen your profile. Example scores: your draft 34, a real sample 28, an AI-written piece 81. The draft passes because it is within 15 of your real writing, and the judge counts because the AI piece scored at least 20 above it." src="docs/img/blind-test-light.png">
 </picture>
 
 The scores are an example. The judge is told any number of the pieces might involve AI (none or all

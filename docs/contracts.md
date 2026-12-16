@@ -102,7 +102,7 @@ parses and writes this subset and rejects anything else.
 `source`, `converts`, `genre`, `register`. Body = the stored refine input.
 
 **Negative control** (`negatives/shared.md`): `id: shared`, `provenance: generated`,
-`source_sample`, `model`, `cli_version`, `built_at`. Body = the rewrite.
+`source_sample`, `model`, `cli_version`, `built_at`. Body = the generated piece.
 
 ### presets.md
 
