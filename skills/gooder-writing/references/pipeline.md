@@ -293,9 +293,9 @@ said `thin`, or no preset's cells in `presets show` include the piece's genre. T
 5. On a yes, ask only what the conversation hasn't answered: whether it had AI help, and where they
    wrote it. If it had AI help, don't keep it. Otherwise run `state.py queue keep --piece P --source
    S`, adding `--converts true` or `--converts false` when the text came from a file (judge it from
-   the source; pasted text is always treated as converting). Never pass the text yourself. Say in
-   one line that it counts from the next time they add samples. `refused` means the queue is full or
-   it isn't a refine piece.
+   the source, true when it's unknown; pasted text is always treated as converting). Never pass the
+   text yourself. Say in one line that it counts from the next time they add samples. `refused`
+   means the queue is full or it isn't a refine piece.
 
 ## Revisions
 

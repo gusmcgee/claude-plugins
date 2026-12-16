@@ -115,7 +115,8 @@ Then stop for the person, in one message:
 - `label_hints` as likely duplicates ("work email" looks like "email": same kind of writing?).
 
 They correct everything in a single pass. Apply the corrections (a dropped file gets `{"name": ...,
-"drop": true}`), rerun `samples add` if anything changed, and checkpoint step 4.
+"drop": true}`), rerun `samples add` if anything changed (a source they give or correct sets
+`converts` again by the tagger's rule), and checkpoint step 4.
 
 ### 5. Presets and character rules
 
@@ -243,7 +244,8 @@ The person can add writing at any time.
    (same after lowercasing and dropping hyphens and plurals, or sharing a word). Leave out what
    needs no answer (nothing cleaned, nothing skipped), and put a doubt about a label into the line
    that gives the label rather than asking it again. After they
-   confirm, run `samples add` with the corrected tags and name any `skipped` file with its reason.
+   confirm, run `samples add` with the corrected tags (a source they give or correct sets `converts`
+   again by the tagger's rule) and name any `skipped` file with its reason.
 3. **Presets:** run `presets derive`. Existing presets keep their names. A new genre with fewer than
    2 originals joins its nearest preset (`new_cells`); a new genre with 2 or more becomes its own
    preset (`new`); a genre that already joined a preset stays there. If anything changes, confirm it
