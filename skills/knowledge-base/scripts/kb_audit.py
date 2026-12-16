@@ -216,13 +216,16 @@ def check_index(root: Path, data: dict, cfg: dict, f: Findings) -> None:
 
 def check_orphans(root: Path, data: dict, cfg: dict, f: Findings) -> None:
     claimed = {rel for i in data.get("items", []) for rel in files_of(i)}
+    # Folders of KB-written docs (research notes, memos) have no source to claim them.
+    native = [d.strip("/") + "/" for d in cfg.get("native") or []]
     for p in derived_docs(root, cfg):
         rel = str(p.relative_to(root))
-        if rel not in claimed:
+        if rel not in claimed and not rel.startswith(tuple(native)):
             f.add(
                 "W", "orphan-doc",
                 f"{rel} is not pointed at by any manifest item — "
-                "record it (manifest.py status) or add it to audit.ignore",
+                "record it (manifest.py status), or list its folder in audit.native if the "
+                "KB writes these docs itself",
             )
 
 

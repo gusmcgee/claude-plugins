@@ -187,7 +187,8 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 Run it at the end of every sweep, and before telling the user the KB is current. Configure it per
 project through `manifest.json`'s `audit` object: `content_dirs` (default: every top-level folder
 except the layer folders; if a KB lists them, add new folders to the list), `ignore` (KB-native files living
-inside a content folder), `map_file`, `indexes`, `max_age` (days before a sweep or gap entry is
+inside a content folder), `native` (folders of docs the KB writes itself, like research notes or
+memos: indexed, but needing no manifest item), `map_file`, `indexes`, `max_age` (days before a sweep or gap entry is
 stale, default 30), and `skip_dirs` (folder names the link check skips anywhere in the path;
 `sources/` is skipped already).
 

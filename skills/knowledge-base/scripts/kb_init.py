@@ -452,13 +452,15 @@ def main() -> int:
                 "left out, it's every top-level dir that isn't a layer folder, so a folder you "
                 "add later is picked up. ignore: paths exempt from the "
                 "orphan/frontmatter checks — KB-native docs that live inside a content folder, "
-                "like a task playbook. map_file: where the facts, verification log, spine and "
+                "like a task playbook. native: folders of docs the KB writes itself (research "
+                "notes, memos) — indexed like any doc but needing no manifest item. map_file: where the facts, verification log, spine and "
                 "sweep date are checked — keep it on the real map even after the index rows move "
                 "out. indexes: optional; one `## Index` over everything by default, or declare "
                 "several, each with its own section, dirs, and key (any frontmatter field, e.g. "
                 "week or unit) — see the skill's references/conventions.md."
             ),
             "ignore": [],
+            "native": [],
             "map_file": "CLAUDE.md",
         },
         "items": [],
