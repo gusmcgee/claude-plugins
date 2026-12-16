@@ -1,4 +1,5 @@
 import json
+import os
 import unittest
 from pathlib import Path
 
@@ -261,7 +262,27 @@ class ShareTest(DraftsCase):
         self.assert_error(self.state("share", "--piece", pid, "--version", v1, "--against", "parent"), "not-found")
         ghost = self.new_piece()
         g1 = self.save(ghost, original)["version"]
+        self.assertIsNone(self.call("piece", "show", ghost)["input_pasted"])
         self.assert_error(self.state("share", "--piece", ghost, "--version", g1), "not-found")
+
+
+    def test_parent_share_ignores_edits_the_skill_did_not_make(self) -> None:
+        pid = self.new_piece()
+        text = " ".join(f"w{i}" for i in range(40)) + "\n"
+        v1 = self.save(pid, text)["version"]
+        clean = self.profile / "drafts" / pid / "v1.md"
+        clean.write_text(text.replace("w1 w2 w3 w4 w5 w6 w7 w8 ", "the person typed these eight new words here "))
+        self.call("working", "new", "--piece", pid, "--from-version", v1)
+        self.call("working", "apply", "--piece", pid, "--pairs", self.pairs_file([{"old": "w39", "new": "end"}]))
+        v2 = self.call("version", "save", "--piece", pid)["version"]
+        share = self.call("share", "--piece", pid, "--version", v2, "--against", "parent")["rewritten_share"]
+        self.assertEqual(share, 0.025)
+        (self.scratch / f"gooder-writing-{os.getuid()}" / "working" / f"{v2}.base.md").unlink()
+        fallback = self.call("share", "--piece", pid, "--version", v2, "--against", "parent")["rewritten_share"]
+        self.assertEqual(fallback, 0.025)
+        clean.write_text(text)
+        self.assertEqual(self.call("share", "--piece", pid, "--version", v2, "--against", "parent")["rewritten_share"],
+                         0.225)
 
 
 class PruneAndFindTest(DraftsCase):

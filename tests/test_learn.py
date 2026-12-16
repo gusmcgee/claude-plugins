@@ -141,6 +141,19 @@ class QueueKeepTest(DraftsCase):
         self.assertEqual((again["queued"], again["size"]), (data["queued"], 1))
         self.assertEqual(self.assert_ok(self.state("detect"))["queue"], 1)
 
+    def test_converts_follows_how_the_input_arrived(self) -> None:
+        from_file = self.new_piece("refine", input_text=made_up(42, 50), pasted=False)
+        self.assertFalse(self.call("piece", "show", from_file)["input_pasted"])
+        self.assertEqual(self.state("queue", "keep", "--piece", from_file, "--source", "plain text").code, 2)
+        data = self.call("queue", "keep", "--piece", from_file, "--source", "plain text", "--converts", "false")
+        meta, _ = frontmatter.parse((self.profile / "queue" / f"{data['queued']}.md").read_text())
+        self.assertIs(meta["converts"], False)
+        pasted = self.new_piece("refine", input_text=made_up(43, 50))
+        self.assertTrue(self.call("piece", "show", pasted)["input_pasted"])
+        data = self.call("queue", "keep", "--piece", pasted, "--source", "Gmail", "--converts", "false")
+        meta, _ = frontmatter.parse((self.profile / "queue" / f"{data['queued']}.md").read_text())
+        self.assertIs(meta["converts"], True)
+
     def test_refusals(self) -> None:
         ghost = self.new_piece()
         self.assert_error(self.state("queue", "keep", "--piece", ghost, "--source", "Gmail"), "refused")

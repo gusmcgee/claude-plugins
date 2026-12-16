@@ -214,7 +214,7 @@ are built in, so every later isolated call's `agents` must be a subset of this l
   "lineup": null,
   "judge": {"calls": 0, "replacements": 0, "rounds": [], "best": null, "revision_calls": 0},
   "audit": {"audits": 0, "reaudits": 0, "claims": []},
-  "range_log": [], "offers": {}
+  "range_log": [], "offers": {}, "input_pasted": null
 }
 ```
 
@@ -272,7 +272,7 @@ a resumed step needs (proposed presets, confirmed charset rules); its shape is t
 | `voice dump` | | `{"entries": [{"section", "preset", "trait", "kind", "key", "evidence", "sources", ...}]}` |
 | `charset write` | `--file FILE` | `{}`, commits |
 | `pick` | `--genre G --register R --audience A --words N` | *text*: first line JSON `{"ok": true, "genre", "new_label", "primary_preset", "voice_source", "low_confidence", "ids", "signoff": {"text", "from", "closing", "name"}, "length", "avoid": [phrases]}`, then the samples in data blocks within the sample excerpt cap |
-| `piece new` | `--posture P --genre G --register R --audience A --context-key K [--named-file F] [--input FILE] [--primary-preset ID --voice-source KIND:ID --low-confidence BOOL --d5-ids a,b]` | `{"piece": id}` |
+| `piece new` | `--posture P --genre G --register R --audience A --context-key K [--named-file F] [--input FILE [--pasted]] [--primary-preset ID --voice-source KIND:ID --low-confidence BOOL --d5-ids a,b]` | `{"piece": id}` |
 | `piece show` | `ID` | the piece state as JSON |
 | `piece find` | `[--context-key K] [--text FILE]` | `{"candidates": [{"piece", "context_key", "score": float\|null}]}`, best first |
 | `working new` | `--piece P [--from-version V \| --from-file F]` | `{"path": working copy path}` (outside the profile and project) |
@@ -281,10 +281,10 @@ a resumed step needs (proposed presets, confirmed charset rules); its shape is t
 | `version save` | `--piece P [--parent V]` | `{"version": id, "path": clean copy path}` |
 | `version show` | `V` | *text* |
 | `version pair` | `V --file F` | `{"mode": "edit", "old", "new"}`, `{"mode": "write", "text"}` or `{"mode": "unchanged"}` |
-| `share` | `--piece P --version V [--against input\|parent]` | `{"rewritten_share": float}` against the refine input (default) or V's parent |
+| `share` | `--piece P --version V [--against input\|parent]` | `{"rewritten_share": float}` against the refine input (default) or the text V's working copy started from |
 | `learn match` | `--text FILE` | `{"match": {"version", "piece", "score"} \| null, "is_refine_input": bool}` |
 | `learn keep` | `--version V --text FILE --source S --converts BOOL --register R` | `{"kept": version id, "first": bool}` |
-| `queue keep` | `--piece P --source S` | `{"queued": id, "size": n}` |
+| `queue keep` | `--piece P --source S [--converts BOOL]` | `{"queued": id, "size": n}` |
 | `sources add` | `--piece P (--file F \| --text FILE) [--name N]` | `{"sources": [names]}` |
 | `sources audit-dir` | `--piece P --version V` | `{"dir": scratch dir with draft.md and sources/}` |
 | `offers` | `record --kind K --scope S \| check --kind K --scope S` | `{"shown": bool}` |
@@ -316,20 +316,25 @@ control stays free; `refine_only` originals may be picked.
 
 **Pieces and versions.** `piece new` records `pick`'s first line through its optional flags (they
 default to null, null, false and `[]`); `--input` is required for `refine` and refused for
-`ghostwrite`. The first `version save` sets `tier` (`extended` for ghostwrite of at least 300 words).
+`ghostwrite`, and `--pasted` says it is the model's copy of text pasted into the conversation
+(`input_pasted`: true, false for a file the person pointed to, null without input). The first `version save` sets `tier` (`extended` for ghostwrite of at least 300 words).
 A working copy is `<scratch_root>/working/<piece id>.md`; `working new` with no source starts from
 the refine input, else empty, and `--from-version` starts from the clean copy as it is now (in-place
 edits included). `version save` saves the working copy; `--parent` defaults to the latest version.
 `version show` and `version pair` use the private copy, the text as shown. `version pair` compares it
 with F's current text; a missing or blank F, or a pair whose `old` would be more than half of F, gets
-`write`. `piece find` with no option lists every piece still stored (score null); `--context-key`
+`write`. `working new` also keeps the text it started from as `<piece id>.base.md` beside the working
+copy, and `version save` files it as `<version id>.base.md` and starts the next base from the saved
+text; `share --against parent` compares with that, so in-place edits and formatter changes don't count
+as the skill's rewrite, falling back to the parent's current clean copy. `piece find` with no option lists every piece still stored (score null); `--context-key`
 scores by shared words, `--text` by the learn match measure, and only pieces scoring above 0 are
 listed. `share` is `1 - matched words / words in the longer text`, by a word-level diff.
 
 **Learning.** `learn match` and `learn keep` take the final after `clean_sample.py`. When
 `is_refine_input` is true, `match` names the refine input entry (`<piece id>-input`). `learn keep`
 refuses a refine input (`refused`) and a pruned version (`not-found`), stores the private copy as the
-baseline, and, when the clean copy was edited in place, stores its current hash. `queue keep` is
+baseline, and, when the clean copy was edited in place, stores its current hash. `queue keep` tags
+`converts: true` for a pasted input and takes `--converts` (required) for one read from a file; it is
 idempotent per piece (queue id `q-` plus the piece id's stamp), refuses a ghostwrite piece and a
 full queue (3) with `refused`, and makes no commit (`queue/` rides along with the next one).
 

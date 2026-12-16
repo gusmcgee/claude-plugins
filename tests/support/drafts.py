@@ -67,12 +67,13 @@ class DraftsCase(GWTestCase):
             return text
 
     def new_piece(self, posture: str = "ghostwrite", key: str = "landlord", genre: str = "email",
-                  input_text: Optional[str] = None) -> str:
+                  input_text: Optional[str] = None, pasted: bool = True) -> str:
         args = ["piece", "new", "--posture", posture, "--genre", genre, "--register", "neutral",
                 "--audience", "peer", "--context-key", key, "--primary-preset", "email",
                 "--voice-source", "preset:email", "--d5-ids", "s-01,s-02"]
         if input_text is not None:
             args += ["--input", str(self.write(f"input-{self.clock.t}.md", input_text))]
+            args += ["--pasted"] if pasted else []
         return self.call(*args)["piece"]
 
     def save(self, piece: str, text: str, parent: Optional[str] = None) -> Dict[str, Any]:

@@ -121,6 +121,16 @@ def working_path(piece_id: str) -> Path:
     return paths.scratch_root() / "working" / f"{piece_id}.md"
 
 
+def working_base_path(piece_id: str) -> Path:
+    """The text the working copy started from, so a rewrite share counts only the skill's changes."""
+    return working_path(piece_id).with_suffix(".base.md")
+
+
+def version_base_path(version_id: str) -> Path:
+    """The working base a saved version was made from."""
+    return paths.scratch_root() / "working" / f"{version_id}.base.md"
+
+
 def _voice_source_label(piece: PieceState) -> str:
     vs = piece["voice_source"]
     return f"{vs['kind']}:{vs['id']}" if vs else "none"
@@ -199,6 +209,8 @@ def new(profile: Path, args: argparse.Namespace) -> None:
         usage("a refine piece needs --input, the person's original text")
     if args.posture == "ghostwrite" and args.input is not None:
         usage("--input is only for refine pieces")
+    if args.pasted and args.input is None:
+        usage("--pasted describes --input")
     original = read_input(args.input) if args.input is not None else None
     created = now()
     piece_id = _new_id(profile, created)
@@ -215,6 +227,7 @@ def new(profile: Path, args: argparse.Namespace) -> None:
         "judge": {"calls": 0, "replacements": 0, "rounds": [], "best": None, "revision_calls": 0},
         "audit": {"audits": 0, "reaudits": 0, "claims": []},
         "range_log": [], "offers": {},
+        "input_pasted": args.pasted if original is not None else None,
     }
     state = cast(PieceState, piece)
     save_piece(profile, state)
@@ -285,6 +298,7 @@ def working_new(profile: Path, args: argparse.Namespace) -> None:
         text = store.read_text(profile, f"{paths.DRAFTS}/{piece['id']}/input.md")
     else:
         text = ""
+    write_scratch(working_base_path(piece["id"]), text)
     emit({"path": str(write_scratch(working_path(piece["id"]), text))})
 
 
@@ -335,6 +349,10 @@ def version_save(profile: Path, args: argparse.Namespace) -> None:
     rel = f"{pid}/v{n}.md"
     store.write_text(profile, private_rel(rel), text)
     store.write_text(profile, f"{paths.DRAFTS}/{rel}", text)
+    base_file = working_base_path(pid)
+    if base_file.exists():
+        write_scratch(version_base_path(version_id), read_input(base_file))
+    write_scratch(base_file, text)
     ref: VersionRef = {"id": version_id, "n": n, "parent": parent, "hash": text_hash(text), "created": created}
     versions.append(ref)
     save_piece(profile, piece)
@@ -413,7 +431,11 @@ def share(profile: Path, args: argparse.Namespace) -> None:
     if args.against == "parent":
         if entry["parent_id"] is None:
             raise GWError("not-found", f"{args.version} has no parent version")
-        base = stored_text(profile, entry_for(idx, entry["parent_id"]))
+        base_file = version_base_path(entry["version_id"])
+        if base_file.exists():
+            base = read_input(base_file)
+        else:
+            base = current_text(profile, entry_for(idx, entry["parent_id"]))
     else:
         rel = f"{paths.DRAFTS}/{piece['id']}/input.md"
         if not (profile / rel).exists():

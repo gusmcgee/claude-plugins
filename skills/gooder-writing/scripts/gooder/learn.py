@@ -15,7 +15,7 @@ from .detect import require_ready
 from .errors import GWError, emit
 from .formats import FinalRecord, IndexEntry, load_charset
 from .pieces import (LEARN_MIN_WORDS, current_text, entry_fingerprint, entry_for, load, match_score,
-                     read_input, stored_text)
+                     read_input, stored_text, usage)
 from .textutil import fingerprint, now, text_hash, word_count
 
 QUEUE_LIMIT = 3
@@ -107,11 +107,14 @@ def queue_keep(profile: Path, args: argparse.Namespace) -> None:
         return
     if _queue_size(profile) >= QUEUE_LIMIT:
         raise GWError("refused", f"the queue already holds {QUEUE_LIMIT} originals; add samples first")
+    pasted = piece.get("input_pasted")
+    if pasted is False and args.converts is None:
+        usage("an input read from the person's file needs --converts for its source")
     meta: dict[str, frontmatter.Scalar] = {
         "id": queue_id, "piece": pid, "kept_at": now(), "provenance": "original", "source": args.source,
-        # The input reached the store as the model's copy of what was pasted, so it never decides a
-        # character rule.
-        "converts": True, "genre": piece["genre"], "register": piece["register"],
+        # A pasted input reached the store as the model's copy, so it never decides a character rule.
+        "converts": True if pasted is not False else bool(args.converts),
+        "genre": piece["genre"], "register": piece["register"],
     }
     store.write_text(profile, rel, frontmatter.dump(meta, store.read_text(profile, input_rel)))
     emit({"queued": queue_id, "size": _queue_size(profile)})
