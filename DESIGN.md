@@ -172,7 +172,11 @@ they weren't (open question 2 rechecks this). So the main model never edits or r
 profile: every write, `voice.md` changes included (setup, promotions, stated rules), goes through
 `state.py` (`{old, new}` pairs, as for working copies), run through Bash. SKILL.md's `allowed-tools`
 pre-approves the skill's script commands (Bash rules by their `${CLAUDE_PLUGIN_ROOT}` path, which
-the docs substitute) and git inside `profile/`. In the 2.1.345 spike those scripts wrote and
+the docs substitute; `${user_config.*}` isn't documented there, so no rule can name the profile).
+Scripts make every profile commit (`state.py profile commit` for the skill's own), so the skill
+never runs git, and it passes text to scripts on stdin through a quoted heredoc rather than writing
+files, since file tools ask for approval in default mode and reading outside the project asks too;
+profile text reaches the model only as script output. In the 2.1.345 spike those scripts wrote and
 committed under `~/.claude` with no prompt in default, acceptEdits, auto and dontAsk (auto mode's
 classifier can still block a command listed in `allowed-tools`, which the fallback below covers); a
 command whose text spans lines still matched its rule; and subagents the skill started inherited the
@@ -241,6 +245,7 @@ line for `/permissions`.
       verify.md                     source audit
       setup.md                      setup procedure and adding samples
       learn.md                      learning procedure
+      rules.md                      stated rules, asking what it knows, forgetting
     scripts/
       state.py                      state detection, draft index and copies, learn matching, D5
                                     picks, rewritten share, learn diffs and counts, working copies,
@@ -465,21 +470,21 @@ fingerprint never qualifies (principle 8), unless it matches the person's own in
 piece better than any version the skill showed; rejected files are named with the reason.
 
 **Keeping refine originals.** When a saved refine piece (not on the fast path, and not when the save
-was blocked) has a thin voice source (a preset or register pool below the thin preset count) or a
-genre no preset has, which `state.py` reports, the first version's notes offer in one line to keep
-the person's original text as a writing sample. The offer appears at most once per session; any
-reply but a yes ends it for that piece, and a no also stops it for that preset or genre label
-(`state.py` records this, as for the learning note). On a yes the skill asks only what the
-conversation hasn't answered of step 1's questions (AI help, where it was written); text with AI
-help isn't kept. `state.py` then copies the piece's stored refine input into `queue/` with those
-answers (no model call, and the model never passes the text again), and the skill says in one line
-that it counts from the next time samples are added. A refine input pasted into the conversation
-reached the store as the model's copy, so it is tagged `converts: true` and never decides a
-character rule. Queued pieces aren't samples and count toward nothing until the next add-samples
-run, which takes them first, ahead of the setup intake, along with anything else added. While the
-queue is at the sample queue threshold, no keep offer is made; that one line instead offers to run
-adding samples on the queue, at most once per session until the person does, and a yes runs it right
-away.
+was blocked) has a thin voice source (a preset, or the register's originals when they are the voice
+source, below the thin preset count) or a genre no preset has, which `state.py` reports, the first
+version's notes offer in one line to keep the person's original text as a writing sample. The offer
+appears at most once per session; any reply but a yes ends it for that piece, and a no also stops it
+for that preset or genre label (`state.py` records this, as for the learning note). On a yes the
+skill asks only what the conversation hasn't answered of step 1's questions (AI help, where it was
+written); text with AI help isn't kept. `state.py` then copies the piece's stored refine input into
+`queue/` with those answers (no model call, and the model never passes the text again), and the
+skill says in one line that it counts from the next time samples are added. A refine input pasted
+into the conversation reached the store as the model's copy, so it is tagged `converts: true` and
+never decides a character rule. Queued pieces aren't samples and count toward nothing until the next
+add-samples run, which takes them first, ahead of the setup intake, along with anything else added.
+While the queue is at the sample queue threshold, no keep offer is made; that one line instead
+offers to run adding samples on the queue, at most once per session until the person does, and a yes
+runs it right away.
 
 ## Writing pipeline
 
@@ -509,11 +514,11 @@ exactly one stored piece fits; any other request, even to the same recipient, st
 | D7 | Humanize tier | Automatic: **extended** at the extended humanize threshold, **standard** for everything else off the fast path. Refine judges only past the refine judging threshold (see "Refine posture"). |
 | D8 | Did humanize change a cited sentence? | Re-audit inside humanize (see "Verify"). |
 | - | Charset gate | Every path, and inside every humanize round before judging. |
-| - | Save draft | Not on the fast path. Each version shown is written once to `profile/drafts/` through `state.py`, which also keeps a private copy only it writes, plus the person's original input for a refine piece. The skill never edits a saved draft; a revision is a new version whose parent is the one it revises. |
+| - | Save draft | Not on the fast path. Each version shown or judged is written once to `profile/drafts/` through `state.py`, which also keeps a private copy only it writes, plus the person's original input for a refine piece. The skill never edits a saved draft; a revision is a new version whose parent is the one it revises. |
 | D9 | Person responds | See "Learning". |
 
 **No text changes after the final judgment.** If one is needed, either re-judge within budget or
-record the verdict in the draft index as "before N small fixes."
+ship it with the earlier verdict; the piece state shows which version was judged.
 
 **Revisions.** A change the person asks for to a shown draft or to their final of it ("make it
 shorter") is task feedback, not voice evidence, and stays within the same piece. Refine posture
@@ -521,8 +526,9 @@ rules apply to any text the person wrote. If the person edited the saved draft i
 is learned first and the revision starts from their file. The revision goes through the charset
 gate. If it rewrote at least the refine judging share of the words, it gets the revision budget's
 one judge call on the piece's lineup, with no replacement; if that call is invalid, or less was
-rewritten, it keeps the earlier verdict, recorded as "before N small changes." It never reruns the
-full audit: rewritten or added cited sentences get one batched re-audit; any not `yes` are listed.
+rewritten, it keeps the earlier verdict (the piece state shows which version was judged). It never
+reruns the full audit: rewritten or added cited sentences get one batched re-audit; any not `yes`
+are listed.
 
 **What the person sees.** The reply leads with the draft; the only things inside it are
 `[placeholder]` markers. Terminal output is rendered and wrapped, so off the fast path the next line
@@ -560,6 +566,7 @@ References load only on the path that needs them (SKILL.md holds this plan):
 | D6 | `verify.md` |
 | learning | `learn.md`, `state.py`'s word-level diff hunks (each with its sentence) and key list |
 | setup or adding samples | `setup.md` |
+| a stated rule, asking what it knows, or forgetting | `rules.md` |
 
 ### Refine posture
 
@@ -1050,7 +1057,8 @@ ways:
   material to respond to gets a request to paste its text, or after "just write it" is listed as
   unsourced.
 - **No preset changes after setup.** Step 5 still allows renames and genre relabels; a later request
-  to change presets gets one line saying it isn't available yet.
+  to change presets gets one line saying it isn't available yet. Adding samples adds a preset only for
+  a genre no preset owns; a genre that already joined a preset stays there.
 
 **v2.** Learning from finals (observations, promotion, structural keys, length learning,
 consolidation, the charset relaxation prompt, the new-genre note), designed against the finals v1
