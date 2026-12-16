@@ -68,7 +68,7 @@ SOURCE_SCHEMES: dict[str, dict[str, str]] = {
 CLAIM_TYPES: dict[str, list[tuple[str, str]]] = {
     "research": [
         ("What a study reports", "`papers/` — the finding as its authors stated it"),
-        ("What a method assumes", "`background/`, `data/` — conditions under which it holds"),
+        ("What a method assumes", "`background/` — conditions under which it holds"),
         ("What our own data shows", "`data/` — our measurement, not the literature's"),
         ("What we concluded", "`notes/`, `connections/` — synthesis; ours to revise"),
     ],
@@ -115,7 +115,7 @@ LAYOUTS: dict[str, dict] = {
     "research": {
         "folders": {
             "papers": "Converted primary literature, one file per paper",
-            "notes": "Reading notes and synthesis written against the papers",
+            "notes": "Claude's reading notes and synthesis written against the papers (the user's own notes are sources)",
             "background": "Context material: surveys, textbook chapters, primers",
             "data": "Dataset documentation and analysis notes (not raw data)",
         },

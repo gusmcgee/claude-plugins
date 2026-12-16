@@ -1,6 +1,6 @@
 {
   "name": "knowledge-base",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Build and maintain a durable, indexed, cited knowledge base for any body of material, with scripts that scaffold it, track capture status, generate indexes, and audit it for drift and broken links.",
   "author": {
     "name": "Gus McGee"

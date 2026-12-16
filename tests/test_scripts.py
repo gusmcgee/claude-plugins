@@ -91,6 +91,14 @@ class ScanTests(Base):
         self.assertEqual([i["path"] for i in self.scan()], ["real.txt"])
 
     @unittest.skipIf(os.geteuid() == 0, "root reads everything")
+    def test_spreadsheets_slides_audio_and_archives_are_listed_by_default(self) -> None:
+        for f in ("budget.xlsx", "talk.pptx", "memo.m4a", "papers.zip", "refs.bib", "photo.jpg"):
+            self.write(f, "x")
+        out = self.tmp / "default.json"
+        run("kb_scan.py", str(self.pile), "--out", str(out), cwd=self.tmp)
+        names = {s["path"] for s in json.loads(out.read_text())}
+        self.assertEqual(names, {"budget.xlsx", "talk.pptx", "memo.m4a", "papers.zip", "refs.bib"})
+
     def test_unreadable_file_is_reported_not_fatal(self) -> None:
         self.write("ok.txt", "ok")
         self.write("locked.txt", "no").chmod(0)

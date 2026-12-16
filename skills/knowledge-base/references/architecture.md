@@ -96,7 +96,7 @@ It also carries working sections the template ships (what the user's asks mean, 
 material, health). Keep it a map, not a copy. If a fact needs a paragraph, it belongs in an L2 doc
 or a `connections/` note, linked from a one-line bullet here.
 
-**When the corpus outgrows one map.** Past roughly a hundred documents the index table stops
+**When the corpus outgrows one map.** Past roughly a hundred documents (sooner with long summaries) the index table stops
 paying for its context cost, and `kb_audit.py` warns (`map-size`) once the map passes about 40,000
 characters. Split it: `CLAUDE.md` keeps one line per *folder* (what's in it and
 how it's ordered, never a count that would go stale) and each content folder gets its own `INDEX.md` with the per-document

@@ -55,7 +55,10 @@ TYPES = {
 DEFAULT_EXTS = {
     ".pdf", ".epub", ".docx", ".doc", ".rtf", ".pptx", ".ppt",
     ".md", ".txt", ".html", ".htm", ".eml", ".mbox", ".vtt", ".srt", ".csv", ".tsv", ".json",
-    ".rst", ".org", ".tex", ".ipynb",
+    ".rst", ".org", ".tex", ".ipynb", ".bib",
+    ".xlsx", ".xls", ".ods", ".odt", ".odp", ".pages", ".numbers", ".key",
+    # Audio, video and archives can't be read directly, but they're sources to triage.
+    ".m4a", ".mp3", ".wav", ".mp4", ".mov", ".zip",
 }
 SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules", ".obsidian", ".Trash"}
 SKIP_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}

@@ -80,6 +80,9 @@ Real piles are uneven. The calls the scripts can't make for you:
   sums flattened, a not-equals turned into equals), so check formulas against the rendered page
   (`pdftoppm`). Read a scanned or handwritten page the same way when OCR fails; skip it, with a
   Known gaps line, only if nothing is legible.
+- **Audio and video:** use a transcript if one exists (captions, a meeting tool's export).
+  Otherwise leave the item pending with a note on what it likely holds, add a Known gaps line, and
+  ask the user for a transcript when an answer depends on it.
 - **Data, code and notebooks:** capture what they document or conclude (schema, quirks, stated
   findings), not their rows, and re-check a notebook's saved outputs against the data before
   citing them.
@@ -166,9 +169,9 @@ or create what it names first; `--force` would drop that text.
 Fix what the audit finds **now**, in this sweep. Warnings you carry forward are how a KB ends up
 untrustworthy one small thing at a time.
 
-Then report to the user, concretely: what was new, what got converted, what connections were
-added, what needs a manual step, and what's still outstanding (`manifest.py pending`,
-`manifest.py stats`).
+Then commit the sweep (one commit per sweep, local unless the user set up a remote), and report
+to the user, concretely: what was new, what got converted, what connections were added, what needs
+a manual step, and what's still outstanding (`manifest.py pending`, `manifest.py stats`).
 
 ---
 
