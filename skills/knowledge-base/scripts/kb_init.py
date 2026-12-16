@@ -421,7 +421,7 @@ def main() -> int:
     gitignore = root / ".gitignore"
     if not gitignore.exists():
         gitignore.write_text(
-            ".DS_Store\n__pycache__/\n*.pyc\n.venv/\n*.scratch.json\nsources/manifest.json.lock\n*.bak\n",
+            ".DS_Store\n__pycache__/\n*.pyc\n.venv/\n*.scratch.json\nsources/manifest.json.lock\n*.bak\n*.bak[0-9]*\n",
             encoding="utf-8",
         )
 

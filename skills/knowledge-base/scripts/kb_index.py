@@ -113,6 +113,10 @@ NEXT_H2_RE = re.compile(r"^##\s", re.MULTILINE)
 # A row's File cell is either a bare path or a [text](path) link.
 # The target may be wrapped in <...>, hold balanced (parens), and be followed by a "title",
 # as CommonMark allows.
+# Findings that hold text --apply would drop, so it refuses until they're fixed.
+BLOCKING = ("unparsed-row", "unread-column", "dead-summary", "interleaved-text", "duplicate-row")
+
+
 def cell_path(cell: str) -> str:
     """The local path a cell names: a link target, or a bare or `backticked` .md path.
     External URLs name no file in the KB."""
@@ -213,11 +217,25 @@ def frontmatter(p: Path) -> dict[str, str]:
     if end == -1:
         return {}
     out: dict[str, str] = {}
-    for line in text[3:end].splitlines():
-        m = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
+    lines = text[3:end].splitlines()
+    i = 0
+    while i < len(lines):
+        m = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", lines[i])
+        i += 1
         if not m:
             continue
-        out[m.group(1)] = scalar(m.group(2))
+        val = m.group(2).strip()
+        more = []
+        while i < len(lines) and lines[i][:1] in (" ", "\t") and lines[i].strip():
+            more.append(lines[i].strip())
+            i += 1
+        if re.fullmatch(r"[>|][+-]?", val):
+            # A block scalar (`covers: >-`) is the indented lines under it, not the marker.
+            out[m.group(1)] = " ".join(more)
+            continue
+        if more and val and not more[0].startswith("- ") and val[0] not in "[{":
+            val = " ".join([val, *more])  # a plain or quoted value wrapped onto more lines
+        out[m.group(1)] = scalar(val)
     return out
 
 
@@ -452,12 +470,16 @@ def build_one(
                     "covers-in-table", rel,
                     "summary lives only in the Index — move it into the doc's `covers:`",
                 ))
-        # A column whose value is already in the doc's frontmatter under the same name
-        # loses nothing when --apply drops it.
+        # A column whose value is already in the doc's frontmatter under the same name, or
+        # that only repeats the doc's own title (a "Reading" column), loses nothing.
+        titles = {(fm.get(k) or "").strip() for k in ("title", "short_title")} - {""}
         lost = " | ".join(f"{h}={v}" for h, v in (old or {}).get("unread", [])
-                          if (fm.get(header_name(h)) or "").strip() != v.strip())
-        key_in_fm = bool(old) and (fm.get(header_name(old.get("key_header", ""))) or "").strip() \
-            == (old or {}).get("key")
+                          if (fm.get(header_name(h)) or "").strip() != v.strip()
+                          and LINK_TEXT_RE.sub(r"\1", v).strip() not in titles)
+        key_in_fm = bool(old) and ((fm.get(header_name(old.get("key_header", ""))) or "").strip()
+                                   == (old or {}).get("key")
+                                   or LINK_TEXT_RE.sub(r"\1", (old or {}).get("key", "")).strip()
+                                   in titles)
         if old and old.get("key_real") and old["key"] and not (key_field and key_match) \
                 and not key_in_fm:
             # The default index renumbers its first column, and a keyed one fills it from
@@ -578,6 +600,25 @@ def main() -> int:
             missing_sections.append((spec["file"], spec["section"]))
             continue
         to_root(root, spec["file"], existing)
+        stray = [ln.strip() for ln in text.splitlines()[span[0]:span[1] + 1]
+                 if ln.strip() and not ln.strip().startswith("|")]
+        if stray:
+            findings.append((
+                "interleaved-text", spec["file"],
+                f"'## {spec['section']}' has text between its table rows ('{stray[0][:60]}'); "
+                "--apply rewrites the whole span and would delete it — move it above or below "
+                "the table"))
+        seen: dict[str, str] = {}
+        for r in existing:
+            c = (r.get("covers") or "").strip()
+            if not r["path"] or not c or TODO_RE.search(c):
+                continue
+            if r["path"] in seen and seen[r["path"]] != c:
+                findings.append((
+                    "duplicate-row", r["path"],
+                    f"two rows hold different summaries ('{seen[r['path']][:40]}', '{c[:40]}'); "
+                    "--apply keeps one row — merge them into the doc's `covers:` first"))
+            seen.setdefault(r["path"], c)
         parsed.append((spec, path, existing, span))
     # Every row on file, from every section, so splitting one table into several keeps the
     # summaries of rows that land in a different section than the one they were under.
@@ -668,7 +709,7 @@ def main() -> int:
         # destroys prose that exists nowhere else, so this refuses rather than
         # warning and then doing it anyway. Reporting a risk and then taking it
         # is not a safeguard.
-        unparsed = [f for f in findings if f[0] in ("unparsed-row", "unread-column", "dead-summary")]
+        unparsed = [f for f in findings if f[0] in BLOCKING]
         if args.force:
             findings = [f for f in findings if f not in unparsed]
         if unparsed and not args.force:
@@ -721,7 +762,7 @@ def main() -> int:
         f"{len(findings)} drift(s) across {len(specs)} section(s)."
     )
     if findings:
-        unparsed = [f for f in findings if f[0] in ("unparsed-row", "unread-column", "dead-summary")]
+        unparsed = [f for f in findings if f[0] in BLOCKING]
         if unparsed:
             print(
                 f"REFUSING to recommend --apply blind: {len(unparsed)} row(s) hold text it would drop, "

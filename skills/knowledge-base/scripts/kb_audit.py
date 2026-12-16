@@ -19,7 +19,7 @@ Checks (E = error, W = warning):
   W sweep-date       a "Last full sweep:" date (or, before the first sweep, the scaffold
                      date) older than max_age days (default 30)
   W frontmatter      derived doc with no YAML frontmatter block
-  W connection-form  connection file missing type: or naming fewer than two documents
+  W connection-form  connection file missing type: or naming fewer than two places
   W spine-missing    theme with >=3 connections that CLAUDE.md's spine never links
   W verify-cause     verification-log row that records an outcome but no cause
   W facts-cite       a "Project facts"-style bullet with no source citation
@@ -54,6 +54,7 @@ import subprocess
 import sys
 from datetime import date, datetime
 from pathlib import Path
+from urllib.parse import unquote
 
 # Layers that are KB-native or not corpus material: never expected in the manifest.
 NON_CONTENT = {
@@ -76,9 +77,9 @@ FACTS_RE = re.compile(
 # statement that the fact is KB-native (a user decision, not a corpus claim).
 # Lazy matches, not [^)]*, so a section like "12-101(a)" or "(c)" can sit inside.
 CITE_RE = re.compile(
-    r"\*\(.*?(?:→|->|>).*?\)\*"
+    r"[*_]\(.*?(?:→|->|>).*?\)[*_]"
     r"|\]\((?!https?:)[^)]+\)"
-    r"|\*\(.*?(?:KB-native|user, \d{4}-\d{2}-\d{2}).*?\)\*"
+    r"|[*_]\(.*?(?:KB-native|user, \d{4}-\d{2}-\d{2}).*?\)[*_]"
 )
 NEXT_H2_RE = re.compile(r"^#{2}\s", re.MULTILINE)
 SWEEP_RE = re.compile(r"Last full sweep:\s*(\d{4}-\d{2}-\d{2})")
@@ -380,15 +381,13 @@ def check_connections(root: Path, cfg: dict, f: Findings) -> None:
             f.add("E", "connection-index", f"connections/{p.name} has no row in CONNECTIONS.md")
         if not TYPE_RE.search(text):
             f.add("W", "connection-form", f"connections/{p.name} has no `type:` in frontmatter")
-        endpoints = {
-            t.split("#")[0] for t in md_links(text)
-            if t.split("#")[0].endswith(".md")
-        }
+        # Two sections of one document are two endpoints, so count anchors, not files.
+        endpoints = {t for t in md_links(text) if t.split("#")[0].endswith(".md")}
         if len(endpoints) < 2:
             f.add(
                 "W", "connection-form",
-                f"connections/{p.name} links {len(endpoints)} document(s) — "
-                "a connection names two endpoints",
+                f"connections/{p.name} links {len(endpoints)} place(s) — "
+                "a connection names two endpoints (two documents, or two sections of one)",
             )
         tm = THEMES_RE.search(text)
         if tm:
@@ -439,7 +438,7 @@ def check_connection_decay(root: Path, data: dict, cfg: dict, f: Findings) -> No
         # so a bare filename match flags connections that cite the other one.
         cited = set()
         for target in md_links(text):
-            target = target.split("#")[0].strip()
+            target = unquote(target.split("#")[0].strip())
             if not target or "://" in target:
                 continue
             try:
@@ -487,10 +486,8 @@ def check_map_size(root: Path, cfg: dict, f: Findings) -> None:
 def check_leftover_index(root: Path, cfg: dict, f: Findings) -> None:
     """After a split into declared indexes, the map's old `## Index` rows are no
     longer generated or checked, and go stale without anything saying so."""
-    specs = cfg.get("indexes") or []
+    specs = cfg.get("indexes") or [{"section": "Index"}]
     map_name = cfg.get("map_file") or "CLAUDE.md"
-    if not specs:
-        return
     p = root / map_name
     if not p.exists():
         return

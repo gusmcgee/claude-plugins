@@ -555,6 +555,11 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
         )
         return 1
 
+    # Paths are compared as strings everywhere, so ./papers/a.md must become papers/a.md.
+    if args.file:
+        args.file = os.path.normpath(args.file)
+    if args.also:
+        args.also = [os.path.normpath(a) for a in args.also if a]
     for i in data["items"]:
         if str(i["id"]) == args.id:
             was_captured = i.get("status") == "captured"
