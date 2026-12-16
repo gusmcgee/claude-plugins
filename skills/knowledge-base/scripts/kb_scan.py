@@ -60,6 +60,7 @@ SKIP_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini"}
 # the KB's own bookkeeping is not corpus material, even when scanning sources/
 KB_FILES = {
     "SOURCES.md", "manifest.json", "CLAUDE.md", "UPDATE-PLAYBOOK.md", "CONNECTIONS.md",
+    "manifest.json.bak", "manifest.json.lock",
 }
 SKIP_PREFIXES = ("TEMPLATE-",)
 
@@ -154,15 +155,17 @@ def main() -> int:
             )
         if dupes:
             print(
-                f"\n  {len(dupes)} DUPLICATE file(s) — identical content under different names:",
+                f"\n  {len(dupes)} group(s) of DUPLICATE files — identical content under "
+                "different names:",
                 file=sys.stderr,
             )
             for sid, paths in list(dupes.items())[:10]:
                 print(f"    {sid}: {', '.join(paths)}", file=sys.stderr)
-            print(
-                "  Capture one and record the others as `skip --notes \"duplicate of ID\"`.",
-                file=sys.stderr,
-            )
+            if args.id_mode == "hash":
+                tip = "  With hash ids each group is already one id, so the manifest holds it once."
+            else:
+                tip = "  Capture one and record the others as `skip --notes \"duplicate of ID\"`."
+            print(tip, file=sys.stderr)
         print(
             "\n  Next: manifest.py diff FILE, then manifest.py import FILE.\n"
             f"  Record id_scheme={args.id_mode!r} in manifest.json and never mix schemes.",

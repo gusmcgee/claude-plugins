@@ -260,9 +260,15 @@ def render(tmpl: str, subs: dict[str, str]) -> str:
 
 
 def keep(dest: Path) -> None:
-    """Save a file --force is about to replace as <name>.bak, so nothing is lost."""
-    if dest.exists():
-        shutil.copy2(dest, dest.with_name(dest.name + ".bak"))
+    """Save a file --force is about to replace as <name>.bak (then .bak2, ...), never
+    overwriting an earlier backup, so a second --force can't lose the original."""
+    if not dest.exists():
+        return
+    bak, n = dest.with_name(dest.name + ".bak"), 1
+    while bak.exists():
+        n += 1
+        bak = dest.with_name(f"{dest.name}.bak{n}")
+    shutil.copy2(dest, bak)
 
 
 def main() -> int:
@@ -328,7 +334,8 @@ def main() -> int:
     existing = root / "sources" / "manifest.json"
     if existing.exists():
         try:
-            live = bool(json.loads(existing.read_text(encoding="utf-8")).get("items"))
+            old = json.loads(existing.read_text(encoding="utf-8"))
+            live = bool(old.get("items") or old.get("known_upcoming"))
         except ValueError:
             live = True
         if live:
@@ -391,7 +398,7 @@ def main() -> int:
     # templates/, never in sources/ — sources/ holds originals only and is never edited.
     keep(root / "templates" / "TEMPLATE-document.md")
     (root / "templates" / "TEMPLATE-document.md").write_text(
-        render((TEMPLATES / "doc.md.tmpl").read_text(encoding="utf-8"), {**subs, "ID": "TODO", "TITLE": "TODO"}),
+        render((TEMPLATES / "doc.md.tmpl").read_text(encoding="utf-8"), {**subs, "ID": "TODO", "TITLE": "TODO", "CAPTURED": "YYYY-MM-DD"}),
         encoding="utf-8",
     )
     keep(root / "templates" / "TEMPLATE-connection.md")
@@ -441,8 +448,9 @@ def main() -> int:
         "categories": categories,
         "audit": {
             "_comment": (
-                "tools/kb_audit.py config. content_dirs: where derived docs live (default: "
-                "every top-level dir that isn't a layer folder). ignore: paths exempt from the "
+                "tools/kb_audit.py config. content_dirs (optional): where derived docs live; "
+                "left out, it's every top-level dir that isn't a layer folder, so a folder you "
+                "add later is picked up. ignore: paths exempt from the "
                 "orphan/frontmatter checks — KB-native docs that live inside a content folder, "
                 "like a task playbook. map_file: where the facts, verification log, spine and "
                 "sweep date are checked — keep it on the real map even after the index rows move "
@@ -450,7 +458,6 @@ def main() -> int:
                 "several, each with its own section, dirs, and key (any frontmatter field, e.g. "
                 "week or unit) — see references/conventions.md."
             ),
-            "content_dirs": list(folders),
             "ignore": [],
             "map_file": "CLAUDE.md",
         },
@@ -465,6 +472,7 @@ def main() -> int:
     # --- tools ---
     for script in ("manifest.py", "check_links.py", "kb_audit.py", "kb_index.py",
                    "kb_scan.py", "kb_sync.py"):
+        keep(root / "tools" / script)
         shutil.copy2(SKILL_DIR / "scripts" / script, root / "tools" / script)
         (root / "tools" / script).chmod(0o755)
 

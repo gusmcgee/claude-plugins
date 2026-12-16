@@ -73,10 +73,11 @@ FACTS_RE = re.compile(
 )
 # A citation is *(Document → Section)*, a link into the corpus, or an explicit
 # statement that the fact is KB-native (a user decision, not a corpus claim).
+# Lazy matches, not [^)]*, so a section like "12-101(a)" or "(c)" can sit inside.
 CITE_RE = re.compile(
-    r"\*\([^)]*(?:→|->|>)[^)]*\)\*"
+    r"\*\(.*?(?:→|->|>).*?\)\*"
     r"|\]\((?!https?:)[^)]+\)"
-    r"|\*\([^)]*(?:KB-native|user, \d{4}-\d{2}-\d{2})[^)]*\)\*"
+    r"|\*\(.*?(?:KB-native|user, \d{4}-\d{2}-\d{2}).*?\)\*"
 )
 NEXT_H2_RE = re.compile(r"^#{2}\s", re.MULTILINE)
 SWEEP_RE = re.compile(r"Last full sweep:\s*(\d{4}-\d{2}-\d{2})")
@@ -338,11 +339,16 @@ def check_connections(root: Path, cfg: dict, f: Findings) -> None:
     map_text = map_path.read_text(encoding="utf-8") if map_path.exists() else ""
     themes: dict[str, list[str]] = {}
 
+    linked = {Path(t.split("#")[0]).name for t in MD_LINK_RE.findall(index_text)}
+    cells = {c.strip().strip("`*") for line in index_text.splitlines() if line.startswith("|")
+             for c in line.strip("|").split("|")}
     for p in sorted(cdir.glob("*.md")):
         if p.name == "CONNECTIONS.md" or SKIP_FILE_RE.match(p.name):
             continue
         text = p.read_text(encoding="utf-8")
-        if p.name not in index_text and p.stem not in index_text:
+        # A row means a link to the file or a cell naming it, not the stem turning up
+        # inside some other connection's name.
+        if p.name not in linked and p.stem not in cells and p.name not in cells:
             f.add("E", "connection-index", f"connections/{p.name} has no row in CONNECTIONS.md")
         if not TYPE_RE.search(text):
             f.add("W", "connection-form", f"connections/{p.name} has no `type:` in frontmatter")

@@ -216,7 +216,8 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
         # a missing token is a gap in the capture, not evidence of a change.
         live = str(s.get("version") or "")
         stored = str(item.get("version") or "")
-        if item.get("status") == "captured" and live and stored and not same_version(live, stored):
+        if (item.get("status") == "captured" and not item.get("withdrawn") and live and stored
+                and not same_version(live, stored)):
             changed.append((item, live))
         elif args.mark_stale and item.get("stale") and live and same_version(live, stored):
             item.pop("stale")  # the source went back to what was captured
@@ -235,8 +236,9 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
         for i in gone:
             print(f"  id={str(i['id']):<12} status={i.get('status'):<9} {i.get('name', '')}")
         print("Check each at the source. A rename shows up as one missing id plus one new id; "
-              "a withdrawn one gets `status ID captured --withdrawn YYYY-MM-DD --notes '...'` "
-              "(see capture-loop.md, Removed sources).\n")
+              "a withdrawn captured one gets `status ID captured --withdrawn YYYY-MM-DD --notes "
+              "'...'`, and a pending one that's gone gets `status ID skip --notes '...'` (see the "
+              "playbook's Step 2, or the skill's capture-loop.md).\n")
 
     if not new_items and not changed:
         print("No new ids, no version drift — nothing to triage.")
@@ -569,7 +571,8 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
                 i.pop("stale", None)
             # Only a new file or version is a re-capture; adding --notes or --also to a
             # captured item changes nothing the connections rest on.
-            if was_captured and args.status == "captured" and moved:
+            # A withdrawn source asks the same question of its connections as a new version.
+            if was_captured and args.status == "captured" and (moved or args.withdrawn):
                 # A RE-capture: the derived doc just changed under the connections
                 # built on it. Links still resolve, so nothing is broken and nothing
                 # would ever flag it -- stamp the date so kb_audit.py can ask whether

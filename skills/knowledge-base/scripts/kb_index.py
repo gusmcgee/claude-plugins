@@ -260,7 +260,9 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
 
     rows: list[dict] = []
     roles: dict[str, int] | None = None
+    headers: list[str] = []
     unread: list[int] = []  # columns no role claims, kept only to warn before dropping them
+    key_real = False  # a key column that isn't just a row counter
     first = last = None
     for i, line in enumerate(body.splitlines()):
         if not line.strip().startswith("|"):
@@ -273,8 +275,12 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
             continue
         if roles is None:  # the header row, whatever it is called
             roles = map_header(cells)
-            if "covers" not in roles:
-                unread = [j for j, c in enumerate(cells) if c and j not in roles.values()]
+            names = [re.sub(r"[^a-z0-9]+", "", c.lower()) for c in cells]
+            unread = [j for j, n in enumerate(names)
+                      if n and n not in KEY_HEADERS and j not in roles.values()]
+            k = roles.get("key")
+            key_real = k is not None and names[k] not in KEY_HEADERS
+            headers = cells
             continue
         if not any(cells):
             continue  # scaffold placeholder
@@ -299,7 +305,10 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
             "path": (lm.group(1) if lm else path).split("#")[0].strip(),
             "covers": at("covers"),
             "cells": cells,
-            "unread": " | ".join(cells[j] for j in unread if j < len(cells) and cells[j]),
+            "unread": " | ".join(f"{headers[j]}={cells[j]}" for j in unread
+                                 if j < len(cells) and cells[j]),
+            "key_real": key_real,
+            "key_header": headers[roles["key"]] if "key" in roles else "",
         })
     return rows, ((first, last) if first is not None and last is not None else None)
 
@@ -398,11 +407,15 @@ def build_one(
                     "covers-in-table", rel,
                     "summary lives only in the Index — move it into the doc's `covers:`",
                 ))
-        if old and old.get("unread") and not fm.get("covers") and not old["covers"]:
+        lost = (old or {}).get("unread", "")
+        if old and not key_field and old.get("key_real") and old["key"]:
+            # The default index renumbers its first column, so a real key there would vanish.
+            lost = " | ".join(x for x in (f"{old['key_header']}={old['key']}", lost) if x)
+        if lost:
             findings.append((
                 "unread-column", rel,
-                f"row text {old['unread'][:60]!r} sits in a column kb_index doesn't read as the "
-                "summary — move it into the doc's `covers:` (or name the column Covers) first",
+                f"--apply would drop {lost[:70]!r}: move what matters into the doc's frontmatter "
+                "(`covers:`, or a field you declare as the index `key`), then remove the column",
             ))
         if not covers or TODO_RE.search(covers):
             findings.append(("no-covers", rel, "no 'covers…' summary — the row can't earn its place"))
@@ -512,6 +525,8 @@ def main() -> int:
     for fname, section in missing_sections:
         why = (f"no '## {section}' heading with a table under it — add the heading and a "
                "`| # | Title | Type | File | Covers |` header (key_label replaces #) first")
+        if not (root / fname).exists():
+            why = f"the file doesn't exist yet — create it with {why[3:]}"
         findings.append(("missing-section", fname, why))
         print(f"{fname}: {why}", file=sys.stderr)
     if missing_sections and not edits and not args.json:
@@ -554,7 +569,7 @@ def main() -> int:
             print(f"{len(left)} thing(s) still want a human:")
             for kind, where, why in left:
                 print(f"  {kind:<15} {where}  — {why}")
-        return 0
+        return 1 if missing_sections else 0
 
     if args.json:
         print(json.dumps(
