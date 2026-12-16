@@ -112,7 +112,8 @@ These are the failure modes that actually kill knowledge bases, in order of how 
 6. **Don't annotate regenerable files.** See `connections.md`.
 7. **Record preferences the moment they're given.** A formatting or voice correction stated once
    goes into `CLAUDE.md` immediately. Never make the user repeat themselves.
-8. **Date your sweeps.** `*Last full sweep: YYYY-MM-DD.*` at the bottom of the gaps section. A KB
+8. **Date your sweeps.** `*Last full sweep: YYYY-MM-DD.*` at the bottom of the gaps section (a new
+   scaffold says `none yet` until its first full sweep). A KB
    that can't say when it was last checked can't be trusted for what's missing.
 9. **A miss without a cause teaches nothing.** The verification log's value is the *cause* column,
    not the anecdote — the cause is what transfers to the next miss and the next corpus, and it's
@@ -168,7 +169,8 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 | `version-missing` | a captured item with no version token, which `diff` can never see change (the provenance contract) |
 | `map-size` | a map past ~40,000 characters, paid for on every turn (#5) |
 | `index-leftover` | the map's old `## Index` table left behind after a split into `INDEX.md` files (#5) |
-| `missing-section` | a declared index whose heading or table doesn't exist yet; printed under `index-gen` (#5) |
+| `moved-row` | a row filed under a section whose `dirs` don't cover it; `--apply` moves it, summary included; printed under `index-gen` (#5) |
+| `missing-section` | an index section (declared, or the default `## Index`) whose heading or table doesn't exist yet; printed under `index-gen` (#5) |
 | `unread-column` | a hand-written row whose summary sits in a column kb_index doesn't read; `--apply` refuses until it's moved (#5) |
 | `links` | dead links and anchors, such as a rename's fallout (see Naming) |
 

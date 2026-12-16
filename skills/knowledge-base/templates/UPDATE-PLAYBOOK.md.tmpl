@@ -1,7 +1,9 @@
 # Update Playbook — {{NAME}}
 
 **Trigger:** when the user says *"run an update"*, *"sync"*, or *"grab the new stuff"*. A single
-file or link the user hands over runs Steps 3–8 for that item only. Goal: keep this KB the single, current, authoritative source — catch every new item,
+file or link the user hands over runs Steps 3–8 for that item only: put it where Step 1's
+enumeration would find it, take its id and version token the way Step 1 would, and leave the
+sweep date alone. Goal: keep this KB the single, current, authoritative source — catch every new item,
 convert it, and update all indexes, without being asked twice.
 
 Be proactive: if the user mentions new material, run a sweep without waiting for the exact
@@ -41,11 +43,11 @@ each, then `manifest.py status ID captured --version NEW_TOKEN` to clear it.
 
 `diff` also lists tracked ids **missing** from the enumeration. Check each at the source:
 - **Renamed or moved** (one missing id plus one new one, same content): record the new id captured
-  with the same `--file` and its `--version` (moving any `--also` docs to it), mark the old one
-  `status OLD skip --no-also --notes "renamed to NEW"`, and update the doc's `id:`/`source:` frontmatter, its `sources/SOURCES.md` row and the
+  with the same `--file`, its `--version` and `--name`/`--type`/`--category` (moving any `--also` docs to it), mark the old one
+  `status OLD skip --no-also --notes "renamed to NEW"`, and update the doc's `id:`/`source:`/`version:` frontmatter, its `sources/SOURCES.md` row and the
   original's path in `sources/`.
-- **Edited under `hash` ids** (same symptom, but the content changed): re-convert the doc, record
-  the new id, skip the old one with `--notes "replaced by NEW"`, and re-read the connections
+- **Edited under `hash` ids** (same symptom, but the content changed): re-convert the doc (new
+  `id:`/`version:` frontmatter and SOURCES.md Source id), record the new id, skip the old one with `--notes "replaced by NEW"`, and re-read the connections
   citing it yourself.
 - **Withdrawn or deleted:** `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`.
   Keep the original, add `withdrawn: YYYY-MM-DD` to the doc's frontmatter and a line atop its
@@ -68,7 +70,7 @@ TODO: extraction method per format, and the chunking approach for documents that
 - Mark it captured, **with the version token you captured at**:
   `python3 tools/manifest.py status ID captured --file path/to/file.md --version TOKEN`
   (new id also needs `--name --type --category`; one source with several derived docs names the
-  rest with `--also`, and `--no-also` drops ones a re-capture removed; non-content gets
+  rest with `--also`, and if a re-capture removed one, pass `--no-also` with the `--also` paths that remain; non-content gets
   `status ID skip --notes "why"`).
 
 Triage **every** id from Step 2. An untriaged id is an invisible gap.

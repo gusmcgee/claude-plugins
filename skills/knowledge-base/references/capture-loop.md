@@ -109,7 +109,7 @@ This is the step that gets skipped under time pressure, and skipping it is what 
   then `python3 tools/kb_index.py --apply` to regenerate the map's index table. The row is
   generated from the file, so the summary is written once, in the file, and cannot drift from it.
 - Refresh `CLAUDE.md`'s **known gaps** section (headline items only; the manifest holds the full
-  list). Bump its *Last full sweep* date only after a full enumerate-and-diff sweep, never for a
+  list). Bump its *Last full sweep* date only after a full sweep (enumerate, diff, and triage every id), never for a
   single added item.
 - **Reconcile both gap lists against what this sweep just captured** — the map's section *and* the
   manifest's `known_upcoming`. This is the step that gets skipped even by people who remember Step 6
@@ -149,7 +149,7 @@ python3 tools/kb_audit.py --strict           # the whole checklist: index, orpha
 python3 tools/manifest.py pending           # what this sweep left untriaged or stale
 ```
 
-If `kb_index.py` reports `unparsed-row`, `--apply` refuses to rewrite: it is telling you a row it
+If `kb_index.py` reports `unparsed-row` or `unread-column`, `--apply` refuses to rewrite: it is telling you a row it
 can't read, and `--force` would drop whatever that row says. Fix the row first.
 
 Fix what the audit finds **now**, in this sweep. Warnings you carry forward are how a KB ends up
@@ -167,15 +167,17 @@ added, what needs a manual step, and what's still outstanding (`manifest.py pend
 source before acting:
 
 - **Renamed or moved:** it shows up as one missing id plus one new one. Record the new id as
-  captured with the same `--file` and the new `--version`, then mark the old id
+  captured with the same `--file`, the new `--version` and its `--name`/`--type`/`--category`, then mark the old id
   `status OLD skip --notes "renamed to NEW"` (if it had `--also` docs, give them to the new id and
-  clear the old one's with `--no-also`). Update the derived doc's `id:` and `source:`
+  clear the old one's with `--no-also`). Update the derived doc's `id:`, `source:` and `version:`
   frontmatter and its `sources/SOURCES.md` row, and move the original in `sources/` to the new
   path rather than keeping two copies.
 - **Edited, under `hash` ids:** the edit changed the id, so it also shows up as one missing id plus
-  one new one, but the content moved. Re-convert the derived doc, record the new id as captured with
-  its `--file` and `--version`, mark the old id `status OLD skip --notes "replaced by NEW"`, and
-  re-read the connections citing the doc yourself, since nothing stamps a brand-new id.
+  one new one, but the content moved. Re-convert the derived doc (new `id:` and `version:` in its
+  frontmatter, new Source id in `sources/SOURCES.md`), record the new id as captured with its
+  `--file`, `--version`, `--name`, `--type` and `--category`, mark the old id
+  `status OLD skip --notes "replaced by NEW"`, and re-read the connections citing the doc yourself,
+  since nothing stamps a brand-new id.
 - **Withdrawn, repealed or deleted:** keep it `captured` and run
   `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`, which stops `diff` from
   listing it again. Keep the original in `sources/`, add `withdrawn: YYYY-MM-DD` to the derived

@@ -97,8 +97,9 @@ The only file always in context, so it holds exactly what must always be true:
 7. **Known gaps** — the nuanced ones; the flat list lives in the manifest.
 8. **Verification log** — outcomes checked against reality, each with its cause.
 
-Keep it a map, not a copy. If a fact needs a paragraph, it belongs in an L2/L3 file with a row
-here pointing to it.
+It also carries working sections the template ships (what the user's asks mean, adding new
+material, health). Keep it a map, not a copy. If a fact needs a paragraph, it belongs in an L2 doc
+or a `connections/` note, linked from a one-line bullet here.
 
 **When the corpus outgrows one map.** Past roughly a hundred documents the index table stops
 paying for its context cost, and `kb_audit.py` warns (`map-size`) once the map passes about 40,000
