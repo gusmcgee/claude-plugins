@@ -43,6 +43,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/clean_sample.py" --
 Elsewhere this file and the references write commands short (`state.py pick ...`) and leave out
 `--profile`; always run the full form above, `--profile` included.
 
+Run every `judge.sh` command (all modes) with the Bash tool's `timeout` set to 600000. A run makes
+several model calls in turn and counts each before it starts, so the default 2-minute limit can
+kill it after it has spent budget and before it returns a verdict.
+
 **Text goes in on stdin.** Pass any text a script reads (a draft, pairs, tags, rules, the person's
 pasted text) as `-` in place of the file name, followed by a quoted heredoc in the same Bash call:
 
@@ -175,7 +179,8 @@ charset_guard.py [--original FILE] [--quoted-source FILE ...] TEXT_FILE
 - In refine posture pass `--original` with the person's text, and `--quoted-source` for each input
   or source text quotes may come from: a file's path, or `-` with pasted text when the slot is free.
   When a pasted text can't fit (one `-` per command), leave alone any listed character that sits in
-  text copied exactly from it.
+  text copied exactly from it. On the fast path in refine, run the gate on the draft alone: a banned
+  character at a spot you copied unchanged from their text is theirs, so leave it and list it.
 - Read `pass` and `banned` (`char`, `sentence`, `person_authored`). For each banned character you
   wrote, rewrite that whole sentence with marks that are allowed, varying them rather than routing
   everything through commas, then rerun the gate. Never show a draft with a banned character you

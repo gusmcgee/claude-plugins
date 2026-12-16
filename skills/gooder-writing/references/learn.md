@@ -47,14 +47,16 @@ and wait their turn.
 3. Match it: `state.py learn match --text <out>`. Read `match` (`version`, `piece`, `score`, or
    null) and `is_refine_input`.
    - If the person says it's their version of a draft shown in this conversation, it is that piece
-     whatever `match` says. Its version is the last entry of `versions` in `piece show` (below).
+     whatever `match` says. Its version is the one you shipped in this conversation (humanize can
+     ship an earlier version than the last one saved).
    - `match` null, or `is_refine_input` true (it's the person's own original for a refine piece
      again, not a version of a draft): not a final. With a request, it's an ordinary refine on the
      write path. With none, change nothing and say so in one line: "That doesn't match any draft I
      saved, so I've left it alone."
 4. Check it was edited: `state.py version pair <version> --file <out>`. `mode` `unchanged`, or an
-   `edit` whose `old` and `new` differ only in whitespace, is an unedited acceptance: keep nothing
-   and say nothing about keeping.
+   `edit` whose `old` and `new` differ only in whitespace, or a `write` whose `text` matches the
+   pasted text apart from whitespace, is an unedited acceptance: keep nothing and say nothing about
+   keeping.
 5. Read the piece (below), then keep `out` (below).
 
 ## A saved draft edited in place

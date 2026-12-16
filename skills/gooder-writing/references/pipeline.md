@@ -43,7 +43,7 @@ On the fast path:
    catalog.
 3. Run `style_guard.py check --text - --source <that preset id, or corpus> --genre G --audience A
    --register R` with the draft on stdin and rewrite any sentence of yours listed in `avoid_hits`.
-   With no profile, skip this step. Then the charset gate (SKILL.md).
+   With no profile or an unfinished setup, skip this step. Then the charset gate (SKILL.md).
 4. Don't create a piece, save a draft, judge or learn. Deliver as SKILL.md says for text with no
    saved copy.
 

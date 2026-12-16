@@ -204,10 +204,13 @@ request in hand right away from the new profile; don't wait for an answer to the
 `state.py setup status` prints what earlier steps recorded: `setup.run` (the intake run),
 `setup.data.answers` (step 1) and `setup.data.charset` (step 5).
 
-- Steps 2-4 need the staged paths `setup collect` printed. If the conversation no longer has them,
-  ask for the folder again and redo from a new `setup collect` (steps 2 and 3 then repeat on the new
-  run). Take what they said about sources and AI help from `setup.data.answers` instead of asking
-  again.
+- Steps 2-4 need the staged paths `setup collect` printed. If `state.py samples list` already lists
+  samples (step 4's add ran before its corrections were checkpointed), don't collect again: rerun
+  step 4 on `setup.run` from `setup status` (`samples print --run` and `samples add --run` still
+  work on it), leaving out the subagent's `charset_guard.py` runs, since step 5's resume rule below
+  covers the character counts. Otherwise, if the conversation no longer has the paths, ask for the
+  folder again and redo from a new `setup collect` (steps 2 and 3 then repeat on the new run). Take
+  what they said about sources and AI help from `setup.data.answers` instead of asking again.
 - Steps 5 onward work from the samples already added. Resuming at step 5 without the subagent's
   `codepoints`, run `charset_guard.py <path>` on each original (ids from `state.py samples list`,
   each `path` from `state.py samples info ID`) and propose the rules from those.
@@ -250,7 +253,8 @@ commit --message "Rebuild voice notes"`.
 
 ## The allow-rule offer
 
-At setup's end, if `detect`'s `allow_rule` is true, make no offer. Otherwise offer, in one line,
+At setup's end, run `state.py settings allow-rule`; if `allowed` is true, make no offer (the
+`allow_rule` from the `detect` that started setup was null). Otherwise offer, in one line,
 to stop the "Use skill?" prompt in every folder by adding `Skill(gooder-writing:gooder-writing)` to
 the allow list in their user settings. If this skill's own re-invocation was denied this session,
 give that rule in one line for them to add with `/permissions` instead of offering the edit.

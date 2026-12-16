@@ -44,7 +44,8 @@ Confirm in one line ("Got it, em dashes are fine from now on.").
 
 ## Asking what it knows
 
-Run `state.py voice show`, `state.py presets show` (both text) and `state.py charset show`, and tell
+Run `state.py voice show`, `state.py presets show` (both text), `state.py voice show --preset <id>`
+for each preset `presets show` lists, and `state.py charset show`, and tell
 them in plain words: their general habits, then each kind of writing with its sign-off, then the
 characters you never use for them. Never quote samples. What it knows comes from their samples and
 the rules they've told it; their kept versions aren't learned from yet.
