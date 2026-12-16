@@ -155,8 +155,9 @@ After scaffolding, you must:
 ## Adopt an existing pile
 
 Most KBs don't start empty — they start as a folder someone has been dumping into for two years.
-Scaffold first, then enumerate what's already there instead of converting files one at a time and
-losing count:
+Scaffold first (beside the pile, not inside it, with `--source-scheme file` since most layouts
+default to a web or DOI scheme), then enumerate what's already there instead of converting files one
+at a time and losing count:
 
 ```bash
 python3 tools/kb_scan.py ~/path/to/pile --out /tmp/scan.json --id path   # or --id hash
@@ -259,7 +260,7 @@ All but `kb_init.py` are copied into a KB's `tools/` at init, so a KB works with
 | `kb_init.py` | Scaffolds the layers, indexes, manifest, templates, and tools. `--layout research\|course\|corpus\|project\|legal\|intel\|archive\|custom`, plus `--claim-types` and `--source-scheme`. |
 | `kb_scan.py` | Enumerates a local pile into the Step-1 JSON, with `--id path\|hash` and duplicate detection. The on-ramp for material that already exists. |
 | `manifest.py` | Capture status per stable id. `diff` a fresh enumeration (new ids **and** captured ids whose version token moved; `--mark-stale` queues them), `import` it as pending, `status` to triage, `pending`/`stats`/`check` to report. Re-capturing an already-captured id (with a new `--file` or `--version`) stamps `recaptured`, which `kb_audit.py` turns into a re-read-the-connections obligation until `reviewed ID`. `upcoming list/add/remove/touch` for items with no id yet. One source, several derived docs: `--file` plus `--also` (`--no-also` resets them). `--withdrawn DATE` records a source removed upstream. |
-| `kb_index.py` | Generates the index tables from the documents' own frontmatter (`title`/`short_title`, `type`, `covers`). One `## Index` by default, ordered by folder; `audit.indexes` declares several, each scoped to its own `dirs` and keyed on any frontmatter field. Reads existing rows **by header**, so adopting a hand-written table of any shape preserves its summaries. Default run reports drift and exits non-zero; `--apply` rewrites. Folded into `kb_audit.py`. |
+| `kb_index.py` | Generates the index tables from the documents' own frontmatter (`title`/`short_title`, `type`, `covers`). One `## Index` by default, ordered by folder; `audit.indexes` declares several, each scoped to its own `dirs` and keyed on any frontmatter field. Reads existing rows **by header**, so adopting a hand-written table of any shape preserves its summaries, or refuses `--apply` rather than drop one (see `references/conventions.md`). Default run reports drift and exits non-zero; `--apply` rewrites. Folded into `kb_audit.py`. |
 | `kb_audit.py` | Whole-KB health check: manifest entries whose files are missing, stale index rows, orphan docs, missing version tokens, missing frontmatter, unfilled TODOs, stale sweep date, gap entries nobody re-read since the last sweep, unindexed or malformed connections, themes owed a spine line, an oversized map, a leftover map Index after a split, verification-log rows with no cause, connections citing a re-captured doc nobody re-read, an Index that disagrees with the documents, uncited facts in the map, dead links. `--strict`, `--json`. |
 | `check_links.py` | Link/anchor linter on its own (folded into `kb_audit.py`). |
 | `kb_sync.py` | Refreshes a KB's `tools/` from the skill, resolved from `--skill-dir` if given, else **vendored-first**: `<kb-root>/.claude/skills/knowledge-base/`, then `$KB_SKILL_DIR`, then `~/.claude/skills/`, then the plugin install. The copies are what make a KB portable; this is what stops them rotting. |

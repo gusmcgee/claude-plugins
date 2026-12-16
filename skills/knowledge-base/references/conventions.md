@@ -73,8 +73,8 @@ there; don't keep it only in the table. Every derived doc must land in exactly o
 **Adopting this on an existing hand-written index is safe.** Its File cells must name the derived
 docs' paths in the KB; a hand index kept beside a pile names pile paths, so rewrite those first
 (`kb_index.py` refuses `--apply` rather than drop the notes on a row pointing at nothing). Rows are read by their *header*, not
-by column position, so `| Week | File | Notes |` is understood (a `Notes` or `Contents` column is
-recognised as the summary and preserved). A key column like `Week` is only kept if you declare it
+by column position, so `| Week | File | Notes |` is understood (a `Notes`, `Contents` or `Summary` column, or a header naming the summary like `What it
+covers`, is recognised as the summary and preserved). A key column like `Week` is only kept if you declare it
 (`"key": "week"`); the default index renumbers its `#` column, so an undeclared one blocks
 `--apply` (`unread-column`) unless each value is already in that frontmatter field. A declared
 key comes from frontmatter, falling back to the table's value with a `no-key` warning (not under
@@ -175,6 +175,7 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 | `map-size` | a map past ~40,000 characters, paid for on every turn (#5) |
 | `index-leftover` | the map's old `## Index` table left behind after a split into `INDEX.md` files (#5) |
 | `moved-row` | a row filed under a section whose `dirs` don't cover it; `--apply` moves it, summary included; printed under `index-gen` (#5) |
+| `dead-summary` | a row pointing at no file whose summary no document's `covers:` holds (often a hand index naming pile paths); `--apply` refuses until its File cell names the doc; printed under `index-gen` (#5) |
 | `ignored-row` | a row for a file listed in `audit.ignore`; `--apply` drops it; printed under `index-gen` (#5) |
 | `missing-section` | an index section (declared, or the default `## Index`) whose heading or table doesn't exist yet; printed under `index-gen` (#5) |
 | `unread-column` | a hand-written row holding text `--apply` would drop: a summary in a column kb_index doesn't read, a real key column that isn't declared (unless the value is already in that frontmatter field), or a row no section's `dirs` cover; `--apply` refuses until it's moved (#5) |
