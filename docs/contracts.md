@@ -433,6 +433,13 @@ The request flags pick the avoid items that apply; without them only unqualified
 failed together). Each `range_log` entry is `{"index", "phrase", "replacement", "source",
 "features": [{"feature", "before", "after", "range"}]}`.
 
+`charset_guard.py`: text files are UTF-8. `codepoint` is `U+XXXX`; `line` and `col` are 1-based and
+count characters; `sentence` is the 1-based index of the sentence holding the character, as
+`gooder.charset.sentence_starts` splits the text (terminal punctuation, blank lines, list items, and
+lines of 4 words or fewer, like greetings and sign-offs). Occurrences exempt as quoted spans are left
+out. `pass` is false when any listed occurrence isn't person-authored. `warned` counts the non-exempt
+warned occurrences.
+
 ## Tests
 
 - `python3 -m unittest discover -s tests -t .` runs everything; no test calls a model or the network.

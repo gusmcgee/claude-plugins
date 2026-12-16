@@ -62,7 +62,7 @@ class StateCliTest(GWTestCase):
 class EntryPointsTest(GWTestCase):
     def test_guard_stubs_follow_the_error_contract(self) -> None:
         f = self.write("t.txt", "hello")
-        for name, args in (("charset_guard.py", [str(f)]), ("scan_injection.py", [str(f)]),
+        for name, args in (("charset_guard.py", ["--profile", str(self.profile), str(f)]), ("scan_injection.py", [str(f)]),
                            ("clean_sample.py", ["--in", str(f), "--out", str(f) + ".out"]),
                            ("style_guard.py", ["compute", "--profile", str(self.profile)]),
                            ("judge.sh", ["selftest", "--profile", str(self.profile)])):
