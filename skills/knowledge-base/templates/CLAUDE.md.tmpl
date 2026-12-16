@@ -144,7 +144,8 @@ it was**. The cause column is the reusable part: the individual miss is trivia, 
 
 ## Health
 `python3 tools/kb_audit.py --strict` checks this KB against its own rules — stale index rows, untracked
-files, dead links, an overdue sweep.
+files, dead links, an overdue sweep. On your first turn in this KB each session, run
+`python3 tools/kb_audit.py --quiet` before relying on it.
 
 **Claude runs it — not the user.** At the end of every update (the plain run after editing
 connections or indexes mid-task), and before ever saying this KB is current or complete (with `python3 tools/manifest.py pending`,

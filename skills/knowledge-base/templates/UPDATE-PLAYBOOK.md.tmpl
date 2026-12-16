@@ -69,6 +69,7 @@ TODO: extraction method per format, and the chunking approach for documents that
 
 ## Step 5 — Convert & file
 - Original → `sources/`, untouched; a new version replaces the old one (for a pile on disk, mirror its relative path with `cp -p`).
+  A re-capture replaces the doc's Body and re-checks the written sections rather than redoing them.
 - Clean Markdown → the right content folder, following the document template.
 - Add a row to `sources/SOURCES.md` (file, type, id, canonical URL, access caveats).
 - Mark it captured, **with the version token you captured at**:

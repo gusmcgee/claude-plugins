@@ -80,7 +80,7 @@ Run them **without being asked**, at these moments:
 | When | Run |
 |---|---|
 | You're about to say the KB is current, complete, or clean | `kb_audit.py --strict` and `manifest.py pending` (a stale queue shows only there) — verify it, don't claim it |
-| Finishing any capture, however small | `kb_audit.py --strict`, and fix what it reports in the same pass (after a single-item capture, report an overdue `sweep-date` and offer a sweep instead) |
+| Finishing any capture, however small | `kb_audit.py --strict`, and fix what it reports in the same pass (after a single-item capture, report an overdue `sweep-date` and offer a sweep instead). A finding you can't fix without the user, like an item waiting on their download, gets reported plainly, never gamed away by skipping a real gap |
 | After editing connections, indexes, or renaming a file | `kb_audit.py` (folds in the link check) |
 | First substantive turn in a KB you haven't touched this session | `kb_audit.py --quiet`, and `kb_sync.py` (with `--skill-dir`, as above) if it's been a while |
 | The user mentions material you haven't captured (without handing it over) | Record it as pending before anything else: `manifest.py diff` / `import`, or `manifest.py upcoming add "..."` if it has no id yet. Capture it once handed over; sweep only when asked |
@@ -174,7 +174,9 @@ pending list rather than a vague sense of how far you've got. A mixed pile can b
 `--category` and given one per item when it's captured. Once every imported id is captured or
 skipped and a fresh `kb_scan.py` + `manifest.py diff` finds nothing new, the first full sweep is
 done: replace the map's *Last full sweep: none yet (...)* with today's date. Convert in priority order, marking
-each `captured` as you go; `kb_scan.py` also flags byte-identical duplicates hiding under
+each `captured` as you go. For a pile too big to read in full (hundreds of PDFs), extract the text
+mechanically where a tool like `pdftotext` or `pandoc` is installed, write the frontmatter and
+summary yourself, and leave what you don't reach pending as a recorded gap; `kb_scan.py` also flags byte-identical duplicates hiding under
 different filenames, which a dumped-for-two-years folder always has.
 
 **Pick the id scheme before importing, and never mix them.** `--id path` is readable and stable

@@ -83,7 +83,9 @@ offset, tracking total length so you know when you're done — not guessing a sl
   with `cp -p`; later sweeps still enumerate the pile, not `sources/`. A re-capture's new original
   replaces the old one.
 - Clean Markdown → the right L2 folder, following the KB's `templates/TEMPLATE-document.md`. Kebab-case, numbering
-  mirroring the source's own scheme.
+  mirroring the source's own scheme. On a re-capture, replace the Body and re-check the sections you
+  wrote (Summary, Key Points, `covers:`, misread fixes) against the new text rather than starting
+  them over.
 - Add a row to `sources/SOURCES.md`: file, type, id, canonical URL, access caveats.
 - Mark it in the manifest:
   ```bash
