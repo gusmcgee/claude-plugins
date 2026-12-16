@@ -98,7 +98,8 @@ Triage every id from Step 2 to `captured` or `skip`. An untouched id is an invis
 
 **One source can yield several derived docs** — a long page split by topic, an appendix broken
 out. The manifest must claim all of them (`--file` plus `--also`), or the unclaimed ones become
-orphans that no sweep will ever re-check against their source.
+orphans that no sweep will ever re-check against their source. If a re-capture drops one of
+them, pass `--no-also` with the `--also` paths that remain, so the manifest stops claiming it.
 
 ## 6. Update the indexes — ALWAYS
 
@@ -157,6 +158,21 @@ added, what needs a manual step, and what's still outstanding (`manifest.py pend
 `manifest.py stats`).
 
 ---
+
+## Removed sources
+
+`manifest.py diff` lists every tracked id missing from a fresh enumeration. Check each at the
+source before acting:
+
+- **Renamed or moved:** it shows up as one missing id plus one new one. Record the new id as
+  captured with the same `--file` and the new `--version`, then mark the old id
+  `status OLD skip --notes "renamed to NEW"`.
+- **Withdrawn, repealed or deleted:** keep it `captured` and run
+  `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`, which stops `diff` from
+  listing it again. Keep the original in `sources/`, add `withdrawn: YYYY-MM-DD` to the derived
+  doc's frontmatter with one line saying so at the top of its summary, add a line to the map's
+  **Known gaps**, and re-read every connection that cites it, since answers built on it are now
+  answers about something that no longer stands.
 
 ## Re-checking for *changed* sources
 

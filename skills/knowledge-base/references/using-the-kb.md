@@ -9,7 +9,8 @@ from the files. Everything below is about the moment the KB is *used*.
 Retrieve in this order — it's designed so the cheap step usually ends the search:
 
 1. **The map** (`CLAUDE.md`, already in context). Its index rows exist to tell you which file to
-   open without grepping. If a row can't do that, the row is badly written — fix its document's `covers:` line and
+   open without grepping. In a KB split into per-folder `INDEX.md` files, the map names the folder
+   and its `INDEX.md` names the file; grep a large one rather than reading it whole. If a row can't do that, the row is badly written — fix its document's `covers:` line and
    re-run `kb_index.py --apply` now.
 2. **The spine**, also in context. If the question touches a recurring thread, open
    `connections/CONNECTIONS.md` before answering, not after. Cross-document threads are the one

@@ -101,8 +101,8 @@ here pointing to it.
 
 **When the corpus outgrows one map.** Past roughly a hundred documents the index table stops
 paying for its context cost, and `kb_audit.py` warns (`map-size`) once the map passes about 40,000
-characters. Split it: `CLAUDE.md` keeps one row per *folder* (what's in it, how
-many, how it's ordered) and each content folder gets its own `INDEX.md` with the per-document
+characters. Split it: `CLAUDE.md` keeps one line per *folder* (what's in it and
+how it's ordered, never a count that would go stale) and each content folder gets its own `INDEX.md` with the per-document
 rows. The map's job is unchanged — tell you which file to open in one hop — it just does it in
 two for a big corpus.
 
@@ -120,5 +120,7 @@ map**:
 the sweep date are checked in. Re-pointing it at a folder's `INDEX.md` silently switches those four checks
 off: they look for sections that file doesn't have, find nothing, and pass. A declared `INDEX.md`
 lives inside a content folder, but the scripts know it's an index, not a document to capture.
-Create each one with its `## Index` heading and table header before the first `--apply`, then
-replace the per-document rows left in `CLAUDE.md` with one line per folder.
+Create each one with its `## Index` heading and table header before the first `--apply`. Then
+replace `CLAUDE.md`'s old `## Index` section, banner and rows, with a short hand-written
+`## Folders` list, one line per folder pointing at its `INDEX.md`. Nothing generates or checks
+that list, so keep it to what doesn't change: what each folder holds and how it's ordered.

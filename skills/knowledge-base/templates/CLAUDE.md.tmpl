@@ -74,10 +74,10 @@ Never written into source-derived docs.
 A single file or link runs [UPDATE-PLAYBOOK.md](UPDATE-PLAYBOOK.md) Steps 3–8 for that item. Put it
 where the source's enumeration would find it, take its id and version token the way Step 1 would
 for that one item, and leave the sweep date alone. In short:
-1. Copy the original into `sources/` untouched and add its `sources/SOURCES.md` row.
+1. Copy the original into `sources/` untouched.
 2. Convert to clean Markdown in the right folder, following the document template (frontmatter →
    summary → key points → terminology → body → open questions → references), with a kebab-case
-   filename mirroring the source's own ordering.
+   filename mirroring the source's own ordering, and add its `sources/SOURCES.md` row.
 3. Write its `covers:` frontmatter and mark it captured in the manifest with its version token.
 4. Run `python3 tools/kb_index.py --apply` (never hand-edit a row), reconcile the known gaps and
    project facts, and sweep for connections. If it replaced an earlier capture, re-read the
@@ -148,4 +148,6 @@ indexes, and before ever saying this KB is current or complete (with `python3 to
 the only place a stale-source queue shows). Verify it; don't claim it. Never
 hand these commands to the user to run themselves; the only exceptions are steps that need their
 credentials, browser session, or a manual download. `python3 tools/kb_sync.py` reports when `tools/`
-has drifted from the skill; `--apply` refreshes it.
+has drifted from the skill; `--apply` refreshes it. Unless this KB vendors the skill in
+`.claude/skills/knowledge-base/`, pass `--skill-dir` with the installed skill's folder so it can't
+compare against an older copy.

@@ -72,8 +72,9 @@ there; don't keep it only in the table. Every derived doc must land in exactly o
 by column position, so `| Week | File | Notes |` is understood (a `Notes` or `Contents` column is
 recognised as the summary and preserved). A key column like `Week` is only kept if you declare it
 (`"key": "week"`) and the value is in each document's frontmatter; the default index renumbers
-its `#` column. Each declared section needs its `## <section>` heading and table header in place
-(and its `INDEX.md` file created) before the first `--apply`; the audit reports a missing one. A row no file path can be read out of is reported as
+its `#` column. Each declared section needs its `## <section>` heading and a
+`| # | Title | Type | File | Covers |` header (the `key_label` in place of `#`) in place, and its
+`INDEX.md` file created, before the first `--apply`; the audit reports a missing one. A row no file path can be read out of is reported as
 `unparsed-row` and `--apply` is withheld rather than silently rewriting prose that exists nowhere
 else.
 
@@ -128,8 +129,8 @@ These are the failure modes that actually kill knowledge bases, in order of how 
    parentheses: *(KB-native: user decision)*.
 
 12. **Copied tools rot.** Each KB owns copies of these scripts, which is what makes it portable and
-   what makes it go stale. `python3 tools/kb_sync.py` reports the drift; `--apply` refreshes. It
-   resolves the skill **vendored-first** — `<kb-root>/.claude/skills/knowledge-base/`, then
+   what makes it go stale. `python3 tools/kb_sync.py` reports the drift; `--apply` refreshes. Given no
+   `--skill-dir`, it resolves the skill **vendored-first** — `<kb-root>/.claude/skills/knowledge-base/`, then
    `$KB_SKILL_DIR`, then `~/.claude/skills/`, then the plugin install — so a cloned KB upgrades from the copy that travels with
    it rather than from an install the cloner doesn't have.
    **Never fix a KB's needs by editing its copy** — the next sync overwrites it. Put the change in
@@ -148,7 +149,7 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 |---|---|
 | `index-stale` | a captured file that never made it into the map (#5) |
 | `orphan-doc` | a derived doc no manifest item claims (#3) |
-| `manifest-disk` | a captured item whose file is gone (#2) |
+| `manifest-disk` | a captured item whose file is gone (#3) |
 | `scaffold-todo` | a skeleton nobody finished (a `TODO` in backticks is prose, not a marker) |
 | `sweep-date` | missing or older than `--max-age` days (#8) |
 | `frontmatter` | a derived doc with no provenance |
@@ -161,9 +162,12 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 | `connection-decay` | a connection citing a doc re-captured since anyone read it (#10) |
 | `unindexed-doc` / `double-indexed` | a derived doc no index covers, or two do (#5); printed under `index-gen` |
 | `unparsed-row` | an existing index row `--apply` can't read, so it refuses to rewrite until you fix it (#5); printed under `index-gen` |
-| `version-missing` | a captured item with no version token, which `diff` can never see change (#1) |
+| `version-missing` | a captured item with no version token, which `diff` can never see change (the provenance contract) |
 | `map-size` | a map past ~40,000 characters, paid for on every turn (#5) |
-| `links` | dead links and anchors (#6's blast radius) |
+| `index-leftover` | the map's old `## Index` table left behind after a split into `INDEX.md` files (#5) |
+| `missing-section` | a declared index whose heading or table doesn't exist yet; printed under `index-gen` (#5) |
+| `unread-column` | a hand-written row whose summary sits in a column kb_index doesn't read; `--apply` refuses until it's moved (#5) |
+| `links` | dead links and anchors, such as a rename's fallout (see Naming) |
 
 Run it at the end of every sweep, and before telling the user the KB is current. Configure it per
 project through `manifest.json`'s `audit` object: `content_dirs`, `ignore` (KB-native files living

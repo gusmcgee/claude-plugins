@@ -60,7 +60,7 @@ Triage **every** id from Step 2. An untriaged id is an invisible gap.
 
 ## Step 6 — Update the indexes (ALWAYS)
 - Write each new document's `covers:` frontmatter, then `python3 tools/kb_index.py --apply` to
-  regenerate `CLAUDE.md`'s index table. Never hand-edit a row — edit the document.
+  regenerate the index tables. Never hand-edit a row — edit the document.
 - Refresh the known-gaps headline items. Bump the *Last full sweep* date only after a full
   Steps 1–8 sweep, not for a single added item.
 - Reconcile both gap lists (that section and the manifest's `known_upcoming`) against what this
