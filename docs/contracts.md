@@ -65,6 +65,7 @@ profile/
     <piece id>/sources/        sources the person gave, as text
     finals/<version id>.md     kept finals (v1), outside pruning
     finals/<version id>.baseline.md
+    offers.json                offers and notes already shown (`state.py offers`)
   .intake/<run id>/     untracked staging for setup and adding samples
 ```
 
@@ -271,16 +272,16 @@ a resumed step needs (proposed presets, confirmed charset rules); its shape is t
 | `voice dump` | | `{"entries": [{"section", "preset", "trait", "kind", "key", "evidence", "sources", ...}]}` |
 | `charset write` | `--file FILE` | `{}`, commits |
 | `pick` | `--genre G --register R --audience A --words N` | *text*: first line JSON `{"ok": true, "genre", "new_label", "primary_preset", "voice_source", "low_confidence", "ids", "signoff": {"text", "from", "closing", "name"}, "length", "avoid": [phrases]}`, then the samples in data blocks within the sample excerpt cap |
-| `piece new` | `--posture P --genre G --register R --audience A --context-key K [--named-file F] [--input FILE]` | `{"piece": id}` |
+| `piece new` | `--posture P --genre G --register R --audience A --context-key K [--named-file F] [--input FILE] [--primary-preset ID --voice-source KIND:ID --low-confidence BOOL --d5-ids a,b]` | `{"piece": id}` |
 | `piece show` | `ID` | the piece state as JSON |
-| `piece find` | `[--context-key K] [--text FILE]` | `{"candidates": [{"piece", "context_key", "score"}]}` |
+| `piece find` | `[--context-key K] [--text FILE]` | `{"candidates": [{"piece", "context_key", "score": float\|null}]}`, best first |
 | `working new` | `--piece P [--from-version V \| --from-file F]` | `{"path": working copy path}` (outside the profile and project) |
 | `working apply` | `--piece P --pairs FILE` | `{"applied": n, "failed": [{"index", "code"}]}` |
 | `working show` | `--piece P` | *text* |
 | `version save` | `--piece P [--parent V]` | `{"version": id, "path": clean copy path}` |
 | `version show` | `V` | *text* |
-| `version pair` | `V --file F` | `{"mode": "edit", "old", "new"}` or `{"mode": "write", "text"}` |
-| `share` | `--piece P --version V` | `{"rewritten_share": float}` against the refine input |
+| `version pair` | `V --file F` | `{"mode": "edit", "old", "new"}`, `{"mode": "write", "text"}` or `{"mode": "unchanged"}` |
+| `share` | `--piece P --version V [--against input\|parent]` | `{"rewritten_share": float}` against the refine input (default) or V's parent |
 | `learn match` | `--text FILE` | `{"match": {"version", "piece", "score"} \| null, "is_refine_input": bool}` |
 | `learn keep` | `--version V --text FILE --source S --converts BOOL --register R` | `{"kept": version id, "first": bool}` |
 | `queue keep` | `--piece P --source S` | `{"queued": id, "size": n}` |
@@ -312,6 +313,33 @@ phrases the request must avoid, resolved by `voice.md` precedence. Each data blo
 `<tag>` random per call. The D5 samples count looks only at the voice source's originals that aren't
 `refine_only` (the possible human controls), and the last of those is never picked, so a human
 control stays free; `refine_only` originals may be picked.
+
+**Pieces and versions.** `piece new` records `pick`'s first line through its optional flags (they
+default to null, null, false and `[]`); `--input` is required for `refine` and refused for
+`ghostwrite`. The first `version save` sets `tier` (`extended` for ghostwrite of at least 300 words).
+A working copy is `<scratch_root>/working/<piece id>.md`; `working new` with no source starts from
+the refine input, else empty, and `--from-version` starts from the clean copy as it is now (in-place
+edits included). `version save` saves the working copy; `--parent` defaults to the latest version.
+`version show` and `version pair` use the private copy, the text as shown. `version pair` compares it
+with F's current text; a missing or blank F, or a pair whose `old` would be more than half of F, gets
+`write`. `piece find` with no option lists every piece still stored (score null); `--context-key`
+scores by shared words, `--text` by the learn match measure, and only pieces scoring above 0 are
+listed. `share` is `1 - matched words / words in the longer text`, by a word-level diff.
+
+**Learning.** `learn match` and `learn keep` take the final after `clean_sample.py`. When
+`is_refine_input` is true, `match` names the refine input entry (`<piece id>-input`). `learn keep`
+refuses a refine input (`refused`) and a pruned version (`not-found`), stores the private copy as the
+baseline, and, when the clean copy was edited in place, stores its current hash. `queue keep` is
+idempotent per piece (queue id `q-` plus the piece id's stamp), refuses a ghostwrite piece and a
+full queue (3) with `refused`, and makes no commit (`queue/` rides along with the next one).
+
+**Sources and offers.** `sources add` stores UTF-8 text only and refuses a link (`refused`); names
+are sanitized, get `.txt` unless they end `.txt`, `.md` or `.eml`, and get `-2`, `-3` on a clash.
+`audit-dir` makes `<scratch_root>/audit/<piece id>-*/`, removing that piece's older ones. An offers
+`--scope` is `session`, `piece:<id>` (kept in the piece's `offers`), or any other label
+(`preset:<id>`, `genre:<label>`), kept for good in `drafts/offers.json`. `session` matches
+`CLAUDE_CODE_SESSION_ID` (or `CLAUDE_SESSION_ID`), which Claude Code 2.1.345 sets for the Bash tool;
+without one, a session record holds for 4 hours. `record` always prints `{"shown": true}`.
 
 `detect` also deletes a leftover `<profile>.tmp/` and reports `cleaned_tmp`. `self_test_due` comes
 from `gooder.judge.selftest_due`, which compares `judge.json` with `claude --version` and the
