@@ -189,6 +189,8 @@ def read_scrape(args: argparse.Namespace) -> list[dict]:
             return [{"id": line.strip()} for line in f if line.strip()]
     if not args.scrape:
         sys.exit("Give an enumeration file (JSON) or --ids FILE.")
+    if not Path(args.scrape).is_file():
+        sys.exit(f"No enumeration file at {args.scrape}.")
     with open(args.scrape, encoding="utf-8") as f:
         scraped = json.load(f)
     if isinstance(scraped, dict):  # tolerate {"items": [...]}
@@ -239,8 +241,12 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
     if gone:
         print(f"{len(gone)} tracked id(s) MISSING from this enumeration (removed, renamed or "
               "withdrawn upstream?):")
+        by_sha = {m.group(1): s for s in new_items if (m := SHA_RE.search(str(s.get("version") or "")))}
         for i in gone:
             print(f"  id={str(i['id']):<12} status={i.get('status'):<9} {i.get('name', '')}")
+            m = SHA_RE.search(str(i.get("version") or ""))
+            if m and m.group(1) in by_sha:
+                print(f"      same bytes as NEW id={by_sha[m.group(1)]['id']}: a rename")
         print("Check each at the source. A rename shows up as one missing id plus one new id; "
               "a withdrawn captured one gets `status ID captured --withdrawn YYYY-MM-DD --notes "
               "'...'`, and a pending one that's gone gets `status ID skip --notes '...'` (see the "
@@ -327,6 +333,7 @@ def cmd_import(data: dict, path: Path, args: argparse.Namespace) -> int:
         entry["group"] = args.group if args.group is not None else s_.get("group")
         entry["status"] = args.status
         entry["version"] = s_.get("version") or ""
+        entry["url"] = s_.get("url") or ""
         entry["notes"] = args.notes or ""
         # Under hash ids the path is the only thing tying an id to where the file sits.
         entry["path"] = s_.get("path") if s_.get("path") not in (None, sid) else ""
@@ -564,6 +571,17 @@ def cmd_check(data: dict, path: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+def joins_doc(data: dict, sid: str, paths: list[str]) -> bool:
+    """A newly captured id writing into a doc other captured items already claim (a new
+    chat day into a channel doc) changes that doc as surely as a re-capture does."""
+    return any(str(i["id"]) != sid and i.get("status") == "captured" and set(paths) & {
+        *([i["file"]] if i.get("file") else []), *(i.get("also") or [])} for i in data["items"])
+
+
+JOIN_NOTE = ("New material in a doc that's already captured: re-read the connections citing it, "
+             "then `manifest.py reviewed {id}`.")
+
+
 def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
     cats = categories_of(data)
     if args.category and cats and args.category not in cats:
@@ -611,6 +629,10 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
                 i["recaptured"] = date.today().isoformat()
                 print(f"Re-capture noted ({i['recaptured']}): re-read the connections citing "
                       f"this doc, then `manifest.py reviewed {args.id}`.")
+            elif not was_captured and args.status == "captured" \
+                    and joins_doc(data, args.id, ([i["file"]] if i.get("file") else []) + (i.get("also") or [])):
+                i["recaptured"] = date.today().isoformat()
+                print(JOIN_NOTE.format(id=args.id))
             save(path, data)
             print(f"Updated id={args.id} -> status={args.status}.")
             return 0
@@ -629,6 +651,9 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
     entry["group"] = args.group if args.group else None
     if args.also:
         entry["also"] = sorted(set(args.also))
+    if args.status == "captured" and joins_doc(data, args.id, ([args.file] if args.file else []) + (args.also or [])):
+        entry["recaptured"] = date.today().isoformat()
+        print(JOIN_NOTE.format(id=args.id))
     data["items"].append(entry)
     save(path, data)
     print(f"Added new id={args.id} (status={args.status}).")

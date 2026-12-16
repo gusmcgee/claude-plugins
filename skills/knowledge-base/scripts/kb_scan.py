@@ -112,7 +112,7 @@ def main() -> int:
             continue
         # Dot-folders (.ipynb_checkpoints, .Trash) hold autosaves, not sources; ~$ files are
         # Office lock files.
-        if any(part.startswith(".") for part in p.relative_to(root).parts) \
+        if any(part.startswith(".") or part == "__MACOSX" for part in p.relative_to(root).parts) \
                 or p.name.startswith("~$"):
             continue
         if (p.name in KB_FILES or p.name.startswith(SKIP_PREFIXES)) and in_kb(p):
@@ -142,7 +142,9 @@ def main() -> int:
         version = f"{int(st.st_mtime)}+{st.st_size}+sha256:{digest}"
         items.append({
             "id": sid,
-            "name": re.sub(r"\s+", " ", p.stem.replace("_", " ").replace("-", " ")).strip(),
+            # Notion exports end every name with a 32-hex page id.
+            "name": re.sub(r"\s+", " ", re.sub(r"\s[0-9a-f]{32}$", "", p.stem)
+                           .replace("_", " ").replace("-", " ")).strip(),
             "type": TYPES.get(ext, ext.lstrip(".") or "file"),
             "path": rel,
             "bytes": st.st_size,
