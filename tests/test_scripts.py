@@ -108,6 +108,12 @@ class ScanTests(Base):
         items = {s["path"]: s for s in json.loads(out.read_text())}
         self.assertEqual(set(items), {"talk.key", "notes.txt"})
         self.assertEqual(items["talk.key"]["bytes"], 2)
+        self.write("talk.key/.DS_Store", "finder")
+        self.write("talk.key/Data/._clip-1.mov", "appledouble")
+        run("kb_scan.py", str(self.pile), "--out", str(out), cwd=self.tmp)
+        again = {s["path"]: s for s in json.loads(out.read_text())}
+        self.assertEqual(again["talk.key"]["version"].split("+", 1)[1],
+                         items["talk.key"]["version"].split("+", 1)[1])
 
     def test_unreadable_file_is_reported_not_fatal(self) -> None:
         self.write("ok.txt", "ok")

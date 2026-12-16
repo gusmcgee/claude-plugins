@@ -81,9 +81,15 @@ def in_kb(p: Path) -> bool:
 PACKAGES = {".key", ".pages", ".numbers"}
 
 
+def package_files(p: Path) -> list[Path]:
+    """What a package holds, minus the Finder and AppleDouble litter that changes without it."""
+    return sorted(f for f in p.rglob("*") if f.is_file() and f.name not in SKIP_NAMES
+                  and not any(x.startswith((".", "~$")) for x in f.relative_to(p).parts))
+
+
 def sha12(p: Path) -> str:
     h = hashlib.sha256()
-    files = sorted(f for f in p.rglob("*") if f.is_file()) if p.is_dir() else [p]
+    files = package_files(p) if p.is_dir() else [p]
     for x in files:
         if x != p:
             h.update(str(x.relative_to(p)).encode() + b"\0")
@@ -100,7 +106,7 @@ def main() -> int:
     ap.add_argument("dir", help="directory to enumerate")
     ap.add_argument("--out", help="write JSON here (default: stdout)")
     ap.add_argument("--id", choices=["path", "hash"], default="path", dest="id_mode")
-    ap.add_argument("--all", action="store_true", help="every file type, not just documents")
+    ap.add_argument("--all", action="store_true", help="every file type, not just the default source formats")
     ap.add_argument("--ext", help="comma-separated extensions to include, e.g. pdf,docx")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
@@ -156,7 +162,7 @@ def main() -> int:
         # Version token for the `file` source scheme: what changes when the file does.
         # mtime+size is free from the stat we already do, and the content digest is
         # already computed for duplicate detection, so fold it in for an exact token.
-        size = sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if package else st.st_size
+        size = sum(f.stat().st_size for f in package_files(p)) if package else st.st_size
         version = f"{int(st.st_mtime)}+{size}+sha256:{digest}"
         items.append({
             "id": sid,

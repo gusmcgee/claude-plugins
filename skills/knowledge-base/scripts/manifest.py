@@ -408,7 +408,7 @@ def cmd_stats(data: dict, path: Path, args: argparse.Namespace) -> int:
         print(f"\n  {len(data['known_upcoming'])} known upcoming item(s) with no id yet")
     triaged = by_status.get("captured", 0) + by_status.get("skip", 0)
     if items:
-        print(f"\n  triaged: {triaged}/{len(items)} ({100 * triaged // len(items)}%)")
+        print(f"\n  captured or skipped: {triaged}/{len(items)} ({100 * triaged // len(items)}%)")
     return 0
 
 
