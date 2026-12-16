@@ -90,6 +90,8 @@ Never drop the request. Load `refs print pipeline` (it works without a profile).
 
 - A fast-path request (`pipeline.md`, D1) is written with no profile, plus one line that setup
   hasn't run yet. Setup never starts from one.
+- A request to set up (or to add samples, with no profile yet) starts setup at once: read
+  `setup.md` and run it, with no offer first.
 - Any other request gets a one-line offer to set up (or, for `resume`, to finish setting up),
   saying it takes about 10 minutes and that it looked for a profile in
   `${user_config.profile_dir}`. Only if they say their profile is somewhere else: they can change
