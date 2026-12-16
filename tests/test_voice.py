@@ -348,7 +348,7 @@ class VoiceCommandTest(ProfileCase):
         }
         store.write_text(self.profile, "voice.md", voice_md.dump(sections))
         text = self.state("voice", "show", "--preset", "email").stdout
-        self.assertIn("Base voice:\n- Contractions everywhere\n", text)
+        self.assertIn("Base voice:\n- Contractions everywhere (seen in 1 sample)\n", text)
         self.assertIn("- Keep it under 200 words\n", text)
         self.assertIn("- No exclamation marks (only for audience superior)", text)
         self.assertIn("Preset: email:\n- Emails can run long", text)

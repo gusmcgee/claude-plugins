@@ -99,7 +99,8 @@ def dump(sections: Sections) -> str:
 
 
 def plain(sections: Sections, names: list[str]) -> str:
-    """What `state.py voice show` prints: traits only, qualifiers in words, "not this" entries marked."""
+    """What `state.py voice show` prints: traits, qualifiers in words, "not this" entries marked, and
+    how many samples a derived trait was seen in, so a drafter can use it about as often."""
     out: list[str] = []
     for name in names:
         entries = sections.get(name)
@@ -110,6 +111,8 @@ def plain(sections: Sections, names: list[str]) -> str:
             q = e.get("qualifier") or {}
             when = ", ".join(f"{k} {v}" for k, v in q.items())
             prefix = "Not this: " if e.get("negated") else ""
-            out.append(f"- {prefix}{e['trait']}" + (f" (only for {when})" if when else ""))
+            seen = e.get("evidence") if e.get("kind") == "derived" else None
+            notes = ([f"only for {when}"] if when else []) + ([f"seen in {seen} sample{'s' if seen != 1 else ''}"] if seen else [])
+            out.append(f"- {prefix}{e['trait']}" + (f" ({'; '.join(notes)})" if notes else ""))
         out.append("")
     return "\n".join(out).rstrip() + "\n" if out else ""

@@ -31,19 +31,25 @@ check budgets stay as they were.
 
 Fast path: any commit message or code comment, at any length; otherwise text of 60 words or fewer
 (judged on the expected length) not addressed to someone senior to the person (`superior`) or the
-public (`public`).
+public (`public`). A landlord, boss, professor, client or an official counts as `superior`; a
+neighbor or classmate as `peer`.
 
 On the fast path:
 
-1. Run `state.py presets show` and `state.py voice show --preset <id>` for the preset whose cells
-   include the request's genre (plain `state.py voice show` if none does). The sign-off is that
+1. Run `state.py samples labels` and take the label in `genres` that matches the request's kind of
+   writing; with none, use a short plain one (`text`, `note`). Run `state.py presets show`. If a
+   preset's cells include that genre, run `state.py voice show --preset <id>`; the sign-off is that
    preset's for the request's register (else its most common one), changed by any sign-off rule
-   `voice show` lists. Don't run `pick`; load no samples. With no profile, skip this step.
-2. Do D2-D4 (asking only for missing facts), then draft with SKILL.md's always-on rules and the tell
-   catalog.
-3. Run `style_guard.py check --text - --source <that preset id, or corpus> --genre G --audience A
-   --register R` with the draft on stdin and rewrite any sentence of yours listed in `avoid_hits`.
-   With no profile or an unfinished setup, skip this step. Then the charset gate (SKILL.md).
+   `voice show` lists. If none does, run plain `state.py voice show`, use a sign-off only when a
+   sign-off rule there gives one, and add the low-confidence note (`pick` isn't run to say so).
+   Don't run `pick`; load no samples. With no profile, skip this step.
+2. Do D2-D4 (asking only for missing facts), then draft with SKILL.md's always-on rules, the tell
+   catalog and the voice notes, used as "Using the voice notes" says.
+3. Run `style_guard.py check --text - --source S --genre G --audience A --register R` with the
+   draft on stdin, where S is the covering preset's id, or `corpus` with no `--preset` when no
+   preset covers the genre. Rewrite any sentence of yours listed in `avoid_hits`, and when the
+   request gave a length, keep `words` within about 10% of it. With no profile or an unfinished
+   setup, skip this step. Then the charset gate (SKILL.md).
 4. Don't create a piece, save a draft, judge or learn. Deliver as SKILL.md says for text with no
    saved copy.
 
@@ -67,7 +73,8 @@ paste its text; after "just write it", list it as unsourced.
   from text they say they didn't write (another AI's draft, a template).
 - **Refine:** prose the person wrote and wants improved, however rough. Change as little as the
   request needs: no Round 0, and the charset gate reports characters they wrote instead of changing
-  them (SKILL.md, with `--original`).
+  them (SKILL.md, with `--original`). A request to fix typos gets only typo fixes, even where other
+  lines could be better.
 
 Pasted text that matches a stored draft goes to learning first (SKILL.md). Text given as material
 to respond to is reference text (D2), never a final.
@@ -78,10 +85,14 @@ Before drafting, list everything the piece needs that neither the request nor th
 clear: facts (numbers, results, dates, links, names), purpose and use, audience, length, and what
 the person wants out of it. Ask only what would change the draft.
 
+- What the samples imply about the person's situation isn't given (SKILL.md, rule 1). If the
+  request says "the garden" and the samples are about a rooftop garden, the request still hasn't
+  said rooftop. Ask when the missing fact would change the text; otherwise write around it.
 - Length, tone and format default to the preset and the genre's norms. Ask about length only for a
   hard limit, and about purpose or audience only when two readings would give different drafts.
-- Ask conversationally, grouped into as few messages as the conversation allows; an answer that
-  raises a new question gets a follow-up. Ask nothing when nothing is missing. Never ask about how
+- Ask conversationally: up to four short questions in one message, as plain prose for one or two
+  and a short list for three or four. An answer that raises a new question gets a follow-up. Ask
+  for a name only when the text needs it. Ask nothing when nothing is missing. Never ask about how
   the skill works (checking, tiers, sources to verify).
 - If the person says to just write it, mark each still-missing fact `[like this]` in the draft and
   list them after it.
@@ -103,7 +114,8 @@ gives "Thanks, S").
 
 1. Run `state.py samples labels` and choose the label in `genres` that fits the request; name a
    new short lowercase label only when none fits. Decide the register (`casual`, `neutral`,
-   `formal`) and audience (`self`, `friend`, `peer`, `superior`, `public`, `unknown`).
+   `formal`) and audience (`self`, `friend`, `peer`, `superior`, `public`, `unknown`; D1 maps
+   common recipients).
 2. Run `state.py pick --genre G --register R --audience A --words <expected length>`. Its first
    line is JSON; read `genre`, `primary_preset`, `voice_source` (`{"kind", "id"}` or null),
    `thin`, `low_confidence`, `ids`, `signoff`, `length` and `avoid`. The samples follow in data
@@ -135,25 +147,37 @@ so the guard keeps the rules the person scoped to that preset.
 
 ## Draft, Round 0 and save
 
+**Using the voice notes.** Each trait is a tendency seen in some of the samples, not a rule for
+every sentence. Use each habit about as often as the person does (`voice show` marks each habit
+"seen in N samples"; the fewer, the rarer), and never stack several signature habits in one
+sentence. When unsure, write plainer rather than more mannered: a habit in every paragraph reads as
+imitation, to the person and to the judge.
+
 1. **Draft** from the D5 samples' voice, the preset's structure, the tell catalog and only the facts
    in the request, the D4 answers and the sources (SKILL.md). With sources (D6), draft with them
-   open. Ghostwrite: run `state.py working new --piece P --from-file -` with the draft on stdin and
-   read `path`, the working copy. Refine: run `state.py working new --piece P` (it starts from their
-   text) and make only the requested changes.
+   open. When the person gave a length, draft to within about 10% of it. Ghostwrite: run `state.py
+   working new --piece P --from-file -` with the draft on stdin and read `path`, the working copy.
+   Refine: run `state.py working new --piece P` (it starts from their text) and make only the
+   requested changes.
 2. **Change the working copy** only with `state.py working apply --piece P --pairs -`, the pairs on
    stdin as `[{"old": "...", "new": "..."}]` (each `old` exactly once in the current text, applied
    in order). Anything in `failed` wasn't applied. `state.py working show --piece P` prints the
    text.
 3. **Round 0** (ghostwrite only): run `style_guard.py check --text <working copy path> --source
-   <style source> --genre G --audience A --register R`. `hints` lists features outside the person's
-   range (`feature`, `value`, `range`; only for drafts of 150 words or more) and `avoid_hits` lists
-   phrases to avoid with their sentence. Then make one rewrite pass for voice and rhythm against the
-   samples, the hints and the tell catalog, as pairs. Add, drop or reorder no claim, touch no
-   citation and keep every `[placeholder]`.
-4. **Avoid hits.** Rewrite every sentence of yours that holds an `avoid_hits` phrase (refine: run
-   `check` once now). A hit in text the person wrote stays and is listed after the draft.
-5. **Charset gate** on the working copy (SKILL.md).
-6. **Save:** `state.py version save --piece P`. Read `version` and `path` (the clean copy). The
+   <style source> --genre G --audience A --register R`. `words` is the draft's length, `hints`
+   lists features outside the person's range (`feature`, `value`, `range`; only for drafts of 150
+   words or more) and `avoid_hits` lists phrases to avoid with their sentence. Then make one rewrite
+   pass for voice and rhythm against the samples, the hints and the tell catalog, as pairs. Add,
+   drop or reorder no claim, touch no citation and keep every `[placeholder]`.
+4. **Avoid hits.** Rewrite every sentence of yours that holds an `avoid_hits` phrase. Refine: run
+   `check` once now and ignore its `hints`: they describe the person's range, and this text is
+   already theirs. A hit in text the person wrote stays and is listed after the draft.
+5. **Length.** When the person gave a length (D5 step 4 counts `pick`'s `length`), the last `check`
+   must show `words` within about 10% of it; if the text changed since, run `check` again. Fix the
+   length now, with pairs: the judge has to see the length you ship, and nothing changes after the
+   last judgment.
+6. **Charset gate** on the working copy (SKILL.md).
+7. **Save:** `state.py version save --piece P`. Read `version` and `path` (the clean copy). The
    first save sets the piece's tier. `state.py version show V` prints a version's text to show.
 
 ## D6 Verify
@@ -192,13 +216,14 @@ path (`state.py version show V` prints its text).
   after a new negative control"; `state.py refs print setup`). On `refused` (a build already failed
   on this Claude Code version) or any other `"ok": false`, ship unjudged.
 - **The isolation self-test hasn't passed** (`reason` starts "the judge isolation self-test"):
-  explain once per session (`state.py offers check --kind selftest-notice --scope session`, then
-  `state.py offers record` with the same flags once you've said it); after that, "Not checked." is
-  enough. Failed: "I couldn't check this for sounding machine-written: the checker couldn't be kept
-  apart from your Claude Code setup." Couldn't confirm: drafts aren't being checked for now and it
-  will try again on a later request; if `state.py detect` reported `self_test_due: false` at the
-  start of this request, the retries are used up, so say drafts aren't being checked until Claude
-  Code updates. Hit an error: name the error in plain words (a usage limit, a network block).
+  explain once per session (when `state.py offers check --kind selftest-notice --scope session`
+  returns `"shown": false`; then `state.py offers record` with the same flags once you've said it);
+  after that, "Not checked." is enough. Failed: "I couldn't check this for sounding
+  machine-written: the checker couldn't be kept apart from your Claude Code setup." Couldn't
+  confirm: drafts aren't being checked for now and it will try again on a later request; if
+  `state.py detect` reported `self_test_due: false` at the start of this request, the retries are
+  used up, so say drafts aren't being checked until Claude Code updates. Hit an error: name the
+  error in plain words (a usage limit, a network block).
 - **No original free to compare against:** say there isn't enough of their own writing to check
   this kind of piece against yet.
 - **The judge couldn't run:** say it couldn't run, naming the cause in plain words.
@@ -209,31 +234,35 @@ If `judge.sh` prints `"ok": false` (for example `interrupted`), ship unjudged an
 
 Change no text after the last judge call. If a change can't be avoided, save it as a new version
 and judge it if `calls_left` allows; otherwise ship it with the earlier verdict (the piece state
-shows which version was judged). The charset gate and avoid-hit rewrites run before each save, so
-they never need a change here.
+shows which version was judged). The charset gate, avoid-hit rewrites and the length check run
+before each save, so they never need a change here.
 
 ## Notes after the draft
 
-After the draft, add only the notes that apply, in this order, in plain words: still-missing facts,
-low confidence, may still read as generated, not checked or not source-checked, claims changed,
-unsettled or unsourced (verify.md), flagged text in pasted material (D2), flagged phrases or banned
-characters in the person's own text, a detail that would make it more specific (humanize.md), and
-the learning note. These get one line each when they come up: a stated rule's scope, the keep or
-full-queue offer (below), a self-test failure.
+After the draft, add only the notes that apply, in this order, in plain words: what you changed in a
+pasted text, still-missing facts, low confidence, may still read as generated, not checked or not
+source-checked, claims changed, unsettled or unsourced (verify.md), flagged text in pasted material
+(D2), flagged phrases or banned characters in the person's own text, a detail that would make it
+more specific (humanize.md), and the learning note. These get one line each when they come up: a
+stated rule's scope, the keep or full-queue offer (below), a self-test failure.
 
-- **Low confidence** when `pick` said `low_confidence`: "I haven't seen much of your writing like
-  this, so it may not sound quite like you."
+- **What you changed**, in refine of a pasted text: one line, like "Fixed three typos (recieve,
+  seperate, teh) and nothing else." A named file gets its own list instead (SKILL.md).
+- **Low confidence** when `pick` said `low_confidence`, or on the fast path when no preset covers
+  the genre: "I haven't seen much of your writing like this, so it may not sound quite like you."
 - **May still read as generated** only when the shipped version's gap is above 25: the `gap` of the
   result that judged `best_version` (`state.py piece show P` lists every round). A near miss is
   within the checker's noise, so say nothing below that. This 25 is the threshold everywhere the
-  generated note comes up.
+  generated note comes up. Say: "Parts of this may still read as machine-written: <where>.
+  Rewording those in your own words would help." <where> names, in plain words, the spots that
+  judgment's `fixes` point to ("the opening line and the last paragraph").
 - **Not checked**, with the one-line reason from D7. A refine edit too light to judge needs no note.
 - **The learning note**, off the fast path, once ever: unless `state.py offers check --kind
-  learn-note --scope profile` shows `true`, say that pasting back what they sent, or editing the
-  saved file, is how the skill keeps their versions so a later update can learn from their edits
-  (for a named file: telling you when they've edited it). Then run `state.py offers record --kind
-  learn-note --scope profile`. "If you paste back what you actually send, or edit the saved file,
-  I'll keep your version so a later update can learn from your edits."
+  learn-note --scope profile` returns `"shown": true`, say that pasting back what they sent, or
+  editing the saved file, is how the skill keeps their versions so a later update can learn from
+  their edits (for a named file: telling you when they've edited it). Then run `state.py offers
+  record --kind learn-note --scope profile`. "If you paste back what you actually send, or edit the
+  saved file, I'll keep your version so a later update can learn from your edits."
 
 Never mention scores, tiers, call counts, presets, samples or judges unless the person asks.
 
@@ -245,11 +274,11 @@ said `thin`, or no preset's cells in `presets show` include the piece's genre. T
 `preset:<primary_preset>`, or `genre:<genre>` when no preset owns the genre.
 
 1. If `detect`'s `queue` is 3 or more, make no keep offer. Instead, unless `state.py offers check
-   --kind add-queue --scope session` shows `true`, offer in one line to add samples from the
-   originals they've kept, and run `state.py offers record --kind add-queue --scope session`. A yes
-   runs adding samples at once (`state.py refs print setup`).
+   --kind add-queue --scope session` returns `"shown": true`, offer in one line to add samples from
+   the originals they've kept, and run `state.py offers record --kind add-queue --scope session`. A
+   yes runs adding samples at once (`state.py refs print setup`).
 2. Otherwise make no offer if `state.py offers check --kind keep-original --scope session` or
-   `state.py offers check --kind keep-original-no --scope <scope>` shows `true`.
+   `state.py offers check --kind keep-original-no --scope <scope>` returns `"shown": true`.
 3. Else offer in one line of the first version's notes, and run `state.py offers record --kind
    keep-original --scope session`: "Want me to keep your original as a sample of your writing? I
    haven't seen many cover letters from you."
@@ -275,7 +304,7 @@ the same piece and is task feedback, not voice evidence.
    - a named project file: `--from-file <the file>`, its current text.
 2. Make the change with `working apply`. Refine rules apply to any text the person wrote: change
    only what the request covers.
-3. Avoid hits and the charset gate as in "Draft, Round 0 and save", then
+3. Avoid hits, length and the charset gate as in "Draft, Round 0 and save", then
    `state.py version save --piece P --parent <the version it revises>`.
 4. Run `state.py share --piece P --version V --against parent`. If `rewritten_share` is 0.15 or
    more, run `judge.sh judge --piece P --version V --revision`: one call, no replacement, no fixes.

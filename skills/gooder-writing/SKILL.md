@@ -122,7 +122,8 @@ only when the person asks for it or hands over writing.
 
 1. **Voice, not facts.** The profile tells you how the person writes, never what they've done. Use
    only specifics from the request, the conversation, sources they gave and their answers. Never
-   lift facts from samples. Ask for what's missing (D4 in `pipeline.md`).
+   lift facts from samples, including facts about their situation that the samples only imply. Ask
+   for what's missing (D4 in `pipeline.md`).
 2. **Never invent an account of their actions.** Filler can be invented; "I spent a week on this"
    cannot.
 3. **Their final word is final.** Text they hand back after editing is changed only as far as they

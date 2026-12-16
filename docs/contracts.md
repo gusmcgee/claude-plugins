@@ -304,7 +304,7 @@ dropped or skipped (a skipped one's reason says so).
 | `presets derive` | | `{"presets": [{"id", "name", "cells", "originals": n, "thin", "registers", "observed_signoffs": {register: text}, "new": bool, "new_cells"}]}`; keeps existing presets and adds unowned cells |
 | `presets write` | `--file FILE` (JSON list of `presets.md` entries) | `{"presets": [ids]}`; validates every cell has one owner (`invalid-file`) and refuses a preset under the merge threshold unless it is the only one (`refused`); an omitted `signoffs`, `structure` or `length_target` keeps the current value; sign-offs only for registers the preset has originals in; after setup, existing presets may only gain unowned cells and new presets may be added (`refused` otherwise); no commit |
 | `presets show` | | *text* |
-| `voice show` | `[--preset ID] [--no-derived]` | *text*: base voice plus the preset's section; `--no-derived` leaves out derived entries (stated and learned only) |
+| `voice show` | `[--preset ID] [--no-derived]` | *text*: base voice plus the preset's section, each derived trait marked with how many samples show it ("seen in N samples"); `--no-derived` leaves out derived entries (stated and learned only) |
 | `voice write-derived` | `--file FILE` | `{"entries": n, "suppressed": n}`; replaces derived entries in the sections the file names, keeps learned and stated, drops traits an unqualified `not` entry suppresses |
 | `voice state` | `--file FILE` (one entry) | `{"scope": {"preset", "qualifier", "genre_new", "similar_labels"}, "overrides": [{"trait", "key", "preset", "qualifier"}], "replaced": n}`, commits |
 | `voice forget` | `--key K \| --trait TEXT` | `{"removed": n, "not_entry": bool}`, commits; `not-found` when nothing matches |

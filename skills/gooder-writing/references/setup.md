@@ -70,7 +70,7 @@ Keep the `removed` counts for the step 4 message. Checkpoint step 2.
 ### 3. Vet
 
 Run `scan_injection.py PATH ...` once over all `ok` paths. Keep the `high` flags (role markers,
-instructions aimed at an AI, hidden characters) for the step 4 message, by file and `excerpt`; the
+instructions aimed at an AI, hidden characters) for the step 4 message, by file and `kind`; the
 person decides whether each flagged file stays. Ignore `low` flags. Checkpoint step 3.
 
 ### 4. Tag
@@ -102,7 +102,8 @@ rerun with corrections. Read `added`, `dropped`, `skipped` (with `reason`) and `
 Then stop for the person, in one message:
 
 - what cleaning removed, in total ("removed quoted replies from 9 emails and 6 signature blocks");
-- any high-signal flag: the file, what was flagged, and the question whether to keep it;
+- any high-signal flag: the file and what kind of text was flagged, in plain words without quoting
+  it ("a paragraph in garden-notes.txt is addressed to an AI"), and whether to keep the file;
 - a grouped summary of what only they know better than the text, like "14 emails to your manager,
   formal, from Gmail; 6 texts to friends, casual, from iMessage, no AI help";
 - one by one, only the files marked `unsure`, and any `skipped` with the reason;
@@ -224,12 +225,16 @@ The person can add writing at any time.
 
 1. **Collect, clean, vet:** as steps 1-3, without checkpoints. Kept refine originals in `queue/`
    come first in the run (names start `queue/`), outside the intake limits; their AI help, source
-   and `converts` are already known.
-2. **Tag:** as step 4, but outside setup `samples add` deletes the run when it finishes, so confirm
-   the tag summary before running it, and point out likely duplicate labels yourself by comparing
-   against `samples labels` (same after lowercasing and dropping hyphens and plurals, or sharing a
-   word). Files matching one of your saved drafts are never samples; `setup collect` and `samples
-   add` reject them, so name those with the reason.
+   and `converts` are already known. When the person gave only a folder, don't stop to ask about
+   sources and AI help first: tell the tagging subagent they haven't said yet, and ask once for the
+   folder in the tag confirmation, so they stop once, not twice.
+2. **Tag:** run the step 4 subagent, then stop before `samples add`: outside setup it deletes the
+   run when it finishes, so the person confirms first. Build the step 4 message from what you have
+   without it: `clean_sample.py`'s counts, the scanner's flags, the tagger's tags and `unsure`
+   notes, the files `setup collect` didn't take (a file matching one of your saved drafts is never
+   a sample) and likely duplicate labels you find yourself by comparing against `samples labels`
+   (same after lowercasing and dropping hyphens and plurals, or sharing a word). After they
+   confirm, run `samples add` with the corrected tags and name any `skipped` file with its reason.
 3. **Presets:** run `presets derive`. Existing presets keep their names. A new genre with fewer than
    2 originals joins its nearest preset (`new_cells`); a new genre with 2 or more becomes its own
    preset (`new`); a genre that already joined a preset stays there. If anything changes, confirm it
