@@ -121,7 +121,7 @@ Every tunable number lives here; other sections refer to rows by name. Start her
 | Style ranges | 10th-90th percentile over windows |
 | Style windows | 150-word sliding windows, step 75 |
 | Statistical style check | drafts ≥ 150 words only |
-| Contraction habit | "dominant" if ≥ 70% one way |
+| Contraction habit | "dominant" if ≥ 70% one way, over at least 5 places a contraction could go |
 | Refine judging | refine judges only when the skill rewrote at least 15% of the words, or the request asks to make the whole text sound less generated |
 | Humanize pass | gap ≤ 15 |
 | Generated note | shown only when the shipped version's gap is above 25 (10 past the pass), since a near miss is within judge noise |
