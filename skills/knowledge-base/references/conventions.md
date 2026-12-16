@@ -185,6 +185,7 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 | `moved-row` | a row filed under a section whose `dirs` don't cover it; `--apply` moves it, summary included; printed under `index-gen` (#5) |
 | `dead-summary` | a row pointing at no file whose summary no document's `covers:` holds (often a hand index naming pile paths); `--apply` refuses until its File cell names the doc; printed under `index-gen` (#5) |
 | `covers-in-table` | a summary that lives only in an index row (an adopted table) — copy it into the doc's `covers:`; printed under `index-gen` (#5) |
+| `interleaved-text` / `duplicate-row` | prose between an index section's table rows, or two rows for one doc with different summaries; `--apply` refuses rather than delete either; printed under `index-gen` (#5) |
 | `ignored-row` | a row for a file listed in `audit.ignore`; `--apply` drops it; printed under `index-gen` (#5) |
 | `missing-section` | an index section (declared, or the default `## Index`) whose heading or table doesn't exist yet; printed under `index-gen` (#5) |
 | `unread-column` | a hand-written row holding text `--apply` would drop: a summary in a column kb_index doesn't read, a real key column that isn't declared (unless the value is already in that frontmatter field), or a row no section's `dirs` cover; `--apply` refuses until it's moved (#5) |

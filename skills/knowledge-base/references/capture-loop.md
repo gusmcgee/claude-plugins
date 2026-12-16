@@ -150,8 +150,9 @@ python3 tools/kb_audit.py --strict           # the whole checklist: index, orpha
 python3 tools/manifest.py pending           # what this sweep left untriaged or stale
 ```
 
-If `kb_index.py` reports `unparsed-row`, `unread-column` or `dead-summary`, `--apply` refuses to
-rewrite: a row holds text it would drop, and `--force` would drop it. Fix the row first. It also
+If `kb_index.py` reports `unparsed-row`, `unread-column`, `dead-summary`, `interleaved-text` or
+`duplicate-row`, `--apply` refuses to rewrite: the section holds text it would drop, and `--force`
+would drop it. Fix that first. It also
 refuses over a `missing-section`: create that heading (or `INDEX.md` file) first.
 
 Fix what the audit finds **now**, in this sweep. Warnings you carry forward are how a KB ends up

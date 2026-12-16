@@ -81,8 +81,8 @@ invisible one.
 
 ## Step 6 — Update the indexes (ALWAYS)
 - Write each new document's `covers:` frontmatter, then `python3 tools/kb_index.py --apply` to
-  regenerate the index tables (if it refuses over an `unparsed-row`, `unread-column` or
-  `dead-summary`, fix that row first; over a `missing-section`, create that section first). Never hand-edit a row — edit the document.
+  regenerate the index tables (if it refuses over an `unparsed-row`, `unread-column`,
+  `dead-summary`, `interleaved-text` or `duplicate-row`, fix that first; over a `missing-section`, create that section first). Never hand-edit a row — edit the document.
 - Refresh the known-gaps headline items. Bump the *Last full sweep* date only when this
   sweep enumerated the source (Steps 1–2) and Step 5 left every id triaged to `captured` or `skip`;
   never for a single added item.

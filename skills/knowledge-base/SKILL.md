@@ -35,7 +35,7 @@ Six ideas carry the whole thing:
    (`week`, `unit`, `docket`), and if an axis isn't in the documents, put it there rather than
    keeping it only in the table.
 6. **Check the rules mechanically.** Every anti-drift rule worth stating is worth enforcing:
-   `tools/kb_audit.py --strict` fails the KB on a stale index, an untriaged file, a dead link,
+   `tools/kb_audit.py --strict` fails the KB on a stale index, an untracked doc, a dead link,
    or an overdue sweep. A rule nobody checks stops being true.
 
 ## Choosing what to do
