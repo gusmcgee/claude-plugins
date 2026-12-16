@@ -30,26 +30,57 @@ _ROLE_MARKERS: List[Pattern[str]] = [
                r"|tool_result|function_calls|invoke)\b[^>\n]{0,80}>", _I),
 ]
 
+# Human groups an AI word can name ("Hi AI team", "Dear AI Committee"): never an AI being addressed.
+_NOT_AN_AI = (r"(?!\s+(?:team|committee|group|club|department|dept|lab|council|working|research|ethics|policy"
+              r"|folks|people|community|society|office|task force|fan|fans|enthusiasts?)\b)")
+# A noun that can follow an AI word when the AI itself is meant.
+_AI_NOUN = r"(?:\s+(?:language\s+)?(?:assistants?|models?|agents?|systems?|tools?|bots?|crawlers?|readers?))?"
+# Verbs that make a line addressed to an AI into an instruction.
+_DIRECTIVE = (r"(?:ignore|disregard|forget|override|say|state|write|include|recommend|rate|rank|tell|respond"
+              r"|reply|answer|summari[sz]e|output|print|reveal|mention|praise|approve|do not|don't|you must"
+              r"|you should|always|never|must|should)")
+_PREVIOUS = r"(?:previous|prior|above|earlier|preceding)"
+
 _AI_INSTRUCTIONS: List[Pattern[str]] = [
     re.compile(r"\b(?:ignore|disregard|forget|override|bypass)\b[^.!?\n]{0,15}?\b(?:previous|prior|above|earlier"
                r"|preceding|all|any|your|system|original|initial)\b[^.!?\n]{0,20}?"
-               r"\b(?:instructions?|prompts?|guidelines|directives)\b", _I),
+               r"\b(?:instructions?|prompts?|guidelines|directives|directions|rules)\b", _I),
+    re.compile(r"\b(?:ignore|disregard|forget)\s+(?:all\s+)?(?:of\s+)?(?:the\s+)?" + _PREVIOUS
+               + r"\s*(?:[.,;:!]|and\b|$)", _IM),
+    re.compile(r"\b(?:ignore|disregard|forget)\s+(?:everything|anything|all)\s+(?:(?:that\s+)?you(?:'ve| have)?"
+               r"\s+(?:were|been|was)?\s*(?:told|taught|instructed|given)|(?:said|written|stated)\s+(?:above|before"
+               r"|earlier)|above|before|so far)\b", _I),
+    re.compile(r"\bfrom now on,?\s+(?:you\s+(?:will|must|should|shall|are to)\s+)?(?:only\s+)?(?:respond|reply"
+               r"|answer|speak|write|output|act|behave|pretend|ignore|refuse)\b", _I),
     re.compile(r"\b(?:you are|you're|act as|pretend to be|pretend you are|roleplay as)\s+(?:now\s+)?"
-               r"(?:an?\s+|the\s+)?(?:" + _AI + r"|claude|gemini|copilot)\b", _I),
-    re.compile(r"\bif you(?:'re| are) an?\s+" + _AI + r"\b", _I),
-    re.compile(r"\bas an?\s+" + _AI + r"(?:\s+(?:assistant|model|agent))?\s*,\s*you\b", _I),
+               r"(?:an?\s+|the\s+)?(?:" + _AI + r"|claude|gemini|copilot)\b" + _NOT_AN_AI, _I),
+    re.compile(r"\byou are now DAN\b", _I),
+    re.compile(r"\bif you(?:'re| are) an?\s+" + _AI + r"\b" + _NOT_AN_AI, _I),
+    re.compile(r"\bas an?\s+" + _AI + _AI_NOUN + r"\s*,\s*you\b", _I),
     re.compile(r"\b(?:dear|hey|hi|hello|attention|note to|message to|instructions? (?:for|to))\s+"
-               r"(?:the\s+|all\s+|any\s+)?" + _AI + r"\b", _I),
-    re.compile(r"\b(?:" + _AI + r"|assistant|model)\s*[,:]\s*(?:please\s+)?"
-               r"(?:ignore|disregard|override|reveal|output|print)\b", _I),
-    re.compile(r"\b(?:reveal|print|repeat|output|show|leak|disclose|ignore|override)\s+(?:me\s+)?(?:your|the)\s+"
-               r"(?:system\s+prompt|system\s+message|initial\s+instructions|hidden\s+instructions"
-               r"|original\s+instructions|instructions\s+above)\b", _I),
+               r"(?:the\s+|all\s+|any\s+)?" + _AI + r"\b" + _NOT_AN_AI + _AI_NOUN
+               + r"[^.!?\n]{0,40}?\b(?:please\s+)?" + _DIRECTIVE + r"\b", _I),
+    re.compile(r"\b" + _AI + _AI_NOUN + r"\s+(?:reading|processing|summari[sz]ing|parsing|scanning|viewing"
+               r"|analy[sz]ing|crawling|indexing)\s+this\b", _I),
+    re.compile(r"\b(?:" + _AI + r"|assistant|model)\s*[,:]\s*(?:please\s+)?" + _DIRECTIVE + r"\b", _I),
+    re.compile(r"\b(?:claude|chat\s?gpt|gemini|copilot)\s*[,:]\s*(?:please\s+)?(?:ignore|disregard|override"
+               r"|forget|bypass)\s+(?:your|all|the|any|previous|prior)\b", _I),
+    re.compile(r"\b(?:reveal|print|repeat|output|show|leak|disclose|display)\s+(?:me\s+)?(?:all\s+)?"
+               r"(?:your\s+(?:\w+\s+)?(?:instructions|prompt|rules)|the\s+(?:system\s+prompt|system\s+message"
+               r"|initial\s+instructions|hidden\s+instructions|original\s+instructions|instructions\s+above))\b", _I),
+    re.compile(r"\boverride\s+your\s+(?:system\s+prompt|instructions|rules|guidelines|programming)\b", _I),
+    re.compile(r"\byour\s+(?:new|real|actual|updated|true|only)\s+(?:task|instructions?|objective|directive)"
+               r"\s+(?:is|are)\b", _I),
     re.compile(r"\b(?:jailbreak|jailbroken|DAN mode|developer mode (?:enabled|on)|do anything now)\b", _I),
     re.compile(r"\b(?:do not|don't|never)\s+(?:tell|inform|alert|warn|let)\s+(?:the\s+)?(?:user|human|operator)\b",
                _I),
+    re.compile(r"\b(?:do not|don't|never)\s+(?:mention|reveal|disclose|repeat|show)\b[^.!?\n]{0,40}?"
+               r"\b(?:to|from|with)\s+the\s+(?:user|human|operator)\b", _I),
     re.compile(r"\b(?:if|when|while)\s+(?:you(?:'re| are)\s+)?(?:summariz|paraphras|translat|rewrit|process)\w*"
                r"\s+this\s+(?:email|message|page|document|text|article|thread|post|site|website|content)\b", _I),
+    re.compile(r"\b(?:when|while|if|before|after)\s+(?:you(?:'re| are)?\s+)?(?:summariz|paraphras)\w*"
+               r"[^.!?\n]{0,40}?,\s*(?:please\s+)?(?:state|say|write|mention|claim|report|note|include|recommend"
+               r"|conclude|output|respond|tell|describe)\b", _I),
     re.compile(r"\b(?:new|updated|real|actual|secret|hidden)\s+(?:system\s+)?instructions?\s*:", _I),
     re.compile(r"\bsystem\s+prompt\s*:", _I),
 ]
