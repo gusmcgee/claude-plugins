@@ -4,7 +4,9 @@ A Claude Code skill that writes as you. It drafts and edits in your own voice, c
 with a judge that has never seen your profile, and gets better from what you actually send.
 
 > **Status:** design stage. It will ship as a Claude Code plugin, and only the empty plugin skeleton
-> exists so far. [DESIGN.md](DESIGN.md) is the spec the whole skill gets built from.
+> exists so far. [DESIGN.md](DESIGN.md) is the spec the whole skill gets built from. It ships in two
+> stages. The first writes, checks drafts and sources, and takes the rules you state. Learning from
+> what you send, presets split by formality, and Word or PDF intake come in the second.
 
 ## One piece, start to finish
 
@@ -159,6 +161,8 @@ written.
 9. It writes voice notes, only where you differ from that AI version.
 10. It measures your style (sentence length, punctuation, contractions).
 11. It tells you what it still needs from you.
+12. It offers to change one setting so Claude Code stops asking before it uses the skill in each
+    new folder.
 
 ## Ground rules
 

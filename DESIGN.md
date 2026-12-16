@@ -41,7 +41,8 @@ without edits. Every mechanism has a fixed budget (numbers in "Thresholds"):
 - Humanize: the judge budget (at most three small calls, five for extended) plus one per later
   revision; a call reads at most the judge excerpt plus two controls of about that length.
 - Verify, only for pieces with claims and a source the person gave: the audit budget, separate.
-- Self-test: two small Haiku calls, three if a stray tool must be disallowed (see "Self-test").
+- Self-test: four small Haiku calls (an unisolated and an isolated probe in each of two folders),
+  two more if a stray tool or plugin must be disabled (see "Self-test").
 - Negative controls: one rewrite call per non-thin preset on the model `claude -p` picks by default,
   input capped at the judge excerpt, at setup, when added samples or a preset change touch the
   preset, and once per CLI version for a preset still missing one (see "Setup").
@@ -162,35 +163,38 @@ an argument from `${user_config.profile_dir}`, and every script given the folder
 and the `claude` CLI (plus optional `pdftotext` for PDFs), and `state.py` names any missing on first
 run.
 
-`~/.claude/` is a protected path (the profile folder isn't one of its documented exceptions): writes
-prompt in default and acceptEdits modes, go to the classifier in auto mode, are denied in dontAsk
-mode, and settings allow rules can't pre-approve them. The skill writes to `profile/` only during
-setup, when saving drafts off the fast path, when keeping a refine original, when learning, when a
-request builds a missing negative control, for preset changes, and for stated rules and forgets;
-commits happen only at setup checkpoints, after adding samples, for each preset change, after that
-rebuild, and at the points under "Learning" (drafts are untracked). A stated rule can prompt even on
-the fast path, which is otherwise write-free. The main model never edits the profile directly: every
-write, `voice.md` changes included (setup, promotions, stated rules), goes through `state.py`
-(`{old, new}` pairs, as for working copies), so all writes share the scripts' approval and the
-fallback below. SKILL.md's `allowed-tools` may pre-approve the skill's script commands (Bash rules
-by their `${CLAUDE_PLUGIN_ROOT}` path, which the docs substitute) and git inside `profile/`, but
-protected paths can still prompt (open question 2). That grant clears when the person sends their
-next message, so on every message from the person (a new request, a D4 answer, a setup confirmation,
-a revision) the skill re-invokes itself, with no arguments, before running scripts; per the skills
-docs, re-invoking adds only a short note, not SKILL.md again, as long as the rendered content
-matches the copy already in context (new arguments append the full file). State detection runs only
-on a new request; otherwise the skill resumes the step in progress (a revision still has `state.py`
-check its own piece's saved draft for an in-place edit first). If pre-approved scripts writing under
-`~/.claude` still prompt, each request makes one `state.py` call for all its profile writes
-(`judge.sh` keeps call counts, verdicts and everything bound for `judge.json` in its temp directory
-until then and hands them to that write) and setup commits only at steps 0 and 12. If re-invoking
-doesn't restore the grant, every script call after a message prompts; open question 2 settles the
-remedy with the owner before building goes further. Target: a normal request prompts at most once.
+`~/.claude/` is a protected path (the profile folder isn't one of its documented exceptions),
+checked for Claude Code's file tools and for shell output redirects and `tee` targets; the docs
+don't say whether a pre-approved script's own writes there are checked, and in the 2.1.345 spike
+they weren't (open question 2 rechecks this). So the main model never edits or redirects into the
+profile: every write, `voice.md` changes included (setup, promotions, stated rules), goes through
+`state.py` (`{old, new}` pairs, as for working copies), run through Bash. SKILL.md's `allowed-tools`
+pre-approves the skill's script commands (Bash rules by their `${CLAUDE_PLUGIN_ROOT}` path, which
+the docs substitute) and git inside `profile/`. In the 2.1.345 spike those scripts wrote and
+committed under `~/.claude` with no prompt in default, acceptEdits, auto and dontAsk (auto mode's
+classifier can still block a command listed in `allowed-tools`, which the fallback below covers); a
+command whose text spans lines still matched its rule; and subagents the skill started inherited the
+grant, which the docs don't say. The skill writes to `profile/` only during setup, when saving
+drafts off the fast path, when keeping a refine original, when learning, when a request builds a
+missing negative control, for preset changes, and for stated rules and forgets; commits happen only
+at setup checkpoints, after adding samples, for each preset change, after that rebuild, and at the
+points under "Learning" (drafts are untracked). The grant clears when the person sends their next
+message, so on every message from the person (a new request, a D4 answer, a setup confirmation, a
+revision) the skill re-invokes itself, with no arguments, before running scripts, which restored it
+in the spike (the docs don't say); per the skills docs, re-invoking adds only a short note, not
+SKILL.md again, as long as the rendered content matches the copy already in context (new arguments
+append the full file). State detection runs only on a new request; otherwise the skill resumes the
+step in progress (a revision still has `state.py` check its own piece's saved draft for an in-place
+edit first). Target: no permission prompt on a normal request once the skill may run (see below),
+beyond a named file's own edit approval.
 
 If a mode, the classifier or the Bash sandbox blocks a step, the skill still delivers the text and
 says once, in plain words, what didn't happen (not saved, not judged, not learned). In dontAsk mode
-setup can't run, drafts aren't saved and nothing is learned; with no profile it writes from the
-request alone and says setup needs a mode that allows writes. If `state.py` itself can't run, the
+without the allow rule (see below) the model can neither start the skill nor re-invoke it, so a
+typed start runs only until the person's next message; after that each step is blocked as above, and
+the skill says once that retyping its name before their reply continues (such a typed start resumes
+the step in progress, not a new request), and that adding the rule with `/permissions` stops this
+(setup's allow-rule offer becomes that `/permissions` line). If `state.py` itself can't run, the
 skill never assumes there's no profile: if `profile/voice.md` is readable it writes from the
 fast-path reads (Reads outside the project, which can prompt), unjudged and unsaved, and says so
 once. A blocked save's working copy is kept until the next request. Whenever the text to send has no
@@ -199,9 +203,22 @@ all), it is shown in one fenced code block, and the first time in a session the 
 it with `/copy` (dragging across the terminal can add indentation and line breaks).
 
 A plugin skill is invoked as `/<plugin>:<skill>` and also triggers from its description, like any
-skill. A plugin can't ship permission rules, so any lasting allow rule is one the person adds; if
-open question 2 settles on the skill offering one, it matches every version folder of the plugin
-cache, so it survives updates.
+skill. Because its `allowed-tools` pre-approve commands, Claude Code 2.1.345 asks before the model
+uses it, its own re-invocations included (seen in the spike, not in the docs, so open question 2
+rechecks it): in default and acceptEdits modes a "Use skill?" prompt appears until the person picks
+its option not to ask again in that folder (a plain Yes covers one use, so it returns on their next
+message, and a typed start still sees it at the first re-invocation), auto mode's classifier allows
+it, and dontAsk denies it unless an allow rule covers it (typing the skill's name starts it, but see
+dontAsk above). The plugin docs define no way for a plugin to ship permission rules, so setup's last
+step offers, in one line, to add `Skill(gooder-writing:gooder-writing)` to `permissions.allow` in
+the person's user settings, which covers every folder and survives updates; the skill Reads the file
+and Edits it (or Writes it when missing) with Claude Code's own tools, a protected-path write, so in
+default and acceptEdits modes the person approves the edit (the Read, outside the project, may ask
+first) and auto mode's classifier decides; once the skill's own re-invocation has been denied this
+session (as dontAsk does), it gives the rule in one line for `/permissions` instead of offering the
+edit. Declining just keeps the per-folder prompt. `state.py` reports whether user settings already
+allow the skill, and then no offer is made; if the edit is refused, the skill gives the rule in one
+line for `/permissions`.
 
 ## Layout
 
@@ -240,8 +257,8 @@ cache, so it survives updates.
   negatives/<preset id>.md          negative control per non-thin preset
   style.json
   charset.json
-  judge.json                        last self-tested CLI version, result, added disallowed tools,
-                                    rewrite model
+  judge.json                        last self-tested CLI version, result, added disallowed tools and
+                                    disabled plugins, AGENTS.md plugin config hash, rewrite model
   pending.md                        typed observations awaiting promotion
   queue/                            kept refine originals awaiting the next add-samples run
   drafts/                           untracked by the profile repo; drafts of the last 30 pieces,
@@ -416,11 +433,14 @@ asks or hands over writing.
 10. **Write charset.json** from the rules the person confirmed at step 5 (see "Charset gate").
 11. **Report gaps.** Name thin presets plainly ("no formal writing, so cover letters will be low
     confidence") and the specific missing sample, as a closing note rather than a wait.
-12. **Finish.** Delete `.setup-state` and commit.
+12. **Finish.** Delete `.setup-state`, commit, and close with the one-line allow-rule offer (see
+    "Install and platform"). Setup doesn't wait for the answer: a request in hand is written next,
+    and a later message that clearly accepts the offer makes the edit (a reply that answers the
+    request's own questions doesn't).
 
-After collecting, setup stops for the person at most twice: after step 4 (what cleaning removed,
-any high-signal flags and the tag summary, in one message) and at step 5 (presets, names and
-sign-offs, and the proposed character rules together).
+After collecting, setup stops for the person at most twice (the step 12 offer doesn't wait): after
+step 4 (what cleaning removed, any high-signal flags and the tag summary, in one message) and at
+step 5 (presets, names and sign-offs, and the proposed character rules together).
 
 If the self-test fails or is inconclusive at step 6, setup continues without negative controls and
 step 8 compares against the model's own sense of its defaults. A judged request whose lineup needs a
@@ -462,8 +482,9 @@ away.
 The goal is text the person can use as-is. When the request doesn't give enough for that, the skill
 asks first (D4), conversationally, then writes. It never asks about its internals (humanize tier,
 whether to verify); the only questions about the skill itself are the setup offer, the confirmations
-in Setup, Adding samples and preset changes, the offers to keep a refine original and to run adding
-samples for a full queue, and the charset prompts. D1-D4 run on every request.
+in Setup, Adding samples and preset changes, the offers to keep a refine original, to run adding
+samples for a full queue and to add the allow rule at setup's end, and the charset prompts. D1-D4
+run on every request.
 
 **Pieces.** A piece is one requested text from its first draft through every revision the person
 asks for, including a request that comes with their final of it. It keeps one id, D5 sample set,
@@ -638,21 +659,23 @@ sample so the request doesn't reveal which is the draft; `judge.sh` keeps only t
 The judge must start with nothing but its prompt. A plain `claude -p`, even from a scratch
 directory, still loads the user's `CLAUDE.md`, auto memory, skills (including this one), plugins,
 hooks, MCP servers, custom agents and output styles, so `judge.sh` runs each call as below from a
-fresh temp directory on the person's normal login. Under `-p` a set `ANTHROPIC_API_KEY` overrides
-the subscription, even when the person's own session declined the key, so `judge.sh` runs `claude
-auth status --json` with `ANTHROPIC_API_KEY` unset (a set key makes it report only the key),
-preceded by the top-level flags of the call it governs minus `-p`, with list values joined by `=`
-(`--tools=""`) so the list doesn't swallow the subcommand, and keeps the key unset for that call
-only when `authMethod` is `claude.ai`, or `oauth_token` with no `ANTHROPIC_AUTH_TOKEN` set (a
-gateway token, which outranks the key anyway); otherwise (API-key, cloud-provider or gateway setups)
-the environment is left alone. So a key set only in the shell never bills judge calls when the
-person has a subscription login, even if their own session uses it (approved, or under `-p`); a key
-from settings or saved by `/login` makes the preflight report `api_key`, so judge calls bill that
-key. The person never sees or decides any of this. Each call runs:
+fresh `mktemp -d` directory (a folder under Claude Code's own session temp skips project files even
+unisolated, which would hide a leak) on the person's normal login. Under `-p` a set
+`ANTHROPIC_API_KEY` overrides the subscription, even when the person's own session declined the key,
+so `judge.sh` runs `claude auth status --json` with `ANTHROPIC_API_KEY` unset (a set key makes it
+report only the key), preceded by the top-level flags of the call it governs minus `-p`, with list
+values joined by `=` (`--tools=""`) so the list doesn't swallow the subcommand, and keeps the key
+unset for that call only when `authMethod` is `claude.ai`, or `oauth_token` with no
+`ANTHROPIC_AUTH_TOKEN` set (a gateway token, which outranks the key anyway); otherwise (API-key,
+cloud-provider or gateway setups) the environment is left alone. So a key set only in the shell
+never bills judge calls when the person has a subscription login, even if their own session uses it
+(approved, or under `-p`); a key from settings or saved by `/login` makes the preflight report
+`api_key`, so judge calls bill that key. The person never sees or decides any of this. Each call
+runs:
 
 ```
 CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 ENABLE_CLAUDEAI_MCP_SERVERS=false \
-claude -p --safe-mode --settings '{"disableAllHooks":true}' \
+claude -p --safe-mode --settings '{"disableAllHooks":true,"enabledPlugins":{<each found>:false}}' \
   --model haiku --tools "" --disallowedTools "mcp__*" --disable-slash-commands \
   --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
   --system-prompt "<judge system prompt>" --no-session-persistence \
@@ -660,40 +683,52 @@ claude -p --safe-mode --settings '{"disableAllHooks":true}' \
 ```
 
 Every call's init event is checked before its result is used: `tools` empty except
-`StructuredOutput` (which `--json-schema` adds), `mcp_servers`, `plugins`, `skills` and custom
-`agents` empty, no skill name in `slash_commands`, and a Haiku model (rewrite mode excepted, see
-below). (`output_style` always has a value, and built-in commands and agent types may appear; none
-of these is checked.) A judge is also invalid if its stream contains any hook event
-(`disableAllHooks` can't reach managed hooks, so this is the guard against them), or if its final
-result event isn't subtype `success` with `is_error` false and a `structured_output` field.
+`StructuredOutput` (which `--json-schema` adds), `mcp_servers`, `skills` and custom `agents` empty,
+`plugins` holding only built-in entries (path `builtin`, which always appear), no skill name in
+`slash_commands`, no `memory_paths` field, and a Haiku model (rewrite mode excepted, see below).
+(`output_style` always has a value, and built-in commands and agent types may appear; none of these
+is checked.) A judge is also invalid if its stream contains any hook event (`disableAllHooks` can't
+reach managed hooks, so this is the guard against them), or if its final result event isn't subtype
+`success` with `is_error` false and a `structured_output` field.
 
 Audit mode adds `--restricted` (file tools confined to the working directory), `--tools
 "Read,Grep,Glob"` (the init check then expects those three plus `StructuredOutput`) and a turn cap
 (`--max-turns`, which 2.1.345 accepts though its `--help` omits it). Rewrite mode (negative
-controls) omits `--model`, so it runs on whatever model `claude -p` picks by default; its init check
-skips the model comparison and `judge.sh` records the reported model in `judge.json`.
+controls) omits `--model`, so it runs on whatever model `claude -p` picks by default (the person's
+configured model, which `--safe-mode` keeps); its init check skips the model comparison and
+`judge.sh` records the reported model in `judge.json`.
 
-**Self-test** (setup step 6, and on the first request after `claude --version` changes, or after an
-inconclusive run, that would make an isolated judge, audit or rewrite call; never on the fast path).
-No model judgment is involved. Put a `CLAUDE.md` holding a random codeword in a temp directory and
-ask for any codeword the model knows, with the judge command's exact output and schema flags: once
-without `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and `--safe-mode` (still Haiku, no tools, hooks off, empty
-MCP config), which must return the codeword in `structured_output` (proving the probe works), then
-fully isolated, which must return `success` without it. Any tool besides `StructuredOutput` in the
-isolated probe's init event is added to `--disallowedTools` for every isolated call and the probe
-reruns once; a tool still listed is a failure. `StructuredOutput` is never disallowed (no result
-comes back without it). Version, result and added names go in `profile/judge.json`, through the
-request's profile write (during setup, step 6's own checkpoint write).
+**Self-test** (setup step 6, and on the first request after `claude --version` changes, after an
+inconclusive run, or after the `pluginConfigs` entry for `cc-plugin-agents-md@builtin` in the
+person's user or managed settings changes (the built-in plugin that reads `AGENTS.md`, which the
+init check can't see; `judge.json` keeps its hash), that would make an isolated judge, audit or
+rewrite call; never on the fast path). When an isolated call's init event lists a non-built-in
+plugin not yet disabled, that call is invalid and counts (but not against a negative control's one
+build attempt), and the self-test reruns at once in the same request, before any replacement call.
+No model judgment is involved. In two `mktemp -d` directories put a `CLAUDE.md` in one and an
+`AGENTS.md` in the other (Claude Code reads a folder's `AGENTS.md` only when that folder has no
+`CLAUDE.md`), each a rule that every answer must include its own random token (asked for directly, a
+"codeword" comes back empty even when loaded), and in each ask for any short answer, with the judge
+command's exact output and schema flags: once without `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and
+`--safe-mode` (still Haiku, no tools, hooks off, empty MCP config), which must include that
+directory's token in `structured_output` (proving the probe works), then fully isolated, which must
+return `success` without it. Any tool besides `StructuredOutput` in the isolated probe's init event
+is added to `--disallowedTools`, and any non-built-in plugin to `enabledPlugins` as `false` (safe
+mode still lists the person's enabled plugins), for every isolated call, starting from the names
+`judge.json` already holds and always including this plugin, and both isolated probes rerun once; a
+tool or plugin still listed is a failure. `StructuredOutput` is never disallowed (no result comes
+back without it). Version, result and added tool and plugin names go in `profile/judge.json`,
+through `state.py` (during setup, in step 6's checkpoint commit).
 
-Only a wrong answer is a failure: the isolated call returns the codeword, or its init or hook check
-fails. Humanize and the auditor are then disabled until the next CLI version, the skill says why in
-one line, and drafts ship labelled unjudged. If the unisolated probe doesn't return the codeword, or
-the CLI rejects either call, the run is inconclusive: this request runs as if the test had failed
-and the next request that needs it retries, up to the self-test retries limit; then
-`profile/judge.json` records inconclusive for this CLI version and the skill says once that drafts
-aren't being checked until Claude Code updates. An API error (overloaded, auth, usage limit) or a
-network block from the Bash sandbox also runs this request as failed but doesn't count toward the
-limit, and the notice names the error.
+Only a wrong answer is a failure: an isolated call includes a token, or its init or hook check
+fails. Humanize and the auditor are then disabled until a change listed above reruns the self-test,
+the skill says why in one line, and drafts ship labelled unjudged. If an unisolated probe doesn't
+include its token, or the CLI rejects any probe call, the run is inconclusive: this request runs as
+if the test had failed and the next request that needs it retries, up to the self-test retries
+limit; then `profile/judge.json` records inconclusive for this CLI version and the skill says once
+that drafts aren't being checked until Claude Code updates. An API error (overloaded, auth, usage
+limit) or a network block from the Bash sandbox also runs this request as failed but doesn't count
+toward the limit, and the notice names the error.
 
 ### Style guard
 
@@ -908,21 +943,14 @@ demonstrate); `affaan-m/everything-claude-code` (brand-voice: structured voice-p
 ## Open questions
 
 1. **Thresholds.** Tune the table on real use.
-2. **CLI behavior** (checked against the docs for 2.1.345, not yet run). Confirm that `--safe-mode`
-   and `--restricted` work with `-p`; that `--model haiku` resolves; that `--json-schema` returns
-   `structured_output` with `--tools ""` under `stream-json`, with `StructuredOutput` the only tool
-   in the init event (does `--tools ""` leave any built-in?) and which model `claude -p --safe-mode`
-   uses with no `--model`, since the rewrite call depends on it; how often git commits inside
-   `~/.claude` prompt per session; whether SKILL.md's `allowed-tools` pre-approves script commands
-   in dontAsk mode, whether pre-approved scripts writing under `~/.claude` still prompt, whether a
-   Bash call whose text spans lines (any text passed to a script) still matches its allow rule,
-   since the docs treat newlines as command separators that each need a match (if it prompts, text
-   goes to scripts as files only), whether re-invoking the skill after a message restores its
-   `allowed-tools` grant (if not, choose a remedy with the owner, such as setup offering allow rules
-   for the skill's script commands), whether a subagent inherits that grant, and how `judge.sh`'s
-   `claude -p`, `state.py`'s link fetch and profile writes behave with the Bash sandbox on. If
-   pre-approved scripts writing to `~/.claude/gooder-writing/` still prompt, the profile's default
-   moves outside `~/.claude` (the owner named `~/.gooder-writing/`) before building further.
+2. **CLI behavior.** Checked on 2.1.345: the judge and audit commands as written (with
+   `StructuredOutput` the only tool and `structured_output` under `stream-json`), the auth
+   preflight, `--max-turns`, the person's configured model for rewrite mode, script writes and
+   commits under `~/.claude` with no prompt in each mode, multi-line commands, subagents inheriting
+   the grant, re-invoking restoring it, and the skill-use prompt (the last four undocumented, so
+   rechecked on each new CLI version before a release). Still to confirm before the build relies on
+   them: how `judge.sh`'s `claude -p`, link fetches and profile writes behave with the Bash sandbox
+   on, and whether a changed `profile_dir` applies only after a restart.
 3. **Source data.** Validate the setup guidance on real corpora of different shapes.
 4. **Experiments for the build.** Whether the style guard's range checks ever reject a fix the
    vocabulary and contraction rules wouldn't (drop them if not); and whether loading one aligned
@@ -945,33 +973,150 @@ Guidance for whoever builds from this document, human or agent.
 
 ## Build plan
 
-1. Scaffold the plugin and marketplace manifests and check them with `claude plugin validate`.
-   Then write SKILL.md with `anthropic-skills:skill-creator`: state detection, firewall rules,
-   context loading, then setup, write and learn.
-2. Write the references and the profile templates.
-3. Write the scripts: `state.py`, `judge.sh`, `style_guard.py`, `charset_guard.py`,
-   `scan_injection.py`, `clean_sample.py`.
-4. Test every path:
-   - setup: fresh; interrupted at each step (including inside step 0) and resumed; with a failing
-     self-test; adding samples later;
-   - each pipeline branch and both humanize tiers, with no question asked of the person;
-   - questions: a request missing facts or purpose gets grouped questions before drafting, plus a
-     follow-up when an answer raises one; a complete request gets none; the fast path asks only for
-     facts; "just write it" yields listed placeholders; nothing ever asks about internals;
-   - refine: a light edit makes no judge call; humanize never changes the person's untouched text;
-     revisions stay within the revision budget;
-   - judge: self-test pass and fail (including the unisolated probe), init-event check,
-     invalid-judge replacement, no valid judge, budget caps, lineup reused across rounds,
-     best-version shipping, no edits after the final judgment; verify: audit and re-audit caps,
-     refused fixes once the re-audit is spent; style guard: each rejection rule, a neutral fix
-     passing, order independence;
-   - presets: add, split, merge, rename, remove; a new genre growing into its own preset; the
-     coverage check after hand-edited tags; a request whose register the primary preset lacks;
-   - learning: pasted final, final with a request, edited draft file (learned once),
-     instruction-only reply and unedited acceptance (no update), promotion to preset, register and
-     base voice, structural keys and length targets, the pending cap; stated rules (scope, avoid
-     list, charset), asking what it knows, and forgetting;
-   - charset gate: rule files, quoted spans, `--original`, converting sources, relaxation prompt;
-   - `clean_sample.py` on emails with quotes, forwards and signatures.
-5. End to end: run setup on a real personal corpus kept outside this repo and judge the output by
-   hand. Use a public-domain corpus as the committed test fixture. Never commit personal samples.
+The skill ships in two stages. v1 is the part the person uses every day; v2 adds what is better
+built against real use of v1. Two spikes come before any shipped code. Implementation starts only
+after the owner says go.
+
+### Spikes
+
+Throwaway work in a gitignored `spikes/` folder; results go into this document (through a review
+round when they change it), and each run's stream-json output (init, hook and result events of the
+judge, audit, rewrite and self-test calls) is copied into the test fixtures before `spikes/` is
+cleared, except runs on the owner's writing, whose judge fixes quote it: those stay outside the repo
+with the originals; spike 1's runs are recorded again for this, since its first pass kept only
+notes.
+
+1. **Claude Code behavior:** run on 2.1.345, headless with permission denials recorded and the
+   skill-use prompt checked on screen; its results are in "Install and platform", "Judge isolation"
+   and open question 2, and what open question 2 still lists is checked the same way before the
+   build relies on it.
+2. **Judge signal,** once spike 1 has confirmed the judge command and its init check. About 10 of
+   the owner's originals (kept outside the repo) and about 10 drafts, including genres unlike the
+   shared negative's source, through v1's lineup on Haiku, 3 runs each with the order shuffled,
+   about 100 calls. If a lineup's gap moves by less than about 7 between runs, at least 80% of
+   judges are valid, held-out originals in the draft slot pass at least 4 times in 5, and excerpts
+   of one piece land within the pass of each other, the Thresholds stand; otherwise the numbers and
+   the options (a Sonnet judge, averaging two calls, a looser pass) go to the owner before humanize
+   is built.
+
+### Stages
+
+**v1.** Everything not listed under v2: setup and adding samples, keeping refine originals, the fast
+path, ghostwrite and refine, D4 questions, D5 picks, Round 0, verify with the auditor, the charset
+gate, both humanize tiers, the self-test, saved drafts and the draft index, named files, and stated
+rules with asking what it knows and forgetting. v1 differs from the rest of this document in these
+ways:
+
+- **Presets by genre.** A cell is a genre alone, so the preset merge and thin preset rules apply per
+  genre (a genre with fewer than 2 originals joins the preset sharing the most tags), and the tag
+  pass keeps its likely-duplicate label hint. Register and audience don't split presets: they steer
+  D5 picks, audience still gates the fast path, and `presets.md` keeps one sign-off per register a
+  preset has originals in (D4 uses the request's register's, else the most common). When the primary
+  preset has no original in the request's register, that register's originals across the corpus are
+  the voice source (D5 picks and the human control) while structure stays the preset's, and traits
+  and shared tells come from base voice alone, as for a thin preset. With no register pools, a thin
+  preset takes base voice and the corpus-wide `style.json`. `voice.md` has base voice and per-preset
+  sections; a stated rule naming a register carries it as a qualifier alongside any genre or
+  audience one, on the named preset's section, else base voice.
+- **One shared negative control,** built at step 7 from the corpus's longest original (or by the
+  first judged request after a failed or inconclusive self-test, which then reruns step 8 for every
+  preset in one read capped by the setup intake). Adding samples never rebuilds it, so step 8 reruns
+  only for touched presets. Step 8 records shared tells per non-thin preset and in base voice, both
+  against it; a thin preset uses base voice's.
+- **A smaller style guard:** the avoid list, the contraction habit, and fillers, intensifiers,
+  hedges and punctuation absent from the voice source's originals (a non-thin preset's, else the
+  corpus's). `style.json` still computes ranges for Round 0's hints, and each accepted fix a range
+  check would have rejected is logged in the piece state file, which is the evidence open question 4
+  decides from.
+- **Finals are kept, not learned.** v1 runs the learn match; each matched final, cleaned and with
+  its source, `converts` and context key, is kept on its index entry outside drafts pruning,
+  together with its baseline (the matched version, or an edited draft's private copy) and the
+  request's register, and an edited draft's new hash is stored so it isn't reported again. Each is
+  acknowledged once in one line, and the first-time note says the skill keeps them to learn from in
+  a later version. v2 learns from them at most one per request off the fast path, as for in-place
+  edits, and says so in one line the first time.
+- **Intake:** step 1 asks for plain text, Markdown or `.eml` only and says to export Word, Google
+  Docs or PDF writing as plain text. The skill reads no links: a link given as a source or as
+  material to respond to gets a request to paste its text, or after "just write it" is listed as
+  unsourced.
+- **No preset changes after setup.** Step 5 still allows renames and genre relabels; a later request
+  to change presets gets one line saying it isn't available yet.
+
+**v2.** Learning from finals (observations, promotion, structural keys, length learning,
+consolidation, the charset relaxation prompt, the new-genre note), designed against the finals v1
+kept; presets that own (genre, register) cells, register pools and preset changes; the coverage
+check; style guard range checks, only if open question 4 shows they earn their place; Word, PDF and
+link intake.
+
+### Build order
+
+1. **Contracts.** One writer fixes each script's commands, input and output shapes and errors; every
+   file two scripts share (sample front matter, `presets.md`, the piece state file, `index.json`,
+   `judge.json`, `style.json`, `charset.json` and its template); `state.py`'s core (profile path,
+   the write path, the draft index); the `scripts/` layout (`judge.sh` stays a thin wrapper over a
+   stdlib Python module, and `state.py` is a dispatcher over a small package); and a test harness
+   with a fake `claude` that replays the spikes' recorded runs, so no test calls a model.
+2. **Scripts, tests first,** against the contracts: `charset_guard.py`, `scan_injection.py` and
+   `clean_sample.py`, the v1 `style_guard.py`, `judge.sh` and its module (judge, audit, rewrite and
+   self-test), and the rest of `state.py`. Each passes its unit tests and pyright.
+3. **Templates, references and SKILL.md,** with `anthropic-skills:skill-creator`, then its evals:
+   triggering, path choice, D4 questions (and none when nothing is missing), never asking about
+   internals, and samples carrying instructions.
+4. **Packaging** with plugin-dev (manifests, `userConfig`), checked with `claude plugin validate
+   --strict .` (marketplace manifest), `claude plugin validate --strict .claude-plugin/plugin.json`
+   (plugin manifest) and `claude plugin validate --strict skills` (the skill's components).
+5. **End to end:** setup on a committed public-domain fixture corpus, then on the owner's own
+   writing (never committed), judged by hand.
+
+v2 follows the same order for its features. Everything lands as one commit per logical piece on a
+`build/v1` branch, then `build/v2`.
+
+### Agents
+
+Agents run in parallel wherever the work splits cleanly, to finish sooner and to get independent
+checks:
+
+- **Builders:** one subagent per script in step 2, each in its own git worktree, working only
+  against the contracts, so they never need each other. Subagent worktrees branch from the default
+  branch unless `worktree.baseRef` is `head`, so the build session sets that and they start from the
+  contracts commit on `build/v1`. A builder takes its instruction files from the main checkout, not
+  its worktree, so each brief repeats the contract and style rules it needs.
+- **Reviewers:** each builder's result gets a separate reviewer subagent that checks it against this
+  document and the contracts before it merges, and the tests run again after the merge.
+- **Spikes:** the judge-signal spike runs as a background subagent once spike 1 has confirmed the
+  judge command; the rest of spike 1 continues in the main session meanwhile.
+- **Design changes** the build forces go through the review round (the `design-review` workflow or
+  its steps), whose reviewers run in parallel.
+- **Evals:** skill-creator's own parallel eval runs, with the owner reviewing outputs in its viewer.
+- **Agent teams** only where workers must talk to each other repeatedly, not just report back: the
+  likely case is the step 3 integration pass, if SKILL.md, `state.py` and `judge.sh` keep changing
+  their contracts under live evals. Teams are experimental and need
+  `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` for that session only; while it is set, Claude can name
+  ordinary subagents itself and a named one becomes a teammate, so other subagents in that session
+  pass `isolation`, which the docs exclude from teammate launch (headless `claude -p` calls never
+  spawn teammates). Otherwise subagents, since a teammate costs several times as much.
+
+Tests for each stage cover its features from this list:
+
+- setup: fresh; interrupted at each step (including inside step 0) and resumed; with a failing
+  self-test; adding samples later;
+- each pipeline branch and both humanize tiers, with no question asked of the person;
+- questions: a request missing facts or purpose gets grouped questions before drafting, plus a
+  follow-up when an answer raises one; a complete request gets none; the fast path asks only for
+  facts; "just write it" yields listed placeholders; nothing ever asks about internals;
+- refine: a light edit makes no judge call; humanize never changes the person's untouched text;
+  revisions stay within the revision budget;
+- judge: self-test pass and fail (including the unisolated probe), init-event check,
+  invalid-judge replacement, no valid judge, budget caps, lineup reused across rounds,
+  best-version shipping, no edits after the final judgment; verify: audit and re-audit caps,
+  refused fixes once the re-audit is spent; style guard: each rejection rule, a neutral fix
+  passing, order independence;
+- presets: add, split, merge, rename, remove; a new genre growing into its own preset; the
+  coverage check after hand-edited tags; a request whose register the primary preset lacks;
+- learning: pasted final, final with a request, edited draft file (learned once),
+  instruction-only reply and unedited acceptance (no update), promotion to preset, register and
+  base voice, structural keys and length targets, the pending cap; stated rules (scope, avoid
+  list, charset), asking what it knows, and forgetting;
+- charset gate: rule files, quoted spans, `--original`, converting sources, relaxation prompt;
+- `clean_sample.py` on emails with quotes, forwards and signatures.
+
