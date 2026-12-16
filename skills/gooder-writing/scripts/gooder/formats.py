@@ -8,9 +8,9 @@ from . import paths, store
 from .errors import GWError
 
 Register = Literal["casual", "neutral", "formal"]
-Audience = Literal["self", "friend", "peer", "superior", "public", "unknown"]
+Audience = Literal["self", "friend", "peer", "superior", "junior", "public", "unknown"]
 REGISTERS: tuple[str, ...] = ("casual", "neutral", "formal")
-AUDIENCES: tuple[str, ...] = ("self", "friend", "peer", "superior", "public", "unknown")
+AUDIENCES: tuple[str, ...] = ("self", "friend", "peer", "superior", "junior", "public", "unknown")
 LENGTHS: tuple[str, ...] = ("short", "medium", "long")
 PROVENANCES: tuple[str, ...] = ("original", "assisted")
 POSTURES: tuple[str, ...] = ("ghostwrite", "refine")

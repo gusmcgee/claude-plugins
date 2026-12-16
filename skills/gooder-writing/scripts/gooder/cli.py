@@ -13,7 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, cast
 
-from . import inputs, paths
+from . import formats, inputs, paths
 from .errors import GWError
 
 Handler = Callable[[Path, argparse.Namespace], None]
@@ -33,8 +33,8 @@ def _bool(value: str) -> bool:
 
 
 FILE = {"type": inputs.file_arg}
-REGISTER = {"choices": ["casual", "neutral", "formal"]}
-AUDIENCE = {"choices": ["self", "friend", "peer", "superior", "public", "unknown"]}
+REGISTER = {"choices": list(formats.REGISTERS)}
+AUDIENCE = {"choices": list(formats.AUDIENCES)}
 
 # command path -> (handler, arguments)
 COMMANDS: Dict[Tuple[str, ...], Tuple[str, List[Arg]]] = {

@@ -30,8 +30,8 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_argument("--profile", required=True)
     for sub in (check, fixes):
         sub.add_argument("--genre")
-        sub.add_argument("--audience", choices=["self", "friend", "peer", "superior", "public", "unknown"])
-        sub.add_argument("--register", choices=["casual", "neutral", "formal"])
+        sub.add_argument("--audience", choices=formats.AUDIENCES)
+        sub.add_argument("--register", choices=formats.REGISTERS)
         sub.add_argument("--preset", help="the preset whose avoid items apply, when --source isn't it")
     return p
 

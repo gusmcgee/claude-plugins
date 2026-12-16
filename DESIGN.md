@@ -294,7 +294,7 @@ One file per sample, `samples/<id>.md`: YAML front matter with the tags, the tex
 | `source` | where it came from (Gmail, Google Docs, iMessage, PDF, plain text...) |
 | `converts` | `true` if the source auto-inserts curly quotes or dashes (Word, Google Docs, Pages, iOS, most mail clients) or is unknown, else `false` |
 | `register` | `casual`, `neutral`, `formal` |
-| `audience` | `self`, `friend`, `peer`, `superior`, `public`, `unknown` |
+| `audience` | `self`, `friend`, `peer`, `superior` (someone senior to the person, or a stranger they ask for a decision that matters: a hiring manager, a company handling their claim), `junior` (someone the person is senior to: an employee, a student they teach), `public`, `unknown` |
 | `length` | `short` (< 150 words), `medium` (150-600), `long` (> 600) |
 | `genre` | open label; suggested: `email`, `message`, `post`, `essay`, `report`, `application`, `notes`, `speech`, `docs`. Setup names a new one ("grant proposal") only when no label already in use fits, so near-duplicates ("email", "work email") don't split one kind of writing. |
 | `why` | one line: what this sample is here to show ("how they open a cold email") |

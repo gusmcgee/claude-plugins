@@ -32,7 +32,10 @@ check budgets stay as they were.
 Fast path: any commit message or code comment, at any length; otherwise text of 60 words or fewer
 (judged on the expected length, estimated by eye: no command counts words here) not addressed to
 someone senior to the person (`superior`) or the public (`public`). A landlord, boss, professor,
-client or an official counts as `superior`; a neighbor or classmate as `peer`.
+client or an official counts as `superior`; a neighbor or classmate as `peer`; someone the person
+manages or teaches as `junior`. A stranger the person asks for a decision that matters (a hiring
+manager, admissions, a company handling their claim) counts as `superior`; anyone else, a shop or
+service desk included, as `peer`.
 
 On the fast path:
 
@@ -117,8 +120,8 @@ gives "Thanks, S").
 
 1. Run `state.py samples labels` and choose the label in `genres` that fits the request; name a
    new short lowercase label only when none fits. Decide the register (`casual`, `neutral`,
-   `formal`) and audience (`self`, `friend`, `peer`, `superior`, `public`, `unknown`; D1 maps
-   common recipients).
+   `formal`) and audience (`self`, `friend`, `peer`, `superior`, `junior`, `public`, `unknown`;
+   D1 maps common recipients).
 2. Run `state.py pick --genre G --register R --audience A --words <expected length>`. Its first
    line is JSON; read `genre`, `primary_preset`, `voice_source` (`{"kind", "id"}` or null),
    `thin`, `low_confidence`, `ids`, `signoff`, `length` and `avoid`. The samples follow in data

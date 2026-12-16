@@ -51,6 +51,12 @@ class AddTest(SamplesTestCase):
         self.assertEqual(self.sample("s-02")[0]["length"], "short")
         self.assertFalse((self.profile / "samples" / "s-03.md").exists())
 
+    def test_every_audience_value_is_accepted(self) -> None:
+        run = self.collect({"a.txt": prose(40, 1)})["run"]
+        for audience in ("superior", "junior"):
+            self.assert_ok(self.add(run, [tags("a.txt", audience=audience)]))
+            self.assertEqual(self.sample("s-01")[0]["audience"], audience)
+
     def test_ids_continue_after_existing_samples(self) -> None:
         write_sample(self.profile, "s-07", "email")
         run = self.collect({"a.txt": prose(30, 4)})["run"]

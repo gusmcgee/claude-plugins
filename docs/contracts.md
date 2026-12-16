@@ -91,7 +91,7 @@ parses and writes this subset and rejects anything else.
 | `source` | string | |
 | `converts` | bool | |
 | `register` | `casual`, `neutral`, `formal` | |
-| `audience` | `self`, `friend`, `peer`, `superior`, `public`, `unknown` | |
+| `audience` | `self`, `friend`, `peer`, `superior`, `junior`, `public`, `unknown` | |
 | `length` | `short`, `medium`, `long` | computed from the body: < 150, 150-600, > 600 words |
 | `genre` | string | lowercase label; in v1 the cell |
 | `why` | string | one line |
