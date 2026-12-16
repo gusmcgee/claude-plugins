@@ -358,3 +358,21 @@ class MeasureTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AvoidPrecedenceTest(unittest.TestCase):
+    def test_follows_voice_precedence(self) -> None:
+        from gooder.style import resolve_avoid
+
+        block = {
+            "base": [{"phrase": "circle back", "qualifier": {"audience": "friend"}, "at": "2026-01-01T00:00:00Z",
+                      "lift": True}],
+            "presets": {"email": [{"phrase": "circle back", "qualifier": None, "at": "2026-02-01T00:00:00Z"},
+                                  {"phrase": "Hey", "qualifier": {"genre": "Emails"}, "at": "2026-01-01T00:00:00Z"}]},
+        }
+        friend = resolve_avoid(block, "email", {"audience": "friend", "genre": "email"})
+        boss = resolve_avoid(block, "email", {"audience": "superior", "genre": "email"})
+        self.assertNotIn("circle back", friend)
+        self.assertIn("circle back", boss)
+        self.assertIn("Hey", boss)
+        self.assertEqual(resolve_avoid(block, "corpus", {}), [])

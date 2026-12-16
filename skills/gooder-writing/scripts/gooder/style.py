@@ -308,34 +308,44 @@ Request = Dict[str, Optional[str]]
 
 
 def _applies(item: Dict[str, Any], request: Request) -> bool:
+    from .voice import normalize_label
+
     qualifier = item.get("qualifier") or {}
     for key, want in qualifier.items():
         have = request.get(key)
-        if have is None or str(have).lower() != str(want).lower():
+        if have is None:
+            return False
+        if key == "genre":
+            if normalize_label(str(have)) != normalize_label(str(want)):
+                return False
+        elif str(have).lower() != str(want).lower():
             return False
     return True
 
 
+def _narrowness(item: Dict[str, Any], in_preset: bool) -> Tuple[int, int, int, str]:
+    q = item.get("qualifier") or {}
+    return (sum(1 for k in ("genre", "audience") if k in q), 1 if in_preset else 0,
+            1 if "register" in q else 0, str(item.get("at") or ""))
+
+
 def resolve_avoid(avoid_block: Dict[str, Any], source_id: str, request: Request) -> List[str]:
-    """The phrases to avoid for this request: base items, then the preset's, each applying only when
-    its qualifier matches the request; an applying `lift` cancels a phrase at its own scope or a
-    broader one."""
-    scopes: List[List[Any]] = [list(avoid_block.get("base") or [])]
+    """The phrases to avoid for this request, by the rule in docs/contracts.md "style.json": among a
+    phrase's applying items the narrowest wins, then the newest, and it is avoided unless that
+    winner is a lift."""
+    scopes: List[Tuple[bool, List[Any]]] = [(False, list(avoid_block.get("base") or []))]
     if source_id != "corpus":
-        scopes.append(list((avoid_block.get("presets") or {}).get(source_id) or []))
-    active: Dict[str, Tuple[int, str]] = {}
-    for depth, items in enumerate(scopes):
-        applying = [i for i in items if isinstance(i, dict) and isinstance(i.get("phrase"), str)
-                    and _applies(i, request)]
-        for item in applying:
-            if not item.get("lift"):
-                active.setdefault(item["phrase"].lower(), (depth, item["phrase"]))
-        for item in applying:
-            if item.get("lift"):
-                folded = item["phrase"].lower()
-                if folded in active and active[folded][0] <= depth:
-                    del active[folded]
-    return [phrase for _, phrase in active.values()]
+        scopes.append((True, list((avoid_block.get("presets") or {}).get(source_id) or [])))
+    winners: Dict[str, Tuple[Tuple[int, int, int, str], Dict[str, Any]]] = {}
+    for in_preset, items in scopes:
+        for item in items:
+            if not (isinstance(item, dict) and isinstance(item.get("phrase"), str) and _applies(item, request)):
+                continue
+            folded = item["phrase"].lower()
+            rank = _narrowness(item, in_preset)
+            if folded not in winners or rank >= winners[folded][0]:
+                winners[folded] = (rank, item)
+    return [item["phrase"] for _, item in winners.values() if not item.get("lift")]
 
 
 def resolve_source(style: Dict[str, Any], source_id: str, request: Optional[Request] = None) -> Source:

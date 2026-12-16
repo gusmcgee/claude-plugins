@@ -132,7 +132,18 @@ the JSON object running to the end of the line. Fields: `kind` (`derived`, `lear
 `key` (observation key or null), `evidence` (int), `sources` (sample ids), optional `qualifier` (any
 of `genre`, `audience`, `register`), optional `at` (stated entries; most recent wins), optional
 `not` (`true` for a stated "not this" entry). `state.py voice show` prints the traits without the
-JSON, qualifiers in words.
+JSON, qualifiers in words, leaving out entries a covering entry of the same family always beats.
+
+Entries conflict when they share a family: the key's prefix for `signoff:` (the full sign-off as
+written), `signoff-closing:`, `signoff-name:` and `length:` (kept as written), else the whole key
+lowercased with the spacing after its colon collapsed (stored that way), else the trait for a null
+key. A stated entry has at most one of `genre` and `audience`, plus optionally `register`. For
+narrowness a
+`register` qualifier ranks below a preset's section, as a register section would; a `genre` or
+`audience` qualifier ranks above it. A `not` entry's trait names what doesn't apply ("Avoids
+'circle back'", qualified to friends); when it wins its family, the family drops for that request.
+`voice state` and `voice forget` rewrite `style.json`'s `avoid` from the stated `avoid:` entries
+(creating `{"version": 1, "avoid": ...}` if there is no `style.json` yet).
 
 ### charset.json
 
@@ -147,11 +158,22 @@ U+201D, U+2018, U+2019, U+2026 and U+00A0, warns nothing, and sets `exempt_quote
   "corpus": {"ranges": {...}, "vocab": {...}, "contraction_habit": "contracted", "windows": 40},
   "presets": {"email": {"ranges": {...}, "vocab": {...}, "contraction_habit": null, "windows": 14,
                         "thin": false}},
-  "avoid": {"base": [{"phrase": "circle back", "qualifier": null}],
-            "presets": {"email": [{"phrase": "hey", "qualifier": {"audience": "superior"}},
-                                  {"phrase": "circle back", "qualifier": {"audience": "friend"}, "lift": true}]}}
+  "avoid": {"base": [{"phrase": "circle back", "qualifier": null, "at": "..."},
+                     {"phrase": "circle back", "qualifier": {"audience": "friend"}, "at": "...", "lift": true}],
+            "presets": {"email": [{"phrase": "hey", "qualifier": {"audience": "superior"}, "at": "..."}]}}
 }
 ```
+
+`avoid` items come from stated `avoid:` entries; `qualifier` is null or holds any of `genre`,
+`audience`, `register`, and `at` is the entry's time. A `lift: true` item is a stated "not this"
+entry that cancels an avoid of the same phrase for the requests it covers ("avoid X except with
+friends"). To resolve a request (its preset, genre, register, audience): take the phrase's items
+from `base` and from the request's preset list whose every qualifier key matches the request (genre
+labels compared as D5 compares them). The narrowest wins: an item with a `genre` or `audience`
+qualifier, then one from the preset's list, then one with a `register` qualifier, then base; among
+equally narrow items the newest `at` wins. The phrase is avoided when the winner isn't a lift. So a
+matching lift cancels an avoid when it is narrower, or equally narrow and newer; an older narrower
+lift still wins, as in `voice.md` precedence. Entries that never win for any request are left out.
 
 `ranges` maps `sentence_length`, `paragraph_length`, `contraction_rate` and `punct_per_1000.<mark>`
 to `[p10, p90]`, or is `null` when there are fewer than 10 windows; a single feature is null when
@@ -161,9 +183,9 @@ fewer than 10 windows measure it (`contraction_rate` needs a contractible spot).
 `intensifiers`, `hedges` and `punct` (mark names), each a sorted list. `contraction_habit` is
 `contracted`, `expanded` or null. `thin` marks a preset with fewer than 3 originals; the guard uses
 the corpus's sets for it. `avoid.base` holds base voice's items and `avoid.presets[id]` that
-preset's own; a check against a preset uses both. An item applies when every key of its qualifier
-matches the request, and an applying `lift` item cancels the phrase at its own scope or a broader
-one. `compute` carries the block through unchanged; `voice state` and `voice forget` write it.
+preset's own; a check against a preset uses both. `style_guard.py` resolves the list by the rule above
+(`gooder.style.resolve_avoid`). `compute` carries the block through unchanged; `voice state` and
+`voice forget` write it.
 
 ### judge.json
 
@@ -243,12 +265,12 @@ a resumed step needs (proposed presets, confirmed charset rules); its shape is t
 | `presets write` | `--file FILE` | `{"presets": [ids]}`; validates every cell has one owner |
 | `presets show` | | *text* |
 | `voice show` | `[--preset ID]` | *text*: base voice plus the preset's section |
-| `voice write-derived` | `--file FILE` | `{"entries": n}`; replaces derived entries, keeps learned and stated |
-| `voice state` | `--file FILE` (one entry) | `{"scope", "overrides": [...]}`, commits |
-| `voice forget` | `--key K \| --trait TEXT` | `{"removed": n, "not_entry": bool}`, commits |
-| `voice dump` | | `{"entries": [...]}` |
+| `voice write-derived` | `--file FILE` | `{"entries": n, "suppressed": n}`; replaces derived entries in the sections the file names, keeps learned and stated, drops traits an unqualified `not` entry suppresses |
+| `voice state` | `--file FILE` (one entry) | `{"scope": {"preset", "qualifier", "genre_new", "similar_labels"}, "overrides": [{"trait", "key", "preset", "qualifier"}], "replaced": n}`, commits |
+| `voice forget` | `--key K \| --trait TEXT` | `{"removed": n, "not_entry": bool}`, commits; `not-found` when nothing matches |
+| `voice dump` | | `{"entries": [{"section", "preset", "trait", "kind", "key", "evidence", "sources", ...}]}` |
 | `charset write` | `--file FILE` | `{}`, commits |
-| `pick` | `--genre G --register R --audience A --words N` | *text*: first line JSON `{"primary_preset", "voice_source", "low_confidence", "ids"}`, then the samples in data blocks within the sample excerpt cap |
+| `pick` | `--genre G --register R --audience A --words N` | *text*: first line JSON `{"ok": true, "genre", "new_label", "primary_preset", "voice_source", "low_confidence", "ids", "signoff": {"text", "from", "closing", "name"}, "length", "avoid": [phrases]}`, then the samples in data blocks within the sample excerpt cap |
 | `piece new` | `--posture P --genre G --register R --audience A --context-key K [--named-file F] [--input FILE]` | `{"piece": id}` |
 | `piece show` | `ID` | the piece state as JSON |
 | `piece find` | `[--context-key K] [--text FILE]` | `{"candidates": [{"piece", "context_key", "score"}]}` |
@@ -266,6 +288,30 @@ a resumed step needs (proposed presets, confirmed charset rules); its shape is t
 | `sources audit-dir` | `--piece P --version V` | `{"dir": scratch dir with draft.md and sources/}` |
 | `offers` | `record --kind K --scope S \| check --kind K --scope S` | `{"shown": bool}` |
 | `settings allow-rule` | | `{"allowed": bool, "path": user settings path}` |
+
+`voice write-derived` reads `{"base": [entry], "presets": {"<preset id>": [entry]}}`, each entry
+`{"trait", "key", "evidence", "sources"}`; a section the file leaves out keeps its derived entries.
+`voice state` reads `{"trait", "key", "preset": id or null, "qualifier": {...}, "not": bool}` (key
+required; `at` is set to now). It maps a genre qualifier to a label in use as D5 does, replaces an
+older stated entry of the same family at exactly the same scope (`replaced`), and lists as
+`overrides` the older, narrower stated entries of its family that still win for some requests.
+`scope.genre_new` and `scope.similar_labels` (labels in use sharing a word) are present only with a
+genre qualifier. A rule with both a genre and an audience qualifier is refused (`invalid-file`).
+`voice forget --key` matches keys as the family rule compares them (case and spacing after the colon
+ignored, except `signoff*` and `length:` keys, which must match as written); `--trait` ignores case
+and spacing. It removes every match and records a stated `not` entry for each derived one.
+
+`pick` maps `--genre` to a label in use (`genre`, `new_label`). `low_confidence` is true when no
+preset owns the genre or no original anywhere is in the request's register. `signoff.text` is the
+D4 winner among stated and learned `signoff:` entries, else the primary preset's for the register
+(else its most common register's), with `from` `stated`, `learned` or `preset`; `closing` and
+`name` are winning part-only entries for the drafter to apply, null when a stated full sign-off
+beats them. `length` is the winning stated `length:` value or null. `avoid` is the sorted list of
+phrases the request must avoid, resolved by `voice.md` precedence. Each data block is
+`=== SAMPLE <id> [<tag>] BEGIN: ... ===`, the text, then `=== SAMPLE <id> [<tag>] END ===`, with
+`<tag>` random per call. The D5 samples count looks only at the voice source's originals that aren't
+`refine_only` (the possible human controls), and the last of those is never picked, so a human
+control stays free; `refine_only` originals may be picked.
 
 `detect` also deletes a leftover `<profile>.tmp/` and reports `cleaned_tmp`. `self_test_due` comes
 from `gooder.judge.selftest_due`, which compares `judge.json` with `claude --version` and the
