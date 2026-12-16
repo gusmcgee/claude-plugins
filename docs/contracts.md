@@ -141,16 +141,26 @@ U+201D, U+2018, U+2019, U+2026 and U+00A0, warns nothing, and sets `exempt_quote
 ```json
 {
   "version": 1,
-  "corpus": {"ranges": {...}, "vocab": {...}, "contraction_habit": "contracted"},
-  "presets": {"email": {"ranges": {...}, "vocab": {...}, "contraction_habit": null, "windows": 14}},
-  "avoid": {"base": ["circle back"], "presets": {"email": ["per my last email"]}}
+  "corpus": {"ranges": {...}, "vocab": {...}, "contraction_habit": "contracted", "windows": 40},
+  "presets": {"email": {"ranges": {...}, "vocab": {...}, "contraction_habit": null, "windows": 14,
+                        "thin": false}},
+  "avoid": {"base": [{"phrase": "circle back", "qualifier": null}],
+            "presets": {"email": [{"phrase": "hey", "qualifier": {"audience": "superior"}},
+                                  {"phrase": "circle back", "qualifier": {"audience": "friend"}, "lift": true}]}}
 }
 ```
 
 `ranges` maps `sentence_length`, `paragraph_length`, `contraction_rate` and `punct_per_1000.<mark>`
-to `[p10, p90]`, or is `null` when there are fewer than 10 windows. `vocab` has `fillers`,
-`intensifiers`, `hedges` and `punct`, each a sorted list. `contraction_habit` is `contracted`,
-`expanded` or null.
+to `[p10, p90]`, or is `null` when there are fewer than 10 windows; a single feature is null when
+fewer than 10 windows measure it (`contraction_rate` needs a contractible spot). Marks are named:
+`period`, `comma`, `semicolon`, `colon`, `question`, `exclamation`, `parenthesis`, `quote`,
+`em_dash`, `en_dash`, `spaced_hyphen`, `ellipsis`, `slash`, `ampersand`. `vocab` has `fillers`,
+`intensifiers`, `hedges` and `punct` (mark names), each a sorted list. `contraction_habit` is
+`contracted`, `expanded` or null. `thin` marks a preset with fewer than 3 originals; the guard uses
+the corpus's sets for it. `avoid.base` holds base voice's items and `avoid.presets[id]` that
+preset's own; a check against a preset uses both. An item applies when every key of its qualifier
+matches the request, and an applying `lift` item cancels the phrase at its own scope or a broader
+one. `compute` carries the block through unchanged; `voice state` and `voice forget` write it.
 
 ### judge.json
 
@@ -286,10 +296,16 @@ The audit schema is `{"claims": [{"claim", "source", "supported", "note"}]}`. Th
 | `scan_injection.py` | `FILE ...` | `{"flags": [{"file", "offset", "length", "level": "high"\|"low", "kind", "excerpt"}]}`; `excerpt` at most 80 characters |
 | `clean_sample.py` | `--in FILE --out FILE` | `{"removed": {"quoted": n, "forwarded": n, "signature": n}, "words_before": n, "words_after": n}` |
 | `style_guard.py compute` | `--profile DIR` | `{"presets": [ids], "windows": {id: n}}`; writes `style.json`, keeping `avoid` |
-| `style_guard.py check` | `--profile DIR --text FILE --source ID` | `{"hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
-| `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |
+| `style_guard.py check` | `--profile DIR --text FILE --source ID [--genre G --audience A --register R]` | `{"hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
+| `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE [--genre G --audience A --register R]` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |
 
-`--source ID` is a preset id or `corpus`. Fixes files are `[{"phrase", "replacement"}]`.
+`--source ID` is a preset id or `corpus`; a preset missing from `style.json` uses the corpus entry.
+The request flags pick the avoid items that apply; without them only unqualified items do. Fixes files are `[{"phrase", "replacement"}]`. `compute`'s
+`windows` also has a `corpus` key. A rejected fix's `rule` is `avoid`, `filler`, `intensifier`,
+`hedge`, `punct`, `contraction`, `not-found` or `ambiguous` (its phrase doesn't occur exactly once),
+`overlap` (its span overlaps a fix with a smaller shift) or `together` (dropped when the accepted set
+failed together). Each `range_log` entry is `{"index", "phrase", "replacement", "source",
+"features": [{"feature", "before", "after", "range"}]}`.
 
 ## Tests
 
