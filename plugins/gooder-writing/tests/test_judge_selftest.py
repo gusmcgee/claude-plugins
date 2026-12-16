@@ -23,7 +23,7 @@ class SelfTestCliTest(JudgeCase):
     def test_pass_writes_judge_json(self) -> None:
         out = self.selftest()
         self.assertEqual(out["result"], "pass")
-        self.assertIn("gooder-writing@gooder-writing", out["disabled_plugins"])
+        self.assertIn("gooder-writing@gusmcgee", out["disabled_plugins"])
         state = self.read_judge_json()
         self.assertEqual((state["result"], state["cli_version"], state["inconclusive_runs"]), ("pass", "2.1.345", 0))
         self.assertEqual(state["isolated_agents"], sorted(AGENTS))
@@ -41,7 +41,7 @@ class SelfTestCliTest(JudgeCase):
         for c in isolated:
             self.assertEqual(c["env"]["CLAUDE_CODE_DISABLE_CLAUDE_MDS"], "1")
             self.assertEqual(c["env"]["ENABLE_CLAUDEAI_MCP_SERVERS"], "false")
-            self.assertEqual(self.settings_of(c)["enabledPlugins"], {"gooder-writing@gooder-writing": False})
+            self.assertEqual(self.settings_of(c)["enabledPlugins"], {"gooder-writing@gusmcgee": False})
             for flag in ("--disable-slash-commands", "--strict-mcp-config", "--no-session-persistence",
                          "--verbose", "--include-hook-events"):
                 self.assertIn(flag, c["argv"])
@@ -140,7 +140,7 @@ class SelfTestTest(JudgeCase):
         out = self.run_selftest([PLAIN, PLAIN, ISOLATED, ISOLATED])
         self.assertEqual(out["result"], "pass")
         self.assertEqual(out["disallowed_tools"], ["WebFetch"])
-        self.assertEqual(set(out["disabled_plugins"]), {"old@mk", "gooder-writing@gooder-writing"})
+        self.assertEqual(set(out["disabled_plugins"]), {"old@mk", "gooder-writing@gusmcgee"})
         isolated = self.model_calls()[-1]
         self.assertEqual(self.flag(isolated, "--disallowedTools"), "mcp__*,WebFetch")
         self.assertFalse(self.settings_of(isolated)["enabledPlugins"]["old@mk"])

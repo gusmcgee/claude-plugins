@@ -15,6 +15,7 @@ from . import config, prompts, runner, status
 from .data import require_profile
 
 PLUGIN_NAME = "gooder-writing"
+MARKETPLACE = "gusmcgee"
 PLUGIN_ROOT = paths.SKILL_DIR.parent.parent
 RULE_FILES = ("CLAUDE.md", "AGENTS.md")
 
@@ -34,7 +35,7 @@ class Verdict:
 
 def own_plugin_id(inits: Sequence[Optional[Dict[str, Any]]]) -> str:
     """This plugin's `name@marketplace`: from an init event's plugin whose path is the plugin root,
-    else from the install cache's folder layout, else the repo's own marketplace name."""
+    else from the install cache's folder layout, else the marketplace it ships in."""
     root = os.path.realpath(PLUGIN_ROOT)
     for init in inits:
         for p in (init or {}).get("plugins") or []:
@@ -43,12 +44,7 @@ def own_plugin_id(inits: Sequence[Optional[Dict[str, Any]]]) -> str:
                     return str(p["source"])
     if PLUGIN_ROOT.parent.parent.parent.name == "cache":
         return f"{PLUGIN_NAME}@{PLUGIN_ROOT.parent.parent.name}"
-    try:
-        market = json.loads((PLUGIN_ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
-        name = market.get("name") if isinstance(market, dict) else None
-    except (OSError, ValueError):
-        name = None
-    return f"{PLUGIN_NAME}@{name or PLUGIN_NAME}"
+    return f"{PLUGIN_NAME}@{MARKETPLACE}"
 
 
 def _probe_spec(folder: Path, isolated: bool, disallowed: Sequence[str], disabled: Sequence[str]) -> runner.Spec:

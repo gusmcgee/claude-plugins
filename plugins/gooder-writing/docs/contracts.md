@@ -203,7 +203,7 @@ unchanged; `voice state` and `voice forget` write it.
 
 ```json
 {"cli_version": "2.1.345", "result": "pass", "inconclusive_runs": 0, "tested_at": "...",
- "disallowed_tools": [], "disabled_plugins": ["gooder-writing@gooder-writing"],
+ "disallowed_tools": [], "disabled_plugins": ["gooder-writing@gusmcgee"],
  "agents_md_config_hash": "<hash or null>", "rewrite_model": "claude-opus-5-5", "error": null,
  "isolated_agents": ["claude", "Explore", "general-purpose", "Plan", "web-fetch"],
  "negative_failed_cli": null}

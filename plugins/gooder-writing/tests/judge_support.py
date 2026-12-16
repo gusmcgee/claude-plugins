@@ -84,7 +84,7 @@ class JudgeCase(GWTestCase):
     def judge_json(self, **over: Any) -> None:
         state: Dict[str, Any] = {"cli_version": "2.1.345", "result": "pass", "inconclusive_runs": 0,
                                  "tested_at": "2026-12-15T00:00:00Z", "disallowed_tools": [],
-                                 "disabled_plugins": ["gooder-writing@gooder-writing"],
+                                 "disabled_plugins": ["gooder-writing@gusmcgee"],
                                  "agents_md_config_hash": None, "rewrite_model": None, "error": None,
                                  "isolated_agents": AGENTS}
         state.update(over)
