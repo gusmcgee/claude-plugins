@@ -150,11 +150,12 @@ Every tunable number lives here; other sections refer to rows by name. Start her
 
 ## Install and platform
 
-The repo root is both the marketplace and the plugin: `.claude-plugin/` holds `marketplace.json`,
-which lists one plugin, `gooder-writing`, with source `./`, and `plugin.json`, which sets a
-`version`. An install copies the whole committed repo, docs included, into the cache. People install
-with `claude plugin marketplace add <owner>/<repo>` and `claude plugin install
-gooder-writing@<marketplace>`; a new `version` is an update, and `claude plugin validate` checks the
+The plugin lives in `plugins/gooder-writing/` of the `gusmcgee/claude-plugins` monorepo, whose root
+`.claude-plugin/marketplace.json` (the `gusmcgee` marketplace) lists it with source
+`./plugins/gooder-writing`. The plugin's own `.claude-plugin/plugin.json` sets a `version`. An
+install copies the whole plugin folder, docs included, into the cache. People install with
+`claude plugin marketplace add gusmcgee/claude-plugins` and `claude plugin install
+gooder-writing@gusmcgee`; a new `version` is an update, and `claude plugin validate` checks the
 package before each release. Claude Code copies an installed plugin into a versioned cache and
 replaces it on update, so nothing is ever written under `${CLAUDE_PLUGIN_ROOT}`; SKILL.md reaches
 its references and scripts through it. The profile folder comes from a `userConfig` directory
@@ -162,9 +163,9 @@ option, `profile_dir`, `~/.claude/gooder-writing/` by default, which the person 
 run through the Bash tool get no plugin variables, so SKILL.md passes the folder to every script as
 an argument from `${user_config.profile_dir}`, and every script given the folder expands a leading
 `~` itself. It isn't the plugin data directory, which uninstall deletes. For development, `claude
---plugin-dir <repo>` loads the plugin in place. Scripts need only the Python 3 standard library, git
-and the `claude` CLI (plus optional `pdftotext` for PDFs, v2), and `state.py` names any missing on
-first run.
+--plugin-dir <plugin folder>` loads the plugin in place. Scripts need only the Python 3 standard
+library, git and the `claude` CLI (plus optional `pdftotext` for PDFs, v2), and `state.py` names any
+missing on first run.
 
 `~/.claude/` is a protected path (the profile folder isn't one of its documented exceptions),
 checked for Claude Code's file tools and for shell output redirects and `tee` targets; the docs
@@ -236,11 +237,11 @@ line for `/permissions`.
 ## Layout
 
 ```
-<repo>/                             the marketplace and the plugin (${CLAUDE_PLUGIN_ROOT})
+plugins/gooder-writing/             the plugin (${CLAUDE_PLUGIN_ROOT}); the monorepo root holds the
+                                    marketplace.json and .claude/ (development only: CLAUDE.md,
+                                    dev plugins, review workflow)
   .claude-plugin/
-    marketplace.json                lists the plugin, source ./
     plugin.json                     name, version, userConfig (profile_dir)
-  .claude/                          development only: CLAUDE.md, dev plugins, review workflow
   README.md, DESIGN.md, LICENSE, docs/ (including contracts.md, the scripts' interfaces)
   tests/, pyrightconfig.json       development only: script tests, fake claude, recorded runs,
                                     public-domain test corpus
