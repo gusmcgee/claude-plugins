@@ -1,0 +1,16 @@
+{
+  "include": [
+    "plugins/gooder-writing/skills/gooder-writing/scripts",
+    "plugins/gooder-writing/tests",
+    "plugins/knowledge-base"
+  ],
+  "exclude": ["**/test-runs", "**/__pycache__"],
+  "pythonVersion": "3.9",
+  "typeCheckingMode": "standard",
+  "executionEnvironments": [
+    {
+      "root": "plugins/gooder-writing",
+      "extraPaths": ["plugins/gooder-writing/skills/gooder-writing/scripts"]
+    }
+  ]
+}
