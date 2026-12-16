@@ -7,7 +7,7 @@ here first, in the same commit as the code.
 
 ## Conventions
 
-- **Python 3.10+, standard library only**, plus git and the `claude` CLI. No third-party imports.
+- **Python 3.9+ (the version macOS ships), standard library only**, plus git and the `claude` CLI. No third-party imports.
 - **Layout.** `state.py` is a thin dispatcher over the `gooder` package. `judge.sh` is
   `exec python3 -m gooder.judge "$@"` with `scripts/` on `PYTHONPATH`. The four guard scripts are
   standalone CLIs that may import `gooder`.
