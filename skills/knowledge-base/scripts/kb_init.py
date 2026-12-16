@@ -272,6 +272,15 @@ def keep(dest: Path) -> None:
     shutil.copy2(dest, bak)
 
 
+def skill_version(skill: Path) -> str:
+    """The plugin release this skill ships in, or "" for a copy outside a plugin."""
+    try:
+        return json.loads((skill.parent.parent / ".claude-plugin" / "plugin.json")
+                          .read_text(encoding="utf-8"))["version"]
+    except (OSError, ValueError, KeyError):
+        return ""
+
+
 def main() -> int:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -485,6 +494,10 @@ def main() -> int:
         "items": [],
         "known_upcoming": [],
     }
+    # kb_sync compares this against the skill to say when the map and playbook predate it.
+    version = skill_version(Path(__file__).resolve().parent.parent)
+    if version:
+        manifest["kb_version"] = version
     keep(root / "sources" / "manifest.json")
     (root / "sources" / "manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"

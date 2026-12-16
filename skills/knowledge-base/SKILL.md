@@ -65,7 +65,7 @@ examples, not a command list.
 | "clean this up", "tidy the KB", "fix whatever's broken" | `kb_audit.py --strict`, then **fix the findings**, then re-run to prove it. Report what changed |
 | "that's wrong", "that's not what it says" | Open the file and check before conceding or defending. If the KB is wrong, fix the doc; if a conflation caused it, record a `contrasts` connection |
 | "this source is outdated / superseded" | Re-capture if you can reach it; if it's been withdrawn, follow *Removed sources* in `capture-loop.md` |
-| Working in a KB built a while ago | `python3 tools/kb_sync.py --skill-dir ${CLAUDE_SKILL_DIR}` (no flag if the KB vendors the skill at `.claude/skills/knowledge-base/`). Its copied tools drift from the skill silently; it reports the drift, and `--apply` refreshes them before you trust them |
+| Working in a KB built a while ago | `python3 tools/kb_sync.py --skill-dir ${CLAUDE_SKILL_DIR}` (no flag if the KB vendors the skill at `.claude/skills/knowledge-base/`). Its copied tools drift from the skill silently; it reports the drift, and `--apply` refreshes them before you trust them. It also says when the map and playbook predate the skill's templates; merge what's new by hand |
 
 ## You run these, not the user
 

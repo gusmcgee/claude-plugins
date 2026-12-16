@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import json
 import os
 import shutil
 import sys
@@ -108,6 +109,33 @@ def local_for(tools: Path, name: str) -> Path | None:
     return None
 
 
+def skill_version(skill: Path) -> str:
+    """The plugin release this skill ships in, or "" for a copy outside a plugin."""
+    try:
+        return json.loads((skill.parent.parent / ".claude-plugin" / "plugin.json")
+                          .read_text(encoding="utf-8"))["version"]
+    except (OSError, ValueError, KeyError):
+        return ""
+
+
+def template_note(root: Path, skill: Path) -> None:
+    """kb_sync refreshes tools/, but CLAUDE.md and the playbook are the KB's own once
+    filled in, so newer templates can only be merged by hand."""
+    new = skill_version(skill)
+    try:
+        old = json.loads((root / "sources" / "manifest.json").read_text(encoding="utf-8")) \
+            .get("kb_version", "")
+    except (OSError, ValueError):
+        return
+    if new and old != new:
+        print(
+            f"\nTemplates: this KB was scaffolded with {'skill ' + old if old else 'an unversioned skill'}; "
+            f"the skill is now {new}. Compare CLAUDE.md and UPDATE-PLAYBOOK.md with the skill's "
+            f"templates/ and merge what's new by hand, then set \"kb_version\": \"{new}\" in "
+            "sources/manifest.json."
+        )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -175,6 +203,7 @@ def main() -> int:
                     "kb_sync.py itself was updated — run it once more, in case the new "
                     "version ships scripts this one didn't know about."
                 )
+        template_note(root, skill)
         return 0
 
     print(f"skill: {skill}  ({origin})")
@@ -189,8 +218,10 @@ def main() -> int:
             "\nRun with --apply to refresh (--reverse first if a local copy was "
             "deliberately edited — port the change upstream instead)."
         )
+        template_note(root, skill)
         return 1
     print("\nAll tools match the skill.")
+    template_note(root, skill)
     return 0
 
 
