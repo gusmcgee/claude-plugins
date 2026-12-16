@@ -222,7 +222,12 @@ are built in, so every later isolated call's `agents` must be a subset of this l
 `lineup`, once chosen: `{"human_control": {"id": "s-07", "text": "..."}, "negative": {"id":
 "shared", "text": "..."}, "excerpt": {"version": "...", "start": 0, "end": 812}}`. Each judge round
 records `{"version", "judges": [{"order": "DHN", "p_ai": {"draft": 40, "human": 22, "negative":
-81}, "valid": true, "fixes": [...]}], "gap": 18.0}`.
+81}, "valid": true, "fixes": [...], "error": null}], "gap": 18.0, "revision": false}`. `order` names
+the role in A, B and C; a judge whose call failed its checks has `p_ai: {}` and `error` set; a
+revision's round (`judge.sh judge --revision`) has `revision: true` and doesn't count toward the
+judge budget's rounds. `calls` counts the judge budget's calls (replacement included),
+`revision_calls` the revisions'. `excerpt` is the span of the last judged version (the whole text
+when it fits). `audit` gains `reaudit_log: [{"version", "revision": bool}]` at the first re-audit.
 
 ### Draft index (`drafts/index.json`)
 
@@ -380,12 +385,21 @@ AGENTS.md plugin config hash.
 | Mode | Options | Prints |
 |---|---|---|
 | `judge` | `--piece P --version V [--revision]` | `{"verdict": "pass"\|"fail"\|"invalid"\|"skipped"\|"budget-spent", "gap": float\|null, "round": n, "valid": n, "calls_left": n, "fixes": [{"phrase", "problem"}], "best_version": id\|null, "reason": text\|null}` |
-| `audit` | `--piece P --version V [--claims FILE]` | `{"status": "audited"\|"unaudited", "claims": [{"claim", "source", "supported": "yes"\|"no"\|"partial", "note"}], "reaudits_left": n, "reason": text\|null}` |
+| `audit` | `--piece P --version V [--claims FILE [--revision]]` | `{"status": "audited"\|"unaudited", "claims": [{"claim", "source", "supported": "yes"\|"no"\|"partial", "note"}], "reaudits_left": n, "reason": text\|null}` |
 | `rewrite` | `[--source SAMPLE_ID]` | `{"negative": "shared", "model": text}`; writes `negatives/shared.md` |
 | `selftest` | `[--force]` | `{"result": "pass"\|"fail"\|"inconclusive"\|"error", "reason": text\|null, "disallowed_tools": [...], "disabled_plugins": [...]}`; writes `judge.json` |
 
 The judge's tier comes from the piece state. Lineup, excerpt, masking, validity, aggregation and
-budgets follow DESIGN.md "Humanize"; fixes come back unmasked and only for the draft.
+budgets follow DESIGN.md "Humanize"; fixes come back unmasked and only for the draft. `judge`,
+`audit` and `rewrite` run the self-test first when it's due; `judge` reports `skipped` (and `audit`
+`unaudited`) with the reason when isolation hasn't passed, there is no `negatives/shared.md` yet
+(SKILL.md runs `rewrite`, then judges), or no original is free for the human control. `audit
+--claims FILE` is a batched re-audit; FILE is a JSON list of claim strings (or `{"claim"}` objects).
+Re-audits allow one per piece plus, with `--revision`, one per revision version. `selftest`
+without `--force` returns the stored result when the self-test isn't due; an `error` result (API
+or network failure) leaves `result`, `cli_version` and `inconclusive_runs` in `judge.json` as they
+were and sets `error`. The judge model, pass gap and judges per round live in
+`gooder/judge/config.py`, the pass rule in `gooder/judge/scoring.py`.
 
 **Judge prompt and schemas** live in `gooder/judge/prompts.py`. The judge schema is
 `{"samples": [{"sample": "A"|"B"|"C", "p_ai": 0-100, "fixes": [{"phrase", "problem"}] (max 3)}]}`.

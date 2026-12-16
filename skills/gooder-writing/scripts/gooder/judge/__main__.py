@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import argparse
-from typing import List
+from pathlib import Path
+from typing import Any, Dict, List
 
-from ..errors import GWError, run_main
+from .. import paths
+from ..errors import emit, run_main
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -16,7 +18,8 @@ def build_parser() -> argparse.ArgumentParser:
     audit = modes.add_parser("audit")
     audit.add_argument("--piece", required=True)
     audit.add_argument("--version", required=True)
-    audit.add_argument("--claims")
+    audit.add_argument("--claims", type=Path)
+    audit.add_argument("--revision", action="store_true")
     rewrite = modes.add_parser("rewrite")
     rewrite.add_argument("--source")
     selftest = modes.add_parser("selftest")
@@ -26,9 +29,27 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def dispatch(args: argparse.Namespace) -> Dict[str, Any]:
+    profile = paths.resolve_profile(args.profile)
+    if args.mode == "judge":
+        from .judging import run_judge
+
+        return run_judge(profile, args.piece, args.version, args.revision)
+    if args.mode == "audit":
+        from .audit import run_audit
+
+        return run_audit(profile, args.piece, args.version, args.claims, args.revision)
+    if args.mode == "rewrite":
+        from .rewrite import run_rewrite
+
+        return run_rewrite(profile, args.source)
+    from .selftest import selftest
+
+    return selftest(profile, args.force)
+
+
 def main(argv: List[str]) -> None:
-    args = build_parser().parse_args(argv)
-    raise GWError("not-implemented", f"judge.sh {args.mode} isn't built yet")
+    emit(dispatch(build_parser().parse_args(argv)))
 
 
 if __name__ == "__main__":
