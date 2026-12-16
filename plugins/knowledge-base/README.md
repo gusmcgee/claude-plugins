@@ -249,7 +249,7 @@ way the setup starts the same, and Claude only asks what it can't figure out on 
   copy vendored inside the KB, then `$KB_SKILL_DIR`, then your personal skills folder, then the
   plugin), since a KB built last year otherwise keeps running last year's tools. It also tells you
   when the KB's map and playbook were made from older templates.
-- `tests/test_scripts.py` has regression tests for the scripts (`python3 -m unittest discover tests`).
+- `tests/test_scripts.py` has regression tests for the scripts (`python3 -m unittest` from the plugin folder).
 - `skills/knowledge-base/templates/` has starting points for the KB's Markdown files: the map, the
   update playbook, the sources list, the connections index, a document and a connection.
 - `docs/explainer/` builds the diagrams above (`python3 docs/explainer/render.py`, needs Chrome).
