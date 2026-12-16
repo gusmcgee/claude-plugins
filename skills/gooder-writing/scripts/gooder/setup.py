@@ -57,21 +57,29 @@ def read_json_file(path: Path) -> Any:
 
 
 def init(profile: Path, args: argparse.Namespace) -> None:
-    if profile.exists() or profile.is_symlink():
-        _check_reusable(profile)
     tmp = paths.tmp_profile(profile)
-    if tmp.exists():
-        shutil.rmtree(tmp)
-    profile.parent.mkdir(parents=True, exist_ok=True)
-    tmp.mkdir()
+    for path in (profile, tmp):
+        # A link would put the profile, or the cleanup's rmtree, somewhere other than the named folder.
+        if path.is_symlink():
+            raise GWError("refused", f"{path} is a symbolic link; give the folder's real path instead")
     try:
-        _build_skeleton(tmp)
         if profile.exists():
-            shutil.rmtree(profile)
-        os.rename(tmp, profile)
-    except BaseException:
-        shutil.rmtree(tmp, ignore_errors=True)
-        raise
+            _check_reusable(profile)
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        profile.parent.mkdir(parents=True, exist_ok=True)
+        tmp.mkdir()
+        try:
+            _build_skeleton(tmp)
+            if profile.exists():
+                shutil.rmtree(profile)
+            os.rename(tmp, profile)
+        except BaseException:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
+    except OSError as e:
+        where = e.filename or profile
+        raise GWError("refused", f"couldn't create the profile at {profile}: {e.strerror or e} ({where})") from None
     emit({"profile": str(profile)})
 
 
@@ -224,6 +232,9 @@ def _decode(raw: bytes) -> Tuple[Optional[str], Optional[str]]:
         return None, "isn't UTF-8 text; save it as UTF-8 and add it again"
 
 
+WEAK_CHARSETS = frozenset({"us-ascii", "ascii", "latin-1", "latin1", "iso-8859-1", "iso8859-1"})
+
+
 def _parse_eml(raw: bytes) -> Tuple[Optional[str], Optional[str], Optional[str]]:
     try:
         msg = BytesParser(policy=policy.default).parsebytes(raw)
@@ -232,11 +243,20 @@ def _parse_eml(raw: bytes) -> Tuple[Optional[str], Optional[str], Optional[str]]
             if msg.get_body(preferencelist=("html",)) is not None:
                 return None, None, "has only an HTML body; export it as plain text"
             return None, None, "has no text body"
-        text = body.get_content()
+        payload = body.get_payload(decode=True)
+        charset = (body.get_content_charset() or "").lower()
+        flowed = str(body.get_param("format") or "").lower() == "flowed"
+        delsp = str(body.get_param("delsp") or "").lower() == "yes"
     except Exception:  # the email package raises many types on malformed input
         return None, None, "couldn't be read as an email"
-    if not isinstance(text, str):
+    if not isinstance(payload, bytes):
         return None, None, "has no text body"
+    text = _decode_strict(payload, charset)
+    if text is None:
+        return None, None, f"uses a text encoding that can't be read (declared {charset or 'none'})"
+    text = normalize(text)
+    if flowed:
+        text = unflow(text, delsp)
     date: Optional[str] = None
     try:
         when = parsedate_to_datetime(str(msg.get("Date", "")))
@@ -244,6 +264,54 @@ def _parse_eml(raw: bytes) -> Tuple[Optional[str], Optional[str], Optional[str]]
     except (TypeError, ValueError, IndexError):
         pass
     return text, date, None
+
+
+def _decode_strict(payload: bytes, charset: str) -> Optional[str]:
+    """Never substitutes U+FFFD: a sample must keep the person's exact characters."""
+    if not charset or charset in WEAK_CHARSETS:
+        # Mail clients label UTF-8 and Windows text as ASCII or Latin-1 all the time. Valid UTF-8 is
+        # almost never meant as cp1252, and cp1252 is the superset of Latin-1 such text really uses.
+        attempts = ["utf-8", "cp1252"]
+    else:
+        attempts = [charset, "utf-8"]
+    for codec in attempts:
+        try:
+            return payload.decode(codec)
+        except (LookupError, UnicodeDecodeError):
+            continue
+    return None
+
+
+def unflow(text: str, delsp: bool) -> str:
+    """Joins RFC 3676 format=flowed soft breaks and removes space-stuffing."""
+    out: List[str] = []
+    pending: Optional[str] = None
+    pending_depth = 0
+    for line in text.split("\n"):
+        depth = len(line) - len(line.lstrip(">"))
+        content = line[depth:]
+        if content.startswith(" "):
+            content = content[1:]
+        soft = content.endswith(" ") and content != "-- "
+        if soft and delsp:
+            content = content[:-1]
+        if pending is not None and depth != pending_depth:
+            out.append(_quoted(pending, pending_depth))
+            pending = None
+        if pending is None:
+            pending, pending_depth = content, depth
+        else:
+            pending += content
+        if not soft:
+            out.append(_quoted(pending, pending_depth))
+            pending = None
+    if pending is not None:
+        out.append(_quoted(pending, pending_depth))
+    return "\n".join(out)
+
+
+def _quoted(content: str, depth: int) -> str:
+    return (">" * depth + " " + content) if depth else content
 
 
 def _walk(folder: Path) -> List[Tuple[str, Path]]:

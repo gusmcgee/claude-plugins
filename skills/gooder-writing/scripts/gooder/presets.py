@@ -189,10 +189,16 @@ def write(profile: Path, args: argparse.Namespace) -> None:
     groups = originals_by_genre(profile)
     for cell in sorted(set(groups) - set(owners)):
         problems.append(f"genre {cell!r} has originals but no preset")
+    for p in presets:
+        have = set(_registers(_members(p["cells"], groups)))
+        for register in sorted(set(p["signoffs"]) - have):
+            problems.append(f"preset {p['id']} has a {register} sign-off but no {register} originals")
     if not presets:
         problems.append("there must be at least one preset")
     if problems:
         raise GWError("invalid-file", "presets file: " + "; ".join(problems[:20]))
+    if not (profile / paths.SETUP_STATE).exists():
+        _refuse_changes(presets, list(current.values()))
     if len(presets) > 1:
         small = [p["id"] for p in presets if len(_members(p["cells"], groups)) < MERGE_BELOW]
         if small:
@@ -200,6 +206,31 @@ def write(profile: Path, args: argparse.Namespace) -> None:
                                      "samples; merge it into another preset")
     store.write_text(profile, paths.PRESETS, presets_md.dump(presets))
     emit({"presets": [p["id"] for p in presets]})
+
+
+def _refuse_changes(new: List[Preset], old: List[Preset]) -> None:
+    """v1 has no preset changes after setup: existing presets may only gain cells nobody owned."""
+    by_id = {p["id"]: p for p in new}
+    owned_before = {c for p in old for c in p["cells"]}
+    changed: List[str] = []
+    for p in old:
+        q = by_id.get(p["id"])
+        if q is None:
+            changed.append(f"preset {p['id']} is missing")
+            continue
+        if q["name"] != p["name"]:
+            changed.append(f"preset {p['id']} is renamed")
+        if not set(p["cells"]) <= set(q["cells"]):
+            changed.append(f"preset {p['id']} loses a genre")
+        if any(q["signoffs"].get(r) != text for r, text in p["signoffs"].items()):
+            changed.append(f"preset {p['id']} changes a sign-off")
+    for q in new:
+        before = next((p for p in old if p["id"] == q["id"]), None)
+        moved = [c for c in q["cells"] if c in owned_before and (before is None or c not in before["cells"])]
+        if moved:
+            changed.append(f"preset {q['id']} takes {', '.join(moved)} from another preset")
+    if changed:
+        raise GWError("refused", "changing presets after setup isn't available yet (" + "; ".join(changed) + ")")
 
 
 def _signoff_words(text: str) -> str:

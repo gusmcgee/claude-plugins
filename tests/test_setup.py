@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import subprocess
@@ -63,6 +64,21 @@ class InitTest(SetupTestCase):
         self.assertIn("resume", self.assert_error(self.state("setup", "init"), "refused")["error"]["message"])
         (self.profile / ".setup-state").unlink()
         self.assertIn("already holds", self.assert_error(self.state("setup", "init"), "refused")["error"]["message"])
+
+    def test_symlinked_folder_is_refused(self) -> None:
+        target = self.root / "elsewhere"
+        target.mkdir()
+        self.profile.parent.mkdir(parents=True)
+        self.profile.symlink_to(target)
+        self.assertIn("link", self.assert_error(self.state("setup", "init"), "refused")["error"]["message"])
+        self.profile.unlink()
+        self.profile.symlink_to(self.root / "missing")
+        self.assert_error(self.state("setup", "init"), "refused")
+
+    def test_os_errors_come_back_as_one_json_line(self) -> None:
+        (self.home / ".claude").write_text("a file where a folder should be")
+        data = self.assert_error(self.state("setup", "init"), "refused")
+        self.assertIn(str(self.profile.parent), data["error"]["message"])
 
     def test_leftover_tmp_from_an_interrupted_init_is_replaced(self) -> None:
         tmp = self.profile.with_name(self.profile.name + ".tmp")
@@ -225,6 +241,59 @@ class CollectTest(SetupTestCase):
         self.assertIn("HTML", by_name["html-only.eml"]["reason"])
         manifest = json.loads((self.profile / ".intake" / data["run"] / "manifest.json").read_text())
         self.assertEqual(manifest["files"][0]["date"], "2026-03-03")
+
+    def eml(self, name: str, headers: str, body: bytes) -> str:
+        path = self.folder / name
+        path.write_bytes(headers.encode("ascii") + b"\n\n" + body)
+        return name
+
+    def staged(self, data: dict) -> dict:
+        return {f["name"]: (Path(f["path"]).read_text(encoding="utf-8") if f["path"] else f["reason"])
+                for f in data["files"]}
+
+    def test_eml_charsets_decode_strictly(self) -> None:
+        self.init()
+        words = prose(25, 21).encode("ascii")
+        self.eml("latin1.eml", "Content-Type: text/plain; charset=iso-8859-1\nContent-Transfer-Encoding: 8bit",
+                 words + b"Caf\xe9 ok.\n")
+        self.eml("ascii-cp1252.eml", "Content-Type: text/plain; charset=us-ascii\nContent-Transfer-Encoding: 8bit",
+                 words + b"It\x92s \x93fine\x94.\n")
+        self.eml("none-utf8.eml", "Content-Transfer-Encoding: 8bit", words + "Na\u00efve \u2014 ok.\n".encode("utf-8"))
+        self.eml("declared-koi8.eml", "Content-Type: text/plain; charset=koi8-r\nContent-Transfer-Encoding: base64",
+                 base64.b64encode(words + "\u043f\u0440\u0438\u0432\u0435\u0442\n".encode("koi8-r")))
+        self.eml("bad-utf8.eml", "Content-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit",
+                 words + b"broken \xff\xfe bytes\n")
+        self.eml("unknown.eml", "Content-Type: text/plain; charset=x-made-up\nContent-Transfer-Encoding: 8bit",
+                 words + b"\xe9\n")
+        out = self.staged(self.collect())
+        self.assertTrue(out["latin1.eml"].endswith("Caf\u00e9 ok.\n"))
+        self.assertTrue(out["ascii-cp1252.eml"].endswith("It\u2019s \u201cfine\u201d.\n"))
+        self.assertTrue(out["none-utf8.eml"].endswith("Na\u00efve \u2014 ok.\n"))
+        self.assertTrue(out["declared-koi8.eml"].endswith("\u043f\u0440\u0438\u0432\u0435\u0442\n"))
+        self.assertIn("encoding", out["bad-utf8.eml"])
+        self.assertIn("encoding", out["unknown.eml"])
+        for text in out.values():
+            self.assertNotIn("\ufffd", text)
+
+    def test_eml_keeps_a_replacement_character_the_source_had(self) -> None:
+        self.init()
+        self.eml("fffd.eml", "Content-Type: text/plain; charset=utf-8",
+                 prose(25, 22).encode("ascii") + "odd \ufffd mark\n".encode("utf-8"))
+        self.assertIn("\ufffd", self.staged(self.collect())["fffd.eml"])
+
+    def test_format_flowed_is_unflowed(self) -> None:
+        self.init()
+        self.eml("flowed.eml", "Content-Type: text/plain; charset=utf-8; format=Flowed",
+                 b"This line is long \r\nand flows on.\r\n \r\n From here, stuffed.\r\n>quoted \r\n>text\r\n"
+                 b"-- \r\nSam\r\n" + prose(25, 23).encode("ascii"))
+        self.eml("delsp.eml", "Content-Type: text/plain; format=flowed; delsp=yes",
+                 b"Sup \r\nercalifragilistic word.\r\n" + prose(25, 24).encode("ascii"))
+        self.eml("fixed.eml", "Content-Type: text/plain", b"Ends with a space \r\nstays.\r\n" + prose(25, 25).encode("ascii"))
+        out = self.staged(self.collect())
+        self.assertTrue(out["flowed.eml"].startswith(
+            "This line is long and flows on.\n\nFrom here, stuffed.\n> quoted text\n-- \nSam\n"))
+        self.assertTrue(out["delsp.eml"].startswith("Supercalifragilistic word.\n"))
+        self.assertTrue(out["fixed.eml"].startswith("Ends with a space \nstays.\n"))
 
     def test_eml_date_orders_ahead_of_file_time(self) -> None:
         self.init()

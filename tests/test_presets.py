@@ -133,6 +133,45 @@ class WriteTest(PresetsTestCase):
         self.assert_ok(self.write_presets([{"id": "all", "name": "Everything", "cells": ["email", "essay", "notes"]}]))
 
 
+class WriteAfterSetupTest(PresetsTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        for i in range(3):
+            write_sample(self.profile, f"s-0{i}", "email")
+        write_sample(self.profile, "s-10", "essay", register="formal")
+        write_sample(self.profile, "s-11", "essay", register="formal")
+        self.assert_ok(self.write_presets([
+            {"id": "email", "name": "Email", "cells": ["email"], "signoffs": {"neutral": "Thanks,\nSam"}},
+            {"id": "essay", "name": "Essays", "cells": ["essay"]}]))
+        self.assert_ok(self.state("setup", "finish"))
+
+    def test_new_cells_and_presets_are_allowed(self) -> None:
+        write_sample(self.profile, "s-20", "memo")
+        write_sample(self.profile, "s-30", "post", register="casual")
+        write_sample(self.profile, "s-31", "post", register="casual")
+        self.assert_ok(self.write_presets([
+            {"id": "email", "name": "Email", "cells": ["email", "memo"], "structure": ["opens with the ask"]},
+            {"id": "essay", "name": "Essays", "cells": ["essay"], "signoffs": {"formal": "Best,\nSam"}},
+            {"id": "post", "name": "Posts", "cells": ["post"], "signoffs": {"casual": "-S"}}]))
+
+    def test_changes_to_existing_presets_are_refused(self) -> None:
+        for presets in (
+                [{"id": "email", "name": "Mail", "cells": ["email"]}, {"id": "essay", "name": "Essays", "cells": ["essay"]}],
+                [{"id": "email", "name": "Email", "cells": ["email", "essay"]}],
+                [{"id": "email", "name": "Email", "cells": ["email"]}, {"id": "extra", "name": "Extra", "cells": ["essay"]}],
+                [{"id": "email", "name": "Email", "cells": ["email"], "signoffs": {"neutral": "Cheers"}},
+                 {"id": "essay", "name": "Essays", "cells": ["essay"]}]):
+            with self.subTest(presets=presets):
+                self.assertIn("isn't available yet",
+                              self.assert_error(self.write_presets(presets), "refused")["error"]["message"])
+
+    def test_signoffs_only_for_registers_with_originals(self) -> None:
+        data = self.assert_error(self.write_presets([
+            {"id": "email", "name": "Email", "cells": ["email"]},
+            {"id": "essay", "name": "Essays", "cells": ["essay"], "signoffs": {"casual": "later"}}]), "invalid-file")
+        self.assertIn("no casual originals", data["error"]["message"])
+
+
 class ShowTest(PresetsTestCase):
     def test_show(self) -> None:
         self.assertEqual(self.state("presets", "show").stdout, "No presets yet.\n")

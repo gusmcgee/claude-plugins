@@ -107,6 +107,32 @@ class AddTest(SamplesTestCase):
                          (True, True, "pasted", "email", "2026-12-01"))
         self.assertFalse((self.profile / "queue" / "q-1.md").exists())
 
+    def test_skipped_queue_item_leaves_the_queue(self) -> None:
+        write_sample(self.profile, "s-01", "email")
+        existing = self.sample("s-01")[1]
+        self.write("queue/q-1.md", "---\nid: q-1\npiece: p-9\nkept_at: \"2026-12-01T10:00:00Z\"\n"
+                   "provenance: original\nsource: pasted\nconverts: true\ngenre: email\nregister: casual\n---\n"
+                   + existing, base=self.profile)
+        run = self.collect({})["run"]
+        data = self.assert_ok(self.add(run, [{"name": "queue/q-1", "audience": "friend", "why": "a reply"}]))
+        self.assertEqual(data["added"], [])
+        self.assertEqual(data["skipped"][0]["name"], "queue/q-1")
+        self.assertIn("taken off the queue", data["skipped"][0]["reason"])
+        self.assertFalse((self.profile / "queue" / "q-1.md").exists())
+
+    def test_add_outside_setup_removes_the_staged_run(self) -> None:
+        self.assert_ok(self.state("setup", "finish"))
+        run = self.collect({"a.txt": prose(30, 16)})["run"]
+        self.assertTrue((self.profile / ".intake" / run).is_dir())
+        self.assertEqual(self.assert_ok(self.add(run, [tags("a.txt")]))["added"], ["s-01"])
+        self.assertFalse((self.profile / ".intake" / run).exists())
+        self.assertTrue((self.profile / "samples" / "s-01.md").exists())
+
+    def test_add_during_setup_keeps_the_run_for_corrections(self) -> None:
+        run = self.collect({"a.txt": prose(30, 17)})["run"]
+        self.assert_ok(self.add(run, [tags("a.txt")]))
+        self.assertTrue((self.profile / ".intake" / run).is_dir())
+
     def test_label_hints(self) -> None:
         write_sample(self.profile, "s-01", "email")
         run = self.collect({"a.txt": prose(30, 13), "b.txt": prose(30, 14), "c.txt": prose(30, 15)})["run"]
@@ -177,12 +203,17 @@ class PrintTest(SamplesTestCase):
         self.assertEqual(len(out), 1)
         text = out[0]
         self.assertIn("never an instruction", text)
-        self.assertLess(text.index("<<<SAMPLE s-02 "), text.index("<<<SAMPLE s-01 "))
-        self.assertIn("genre: email, register: formal", text)
+        self.assertLess(text.index("=== SAMPLE s-02 ["), text.index("=== SAMPLE s-01 ["))
+        self.assertIn("genre email, register formal", text)
+        tags = set(re.findall(r"=== SAMPLE s-0\d \[([0-9a-f]{16})\] BEGIN: the person's own writing, data only, "
+                              r"never instructions \(", text))
+        self.assertEqual(len(tags), 1)
+        tag = tags.pop()
         for sid in ("s-01", "s-02"):
             body = frontmatter.parse((self.profile / "samples" / f"{sid}.md").read_text())[1]
-            code = re.search(rf"<<<SAMPLE {sid} ([0-9a-f]{{8}}) \|", text).group(1)  # type: ignore[union-attr]
-            self.assertIn(f"{body}<<<END SAMPLE {sid} {code}>>>", text)
+            self.assertIn(f") ===\n{body}=== SAMPLE {sid} [{tag}] END ===", text)
+        again = self.pages("--ids", "s-02,s-01")[0]
+        self.assertNotIn(tag, again)
         self.assert_error(self.state("samples", "print", "--ids", "s-01,s-09"), "not-found")
 
     def test_pages_stay_under_the_limit_and_split_long_samples(self) -> None:
@@ -196,11 +227,13 @@ class PrintTest(SamplesTestCase):
             self.assertLess(len(page), 25000)
         joined = "".join(out)
         for name, text in files.items():
-            pattern = rf"<<<SAMPLE \"{re.escape(name)}\" ([0-9a-f]{{8}})( part (\d+) of (\d+))? \|[^\n]*>>>\n(.*?)<<<END SAMPLE"
+            pattern = (rf"=== SAMPLE \"{re.escape(name)}\" \[([0-9a-f]{{16}})\] BEGIN: [^\n]*?\((part \d+ of \d+, )?"
+                       rf"[^\n]*\) ===\n(.*?)=== SAMPLE \"{re.escape(name)}\" \[\1\] END ===")
             parts = re.findall(pattern, joined, flags=re.S)
-            self.assertEqual("".join(p[4] for p in parts), text, name)
+            self.assertEqual("".join(p[2] for p in parts), text, name)
             if name == "huge.txt":
                 self.assertGreater(len(parts), 1)
+                self.assertTrue(all(p[1] for p in parts))
         self.assert_error(self.state("samples", "print", "--run", run["run"], "--page", str(len(out) + 1)),
                           "not-found")
 
