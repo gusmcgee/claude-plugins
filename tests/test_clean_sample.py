@@ -2,6 +2,7 @@ import unittest
 
 from tests.support.harness import GWTestCase
 from gooder import clean
+from gooder.errors import GWError
 from gooder.textutil import word_count
 
 BODY = """Hey Tomas,
@@ -94,6 +95,17 @@ Ruth
         out = cleaned(text)
         self.assertEqual(out.text, "Done, sent it.\n\nRuth\n")
         self.assertEqual(out.quoted, 1)
+
+
+    def test_attribution_needs_a_date_time_or_address(self) -> None:
+        text = "Hi Ana,\n\nOn Monday the team lead wrote:\nwe ship Friday. I think that's too soon.\n\nBest,\nSam\n"
+        out = cleaned(text)
+        self.assertEqual((out.text, out.quoted), (text, 0))
+
+    def test_sentence_ending_in_wrote_is_kept(self) -> None:
+        text = "I agree. As my teacher wrote:\n> brevity is the soul\nSo true.\n"
+        out = cleaned(text)
+        self.assertEqual((out.text, out.quoted), ("I agree. As my teacher wrote:\nSo true.\n", 1))
 
 
 class ForwardTest(unittest.TestCase):
@@ -189,6 +201,31 @@ Sent from my iPhone
         text = "Notes from the meeting\n\nFrom: the design team, about the launch.\nWe agreed to push to March.\n"
         self.assertEqual(cleaned(text).text, text)
 
+    def test_bare_double_dash_is_not_a_delimiter_before_prose(self) -> None:
+        text = "Hi Ana,\n\nThe list:\n--\nitem one\nitem two\n\nBest,\nSam\n"
+        out = cleaned(text)
+        self.assertEqual((out.text, out.signature), (text, 0))
+
+    def test_bare_double_dash_before_contact_block(self) -> None:
+        text = "See you then.\n\nSam\n--\nSam Lee | Acme Inc\n555-201-3344\n"
+        self.assertEqual(cleaned(text).text, "See you then.\n\nSam\n")
+
+    def test_closing_and_name_after_delimiter_are_kept(self) -> None:
+        text = "See you then.\n\n-- \nBest,\nSam\nSam Lee | Acme Inc\n555-201-3344\n"
+        self.assertEqual(cleaned(text).text, "See you then.\n\nBest,\nSam\n")
+
+    def test_own_contact_lines_in_the_text_are_kept(self) -> None:
+        for text in ("Hey,\n\nmy number is 555 123 4567\n",
+                     "Notes from today:\n- Ship Friday\n- Email ana@example.com\n- Call 555-123-4567\n",
+                     "Hi team,\n\nThe new site is live at www.example.com\n"):
+            with self.subTest(text=text):
+                out = cleaned(text)
+                self.assertEqual((out.text, out.signature), (text, 0))
+
+    def test_mobile_footer_right_after_name(self) -> None:
+        out = cleaned("Text.\n\nThanks,\nSam\nSent from my iPhone\n")
+        self.assertEqual((out.text, out.signature), ("Text.\n\nThanks,\nSam\n", 1))
+
     def test_mobile_footer(self) -> None:
         text = f"On my way, ten minutes.\n\n{SIGNOFF}\n\nSent from my iPhone\n"
         out = cleaned(text)
@@ -231,7 +268,7 @@ addressee. If you are not the intended recipient, please delete it.
 
 
 def cleaned_eml(raw: str) -> clean.Cleaned:
-    return clean.clean(clean.unpack(raw))
+    return clean.clean(clean.read_sample(raw.encode("utf-8")))
 
 
 class EmlTest(unittest.TestCase):
@@ -300,6 +337,42 @@ class EmlTest(unittest.TestCase):
         self.assertEqual(cleaned_eml(text).text, "Short one: March works.\n\nR\n")
 
 
+class EmlDecodingTest(unittest.TestCase):
+    HDR = b"From: Sam <s@example.com>\r\nTo: Ana <a@example.com>\r\nSubject: hi\r\n"
+
+    def body(self, headers: bytes, payload: bytes) -> str:
+        return clean.read_sample(self.HDR + headers + b"\r\n\r\n" + payload)
+
+    def test_utf8_under_a_weak_label_is_utf8(self) -> None:
+        payload = b"It\xe2\x80\x99s caf\xc3\xa9\r\n"
+        for headers in (b"Content-Type: text/plain; charset=iso-8859-1\r\nContent-Transfer-Encoding: 8bit",
+                        b"Content-Type: text/plain", b"MIME-Version: 1.0"):
+            with self.subTest(headers=headers):
+                self.assertEqual(self.body(headers, payload), "It\u2019s caf\u00e9\n")
+
+    def test_cp1252_quotes_under_latin1_label(self) -> None:
+        text = self.body(b"Content-Type: text/plain; charset=iso-8859-1\r\nContent-Transfer-Encoding: quoted-printable",
+                         b"It=92s =93fine=94 caf=E9\r\n")
+        self.assertEqual(text, "It\u2019s \u201cfine\u201d caf\u00e9\n")
+
+    def test_format_flowed_is_unflowed(self) -> None:
+        text = self.body(b"Content-Type: text/plain; charset=utf-8; format=flowed",
+                         b"This line is long \r\nand flows on.\r\n")
+        self.assertEqual(text, "This line is long and flows on.\n")
+
+    def test_undecodable_body_is_an_error(self) -> None:
+        for headers, payload in ((b"Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit",
+                                  b"caf\xe9\r\n"),
+                                 (b"Content-Type: text/plain; charset=x-bogus", b"caf\xe9\r\n")):
+            with self.subTest(headers=headers):
+                with self.assertRaises(GWError) as cm:
+                    self.body(headers, payload)
+                self.assertEqual(cm.exception.code, "invalid-file")
+
+    def test_unknown_charset_that_is_utf8_falls_back(self) -> None:
+        self.assertEqual(self.body(b"Content-Type: text/plain; charset=x-bogus", b"cafe\r\n"), "cafe\n")
+
+
 class CleanCliTest(GWTestCase):
     def test_writes_output_and_counts(self) -> None:
         src = self.write("in.txt", f"{BODY}\r\n\r\n{SIGNOFF}\r\n\r\n-- \r\nRuth Adler\r\n555-201-3344\r\n")
@@ -319,6 +392,14 @@ class CleanCliTest(GWTestCase):
         out = self.root / "out.md"
         self.assert_ok(self.run_script("clean_sample.py", "--in", str(src), "--out", str(out)))
         self.assertEqual(out.read_text(encoding="utf-8"), "Caf\u00e9 at noon.\n")
+
+    def test_bogus_charset_is_a_json_error(self) -> None:
+        src = self.project / "bogus.eml"
+        src.write_bytes(b"From: a@example.com\r\nTo: b@example.com\r\nSubject: hi\r\n"
+                        b"Content-Type: text/plain; charset=x-bogus\r\n\r\ncaf\xe9\r\n")
+        result = self.run_script("clean_sample.py", "--in", str(src), "--out", str(self.root / "o"))
+        self.assert_error(result, "invalid-file")
+        self.assertEqual(result.stderr, "")
 
     def test_missing_input(self) -> None:
         result = self.run_script("clean_sample.py", "--in", str(self.project / "x.txt"), "--out", str(self.root / "o"))

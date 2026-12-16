@@ -6,13 +6,10 @@ the person's exact characters; only blank lines at the seams of a removal are co
 """
 from __future__ import annotations
 
-import email.policy
 import re
-from email.message import EmailMessage
-from email.parser import BytesParser, Parser
-from html.parser import HTMLParser
-from typing import List, NamedTuple, Optional, Tuple, cast
+from typing import List, NamedTuple, Optional, Tuple
 
+from . import eml
 from .errors import GWError
 from .textutil import normalize
 
@@ -26,152 +23,20 @@ class Cleaned(NamedTuple):
 
 QUOTE, FORWARD, SIG = "quoted", "forwarded", "signature"
 
-# --- .eml input -------------------------------------------------------------------------------
-
-_HEADER = re.compile(r"^([A-Za-z][A-Za-z0-9-]*):[ \t]")
-_MAIL_HEADERS = frozenset({
-    "from", "to", "cc", "bcc", "subject", "date", "message-id", "mime-version", "received", "return-path",
-    "delivered-to", "reply-to", "content-type", "content-transfer-encoding", "in-reply-to", "references",
-})
-
-
-def looks_like_eml(text: str) -> bool:
-    """A header block at the top, ended by a blank line. Outlook's quoted "Sent:" header isn't one."""
-    names: List[str] = []
-    for line in normalize(text).split("\n"):
-        if not line.strip():
-            break
-        if line[0] in " \t" and names:
-            continue
-        m = _HEADER.match(line)
-        if not m:
-            return False
-        names.append(m.group(1).lower())
-    else:
-        return False
-    known = [n for n in names if n in _MAIL_HEADERS or n.startswith("x-")]
-    return len(known) >= 2 and "sent" not in names
-
-
-def _body_of(msg: EmailMessage) -> str:
-    part = msg.get_body(preferencelist=("plain", "html"))
-    if part is None:
-        return ""
-    content = part.get_content()
-    if not isinstance(content, str):
-        return ""
-    content = normalize(content)
-    return html_to_text(content) if part.get_content_subtype() == "html" else content
-
-
-def eml_body(text: str) -> str:
-    return _body_of(cast(EmailMessage, Parser(policy=email.policy.default).parsestr(text)))
-
-
-def eml_body_bytes(data: bytes) -> str:
-    return _body_of(cast(EmailMessage, BytesParser(policy=email.policy.default).parsebytes(data)))
-
-
-def unpack(text: str) -> str:
-    """The body of a raw .eml or .eml-derived text (headers on top); any other text as it is."""
-    text = normalize(text)
-    return eml_body(text) if looks_like_eml(text) else text
-
-
 def read_sample(data: bytes) -> str:
-    """The sample's text: UTF-8, or a raw .eml in whatever charset it declares, unpacked."""
+    """The sample's text: UTF-8 text, or the body of a raw or header-topped .eml."""
+    if eml.looks_like_eml(data):
+        text, _, reason = eml.parse(data, allow_html=True)
+        if text is None:
+            raise GWError("invalid-file", f"the email {reason}")
+        return text
     try:
-        text = data.decode("utf-8")
+        text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        if looks_like_eml(data.decode("latin-1")):
-            return eml_body_bytes(data)
         raise GWError("invalid-file", "the file isn't UTF-8 text or an email") from None
     if "\x00" in text:
         raise GWError("invalid-file", "the file isn't text")
-    return unpack(text)
-
-
-# --- HTML email bodies ------------------------------------------------------------------------
-
-_BLOCK_TAGS = frozenset({"div", "p", "li", "tr", "table", "ul", "ol", "pre", "h1", "h2", "h3", "h4", "h5", "h6",
-                         "blockquote", "hr"})
-_VOID_TAGS = frozenset({"br", "img", "hr", "meta", "input", "link", "wbr", "col", "area", "base", "source"})
-_SKIP_TAGS = frozenset({"script", "style", "head", "title"})
-_QUOTE_CLASSES = ("gmail_quote", "yahoo_quoted", "moz-cite-prefix", "protonmail_quote")
-
-
-class _HTMLText(HTMLParser):
-    """Text of an HTML body, with quoted parts prefixed "> " and a signature div after a "-- " line."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.lines: List[str] = []
-        self.buf = ""
-        self.buf_quoted = False
-        self.stack: List[Tuple[str, bool, bool]] = []
-
-    def _depth(self, idx: int) -> int:
-        return sum(1 for entry in self.stack if entry[idx])
-
-    def _flush(self, force: bool = False) -> None:
-        if self.buf.strip() or force:
-            line = self.buf.strip()
-            quoted = self.buf_quoted or self._depth(1) > 0
-            self.lines.append(("> " + line).rstrip() if quoted else line)
-        self.buf = ""
-        self.buf_quoted = False
-
-    def handle_starttag(self, tag: str, attrs: List[Tuple[str, Optional[str]]]) -> None:
-        a = {k: v or "" for k, v in attrs}
-        classes = a.get("class", "")
-        if tag == "br":
-            self._flush(force=True)
-            return
-        if tag in _BLOCK_TAGS:
-            self._flush()
-        if tag in _VOID_TAGS:
-            return
-        is_quote = tag == "blockquote" or any(c in classes for c in _QUOTE_CLASSES)
-        is_sig = "gmail_signature" in classes or a.get("id", "") == "Signature"
-        is_skip = tag in _SKIP_TAGS
-        if is_sig:
-            self._flush()
-            self.lines.append("-- ")
-        self.stack.append((tag, is_quote, is_skip))
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in _VOID_TAGS:
-            return
-        if tag in _BLOCK_TAGS:
-            self._flush()
-        for k in range(len(self.stack) - 1, -1, -1):
-            if self.stack[k][0] == tag:
-                del self.stack[k:]
-                break
-        if tag == "p":
-            self.lines.append("")
-
-    def handle_data(self, data: str) -> None:
-        if self._depth(2):
-            return
-        text = re.sub(r"[ \t\r\n]+", " ", data)
-        if not self.buf:
-            text = text.lstrip()
-        if text:
-            self.buf += text
-            if self._depth(1):
-                self.buf_quoted = True
-
-    def text(self) -> str:
-        self._flush()
-        return "\n".join(self.lines)
-
-
-def html_to_text(html: str) -> str:
-    parser = _HTMLText()
-    parser.feed(html)
-    parser.close()
-    return re.sub(r"\n{3,}", "\n\n", parser.text()).strip("\n")
+    return normalize(text)
 
 
 # --- line classification ----------------------------------------------------------------------
@@ -187,6 +52,12 @@ _HDR_TO = re.compile(r"^\*?(?:To|Subject):\*?\s", re.I)
 _HDR_FW_SUBJECT = re.compile(r"^\*?Subject:\*?\s*(?:FW|Fwd|Fw)\s*:", re.I)
 _ON_WROTE = re.compile(r"^On\b.{4,250}\bwrote:$")
 _ANY_WROTE = re.compile(r"^.{1,200}\bwrote:$")
+_MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?"
+_ATTRIBUTION_TOKEN = re.compile(
+    r"@|<[^>]+>|\b\d{1,2}:\d{2}\b|\b\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}\b|\b(?:19|20)\d{2}\b"
+    r"|\b" + _MONTH + r"\s+\d{1,2}\b|\b\d{1,2}\s+" + _MONTH + r"(?!\w)", re.I)
+_SENTENCE_BREAK = re.compile(r"[.!?]\s+[A-Z]")
+_LIST_ITEM = re.compile(r"^(?:[-*+\u2022]|\d+[.)])\s")
 
 _CLOSING = re.compile(
     r"^(?:thanks|thank you|thanks again|thanks so much|many thanks|much appreciated|best|best wishes|"
@@ -291,16 +162,23 @@ def _reply_header(lines: List[str], i: int) -> Optional[str]:
     return FORWARD if any(_HDR_FW_SUBJECT.match(b) for b in block) else QUOTE
 
 
+def _is_attribution(s: str) -> bool:
+    """A line that is nothing but an attribution: it names a date, time or address, not a sentence."""
+    return bool(_ATTRIBUTION_TOKEN.search(s)) and not _SENTENCE_BREAK.search(s)
+
+
 def _attribution(lines: List[str], i: int) -> int:
     """How many lines an "On ... wrote:" attribution starting at line i spans (0 if none)."""
     s = lines[i].strip()
-    if _ON_WROTE.match(s):
+    if _ON_WROTE.match(s) and _is_attribution(s):
         return 1
-    if _ANY_WROTE.match(s) and not s.startswith(">"):
+    if _ANY_WROTE.match(s) and not s.startswith(">") and _is_attribution(s):
         nxt = _next_nonblank(lines, i + 1)
         return 1 if nxt is not None and lines[nxt].lstrip().startswith(">") else 0
-    if s.startswith("On ") and i + 1 < len(lines) and _ON_WROTE.match(s + " " + lines[i + 1].strip()):
-        return 2
+    if s.startswith("On ") and i + 1 < len(lines):
+        joined = s + " " + lines[i + 1].strip()
+        if _ON_WROTE.match(joined) and _is_attribution(joined):
+            return 2
     return 0
 
 
@@ -364,15 +242,33 @@ def _count_runs(lines: List[str], tags: List[Optional[str]], kind: str) -> int:
     return runs
 
 
+def _is_sig_line(s: str) -> bool:
+    return bool(_contact_kind(s)) or _is_title(s) or _is_name(s)
+
+
 def _tag_dash_signature(lines: List[str], tags: List[Optional[str]]) -> int:
-    marks = [k for k, line in enumerate(lines) if tags[k] is None and (line == "-- " or line.strip() == "--")]
-    if not marks:
-        return 0
-    k = marks[-1]
-    while k < len(lines) and tags[k] is None:
-        tags[k] = SIG
-        k += 1
-    return 1
+    """The `-- ` block. A bare "--" counts only before a short contact or title block."""
+    for start in range(len(lines) - 1, -1, -1):
+        if tags[start] is not None or lines[start].strip() != "--":
+            continue
+        end = start + 1
+        while end < len(lines) and tags[end] is None:
+            end += 1
+        content = [k for k in range(start + 1, end) if lines[k].strip()]
+        if lines[start] != "-- " and not (
+                0 < len(content) <= 8 and all(_is_sig_line(lines[k].strip()) for k in content)
+                and any(_contact_kind(lines[k].strip()) or _is_title(lines[k].strip()) for k in content)):
+            continue
+        keep = set()
+        closing = next((k for k in content if _is_closing(lines[k].strip())), None)
+        if closing is not None:
+            keep = {k for k in content if k >= closing}
+            keep = set(sorted(keep)[:2])
+        for k in range(start, end):
+            if k not in keep:
+                tags[k] = SIG
+        return 1
+    return 0
 
 
 def _kept_tail(lines: List[str], tags: List[Optional[str]]) -> List[int]:
@@ -394,24 +290,24 @@ def _strip_footer(lines: List[str], tags: List[Optional[str]]) -> bool:
         for k in para:
             tags[k] = SIG
         return True
+    if len(para) > 1 and _is_footer(lines[para[0]].strip()):
+        tags[para[0]] = SIG
+        return True
     return False
 
 
 def _strip_contact_block(lines: List[str], tags: List[Optional[str]]) -> bool:
     kept = _kept_tail(lines, tags)
     region: List[int] = []
-    strong = False
     above: Optional[str] = None
     for k in reversed(kept):
         s = lines[k].strip()
         if not s:
             region.append(k)
             continue
-        kind = _contact_kind(s)
-        if kind is None and not _is_title(s):
+        if _LIST_ITEM.match(s) or (_contact_kind(s) is None and not _is_title(s)):
             above = s
             break
-        strong = strong or kind == "strong"
         region.append(k)
     region.reverse()
     content = [k for k in region if lines[k].strip()]
@@ -421,7 +317,7 @@ def _strip_contact_block(lines: List[str], tags: List[Optional[str]]) -> bool:
         # The line right after a closing is the name, even when it reads like a title ("The Events Team").
         if _contact_kind(lines[content[0]].strip()) is None:
             content = content[1:]
-    elif not (strong or (above is not None and _is_name(above))):
+    elif above is None or not _is_name(above):
         return False
     if not content:
         return False

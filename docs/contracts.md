@@ -447,8 +447,8 @@ and an AI instruction's or imperative's span is its sentence, so a span left out
 whole instruction. Low flags inside a high span are dropped.
 
 `clean_sample.py`: the `removed` counts are blocks. `--in` may be plain text, `.eml`-derived text (a
-header block on top) or a raw `.eml` in any charset; headers are dropped and `words_before` counts the
-body. `--out` is written through `gooder.store` (atomic), UTF-8 with `\n` line endings.
+header block on top) or a raw `.eml`, decoded strictly by `gooder.eml` as setup's intake does (an
+undecodable body is `invalid-file`); headers are dropped and `words_before` counts the body. `--out` is written through `gooder.store` (atomic), UTF-8 with `\n` line endings.
 
 ## Tests
 
