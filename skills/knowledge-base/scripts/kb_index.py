@@ -260,6 +260,7 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
 
     rows: list[dict] = []
     roles: dict[str, int] | None = None
+    unread: list[int] = []  # columns no role claims, kept only to warn before dropping them
     first = last = None
     for i, line in enumerate(body.splitlines()):
         if not line.strip().startswith("|"):
@@ -272,6 +273,8 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
             continue
         if roles is None:  # the header row, whatever it is called
             roles = map_header(cells)
+            if "covers" not in roles:
+                unread = [j for j, c in enumerate(cells) if c and j not in roles.values()]
             continue
         if not any(cells):
             continue  # scaffold placeholder
@@ -296,6 +299,7 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
             "path": (lm.group(1) if lm else path).split("#")[0].strip(),
             "covers": at("covers"),
             "cells": cells,
+            "unread": " | ".join(cells[j] for j in unread if j < len(cells) and cells[j]),
         })
     return rows, ((first, last) if first is not None and last is not None else None)
 
@@ -360,8 +364,11 @@ def build_one(
         covers = fm.get("covers") or (old or {}).get("covers") or "TODO: one-line covers summary"
 
         if key_field:
-            key = (fm.get(key_field) or "").strip() or (old or {}).get("key", "")
+            key = (fm.get(key_field) or "").strip()
             if not key:
+                # Shown from the old row so nothing vanishes, but still reported: a key
+                # that lives only in the table is the fact-only-in-the-index this forbids.
+                key = (old or {}).get("key", "")
                 findings.append((
                     "no-key", rel,
                     f"keyed index wants `{key_field}:` in the document's frontmatter",
@@ -391,6 +398,12 @@ def build_one(
                     "covers-in-table", rel,
                     "summary lives only in the Index — move it into the doc's `covers:`",
                 ))
+        if old and old.get("unread") and not fm.get("covers") and not old["covers"]:
+            findings.append((
+                "unread-column", rel,
+                f"row text {old['unread'][:60]!r} sits in a column kb_index doesn't read as the "
+                "summary — move it into the doc's `covers:` (or name the column Covers) first",
+            ))
         if not covers or TODO_RE.search(covers):
             findings.append(("no-covers", rel, "no 'covers…' summary — the row can't earn its place"))
 
@@ -405,7 +418,7 @@ def build_one(
             # --apply would destroy prose that exists nowhere else.
             shown = " | ".join(c for c in r["cells"] if c)[:70]
             findings.append((
-                "unparsed-row", spec["section"],
+                "unparsed-row", f"{spec['file']}: {spec['section']}",
                 f"no file path in row “{shown}” — --apply would drop whatever it says",
             ))
         elif r["path"] not in seen:
@@ -496,19 +509,20 @@ def main() -> int:
 
     findings += coverage_findings(root, cfg, specs)
 
-    if missing_sections:
-        for fname, section in missing_sections:
-            print(f"No '## {section}' section in {fname}. Add one (heading + table header) first.",
-                  file=sys.stderr)
-        if not edits:
-            return 2
+    for fname, section in missing_sections:
+        why = (f"no '## {section}' heading with a table under it — add the heading and a "
+               "`| # | Title | Type | File | Covers |` header (key_label replaces #) first")
+        findings.append(("missing-section", fname, why))
+        print(f"{fname}: {why}", file=sys.stderr)
+    if missing_sections and not edits and not args.json:
+        return 2
 
     if args.apply:
         # A row no path could be read out of is the one case where regenerating
         # destroys prose that exists nowhere else, so this refuses rather than
         # warning and then doing it anyway. Reporting a risk and then taking it
         # is not a safeguard.
-        unparsed = [f for f in findings if f[0] == "unparsed-row"]
+        unparsed = [f for f in findings if f[0] in ("unparsed-row", "unread-column")]
         if unparsed and not args.force:
             print(
                 f"REFUSING to rewrite: {len(unparsed)} index row(s) could not be read, and what "
@@ -529,8 +543,9 @@ def main() -> int:
             for (first, last), lines in sorted(parts, key=lambda t: -t[0][0]):
                 src = src[:first] + lines + src[last + 1:]
             path.write_text("\n".join(src) + "\n", encoding="utf-8")
-        where = ", ".join(sorted(p.name for p in edits))
-        print(f"Rewrote {rows_on_disk} row(s) across {len(specs)} index section(s) in {where}.")
+        where = ", ".join(sorted(str(p.relative_to(root)) for p in edits))
+        print(f"Rewrote {rows_on_disk} row(s) across {sum(len(v) for v in edits.values())} "
+              f"index section(s) in {where}.")
         # The rewrite takes rows and their title, type and covers from the documents,
         # so those findings are settled; what's left needs someone to edit a document.
         settled = ("missing-row", "dead-row", "title-drift", "type-drift", "covers-drift")
@@ -557,7 +572,7 @@ def main() -> int:
         f"{len(findings)} drift(s) across {len(specs)} section(s)."
     )
     if findings:
-        unparsed = [f for f in findings if f[0] == "unparsed-row"]
+        unparsed = [f for f in findings if f[0] in ("unparsed-row", "unread-column")]
         if unparsed:
             print(
                 f"REFUSING to recommend --apply blind: {len(unparsed)} row(s) could not be read, "

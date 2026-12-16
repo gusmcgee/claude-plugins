@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Health check for a Markdown knowledge base.
 
-The conventions in this skill name nine ways a KB rots. Most of them are
+The conventions in this skill name twelve ways a KB rots. Most of them are
 detectable mechanically, and a rule nobody checks is a rule that stops being
 true. This script checks them and prints one finding per problem.
 
@@ -26,6 +26,7 @@ Checks (E = error, W = warning):
   W connection-decay a connection citing a doc re-captured since anyone read it
   W version-missing  captured item with no version token, so diff can never see it change
   W map-size         the map is past ~40,000 characters, loaded on every turn
+  W index-leftover   after a split, the map's old ## Index table that nothing maintains
   E index-gen        doc on disk with no Index row, or a row pointing at nothing
   W index-gen        Index row whose title/type/summary disagrees with the document
 
@@ -449,6 +450,27 @@ def check_map_size(root: Path, cfg: dict, f: Findings) -> None:
               "per-folder INDEX.md files through audit.indexes (see architecture.md)")
 
 
+def check_leftover_index(root: Path, cfg: dict, f: Findings) -> None:
+    """After a split into declared indexes, the map's old `## Index` rows are no
+    longer generated or checked, and go stale without anything saying so."""
+    specs = cfg.get("indexes") or []
+    map_name = cfg.get("map_file") or "CLAUDE.md"
+    if not specs or any((s.get("file") or map_name) == map_name and s.get("section") == "Index"
+                        for s in specs):
+        return
+    p = root / map_name
+    if not p.exists():
+        return
+    m = INDEX_SECTION_RE.search(p.read_text(encoding="utf-8"))
+    if not m:
+        return
+    body = NEXT_H2_RE.split(p.read_text(encoding="utf-8")[m.end():], maxsplit=1)[0]
+    if MD_LINK_RE.search(body):
+        f.add("W", "index-leftover",
+              f"{map_name} still has a '## Index' table, but audit.indexes no longer generates "
+              "it — replace it with a short list pointing at the INDEX.md files")
+
+
 def check_verification_log(root: Path, cfg: dict, f: Findings) -> None:
     """A verification-log row without a cause is a war story, not machinery.
 
@@ -552,7 +574,7 @@ def _sibling_script(root: Path, name: str) -> Path | None:
     return None
 
 
-def check_generated_index(root: Path, cfg: dict, f: Findings) -> None:
+def check_generated_index(root: Path, f: Findings) -> None:
     """Delegate the Index/disk comparison to kb_index.py, which owns that format.
 
     Severity follows who can still be misled: a row pointing at nothing, or a
@@ -571,13 +593,6 @@ def check_generated_index(root: Path, cfg: dict, f: Findings) -> None:
     except (OSError, subprocess.SubprocessError) as e:  # pragma: no cover
         f.add("W", "index-gen", f"could not run {script.name}: {e}")
         return
-    if cfg.get("indexes"):
-        # A declared index whose section doesn't exist yet hides every document it
-        # should list: the coverage check counts them as covered and kb_index can't
-        # report rows for a table that isn't there.
-        for line in r.stderr.splitlines():
-            if line.startswith("No '## "):
-                f.add("E", "index-gen", line)
     if r.returncode == 2:  # no Index section / no map file — other checks cover that
         return
     try:
@@ -585,7 +600,9 @@ def check_generated_index(root: Path, cfg: dict, f: Findings) -> None:
     except json.JSONDecodeError:
         f.add("W", "index-gen", f"{script.name} produced no usable output")
         return
-    hard = {"missing-row", "dead-row", "unindexed-doc"}
+    # A missing section hides every document it should list: the coverage check
+    # counts them as covered, and there's no table to report rows against.
+    hard = {"missing-row", "dead-row", "unindexed-doc", "missing-section"}
     for item in data.get("findings", []):
         sev = "E" if item.get("kind") in hard else "W"
         f.add(sev, "index-gen", f"{item.get('path')}: {item.get('kind')} — {item.get('why')}")
@@ -643,9 +660,10 @@ def main() -> int:
     check_connection_decay(root, data, cfg, f)
     check_verification_log(root, cfg, f)
     check_versions(data, f)
+    check_leftover_index(root, cfg, f)
     check_map_size(root, cfg, f)
     check_facts_citations(root, cfg, f)
-    check_generated_index(root, cfg, f)
+    check_generated_index(root, f)
     if not args.no_links:
         check_links(root, f)
 

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import re
+from urllib.parse import unquote
 import sys
 from pathlib import Path
 
@@ -89,11 +90,16 @@ def slugify(heading: str) -> str:
 
 def headings_of(path: Path) -> set[str]:
     slugs: set[str] = set()
+    seen: dict[str, int] = {}
     try:
         for line in path.read_text(encoding="utf-8").splitlines():
             m = HEADING_RE.match(line)
             if m:
-                slugs.add(slugify(m.group(2)))
+                # GitHub suffixes repeated headings: methods, methods-1, methods-2.
+                base = slugify(m.group(2))
+                n = seen.get(base, 0)
+                seen[base] = n + 1
+                slugs.add(base if n == 0 else f"{base}-{n}")
     except OSError:
         pass
     return slugs
@@ -104,6 +110,9 @@ def is_local(target: str) -> bool:
 
 
 def main() -> int:
+    if "-h" in sys.argv or "--help" in sys.argv:
+        print(__doc__)
+        return 0
     argv = [a for a in sys.argv[1:] if a != "--quiet"]
     quiet = "--quiet" in sys.argv
     root = Path(argv[0]).resolve() if argv else find_root(Path.cwd())
@@ -111,7 +120,7 @@ def main() -> int:
     md_files = sorted(
         p
         for p in root.rglob("*.md")
-        if not skip & set(p.parts) and not SKIP_FILE_RE.match(p.name)
+        if not skip & set(p.relative_to(root).parts) and not SKIP_FILE_RE.match(p.name)
         and not is_original(root, p)
     )
     if not md_files:
@@ -139,13 +148,15 @@ def main() -> int:
             line = CODE_SPAN_RE.sub("", line)  # drop `code` examples before scanning
             for target in LINK_RE.findall(line):
                 target = target.strip()
+                if target.startswith("<") and target.endswith(">"):
+                    target = target[1:-1]
                 if not is_local(target):
                     continue
                 path_part, _, anchor = target.partition("#")
                 if path_part == "":
                     dest = md  # pure in-page anchor
                 else:
-                    dest = (md.parent / path_part).resolve()
+                    dest = (md.parent / unquote(path_part)).resolve()
                     if not dest.exists():
                         dangling.append(f"{rel}:{lineno} -> {target}  (missing file)")
                         continue

@@ -72,7 +72,8 @@ except ImportError:  # pragma: no cover - Windows has no fcntl; runs unlocked th
 
 VALID_STATUS = {"captured", "pending", "skip"}
 
-FIELDS = ("name", "type", "group", "category", "status", "file", "url", "version", "notes")
+FIELDS = ("name", "type", "group", "category", "status", "file", "url", "version", "notes",
+          "withdrawn")
 
 
 def files_of(item: dict) -> list[str]:
@@ -117,7 +118,12 @@ def locked(path: Path) -> Iterator[None]:
     if fcntl is None:
         yield
         return
-    with open(path.with_name(path.name + ".lock"), "w") as lock:
+    try:
+        lock = open(path.with_name(path.name + ".lock"), "w")
+    except OSError:  # a read-only checkout can still be read
+        yield
+        return
+    with lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
             yield
@@ -136,6 +142,8 @@ def save(path: Path, data: dict) -> None:
     # Write beside it and swap in, so a crash mid-write can't leave half a file,
     # and keep the previous version as .bak.
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
+    # mkstemp makes the file owner-only; keep the manifest's usual permissions.
+    os.chmod(tmp, path.stat().st_mode & 0o777 if path.exists() else 0o644)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
@@ -193,6 +201,7 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
     seen: set[str] = set()
     new_items: list[dict] = []
     changed: list[tuple[dict, str]] = []
+    reverted = False
     for s in read_scrape(args):
         sid = str(s.get("id") or "")
         if not sid or sid in seen:
@@ -209,10 +218,16 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
         stored = str(item.get("version") or "")
         if item.get("status") == "captured" and live and stored and not same_version(live, stored):
             changed.append((item, live))
+        elif args.mark_stale and item.get("stale") and live and same_version(live, stored):
+            item.pop("stale")  # the source went back to what was captured
+            reverted = True
     # The enumeration is complete by design, so a tracked id missing from it has been
     # removed, renamed or withdrawn upstream and is still being cited as current.
     gone = [i for i in data["items"]
-            if i.get("status") in ("captured", "pending") and str(i["id"]) not in seen]
+            if i.get("status") in ("captured", "pending") and str(i["id"]) not in seen
+            and not i.get("withdrawn")]
+    if reverted and not changed:
+        save(path, data)
 
     if gone:
         print(f"{len(gone)} tracked id(s) MISSING from this enumeration (removed, renamed or "
@@ -220,7 +235,8 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
         for i in gone:
             print(f"  id={str(i['id']):<12} status={i.get('status'):<9} {i.get('name', '')}")
         print("Check each at the source. A rename shows up as one missing id plus one new id; "
-              "a withdrawn source gets a note in the manifest and its derived docs flagged.\n")
+              "a withdrawn one gets `status ID captured --withdrawn YYYY-MM-DD --notes '...'` "
+              "(see capture-loop.md, Removed sources).\n")
 
     if not new_items and not changed:
         print("No new ids, no version drift — nothing to triage.")
@@ -544,8 +560,10 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
                 v = getattr(args, f, None)
                 if f != "status" and v is not None:
                     i[f] = v
+            if args.no_also:
+                i.pop("also", None)
             if args.also:
-                i["also"] = sorted({*(i.get("also") or []), *args.also})
+                i["also"] = sorted({*(i.get("also") or []), *(a for a in args.also if a)})
             if args.version and i.get("stale"):
                 # Re-captured at the version that made it stale: the queue entry is spent.
                 i.pop("stale", None)
@@ -647,6 +665,14 @@ def main() -> int:
     st.add_argument(
         "--also", action="append",
         help="an additional derived doc from the same source (repeatable)",
+    )
+    st.add_argument(
+        "--no-also", action="store_true",
+        help="forget the item's --also paths first (a re-capture that dropped a split doc)",
+    )
+    st.add_argument(
+        "--withdrawn", metavar="DATE",
+        help="the source was removed or withdrawn upstream on DATE; diff stops listing it as missing",
     )
     st.add_argument("--url")
     st.add_argument(

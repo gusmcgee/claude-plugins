@@ -98,7 +98,7 @@ def main() -> int:
 
     items, collisions, left_out = [], {}, {}
     for p in sorted(root.rglob("*")):
-        if not p.is_file() or SKIP_DIRS & set(p.parts) or p.name in SKIP_NAMES:
+        if not p.is_file() or SKIP_DIRS & set(p.relative_to(root).parts) or p.name in SKIP_NAMES:
             continue
         if p.name.startswith(".") or p.name in KB_FILES or p.name.startswith(SKIP_PREFIXES):
             continue

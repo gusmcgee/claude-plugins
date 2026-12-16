@@ -389,15 +389,18 @@ def main() -> int:
 
     # Templates travel with the KB so the conventions are visible locally. They live in
     # templates/, never in sources/ — sources/ holds originals only and is never edited.
+    keep(root / "templates" / "TEMPLATE-document.md")
     (root / "templates" / "TEMPLATE-document.md").write_text(
         render((TEMPLATES / "doc.md.tmpl").read_text(encoding="utf-8"), {**subs, "ID": "TODO", "TITLE": "TODO"}),
         encoding="utf-8",
     )
+    keep(root / "templates" / "TEMPLATE-connection.md")
     (root / "templates" / "TEMPLATE-connection.md").write_text(
         (TEMPLATES / "connection.md.tmpl").read_text(encoding="utf-8"), encoding="utf-8"
     )
 
     # L4 is the point of the whole thing; say so where the user will see it.
+    keep(root / "my-work" / "README.md")
     (root / "my-work" / "README.md").write_text(
         f"# {args.name} — my work\n\n"
         "Output written *using* the KB: drafts, posts, memos, papers. Subfolder by type.\n\n"
@@ -411,7 +414,7 @@ def main() -> int:
     gitignore = root / ".gitignore"
     if not gitignore.exists():
         gitignore.write_text(
-            ".DS_Store\n__pycache__/\n*.pyc\n.venv/\n*.scratch.json\nsources/manifest.json.lock\n",
+            ".DS_Store\n__pycache__/\n*.pyc\n.venv/\n*.scratch.json\nsources/manifest.json.lock\n*.bak\n",
             encoding="utf-8",
         )
 
