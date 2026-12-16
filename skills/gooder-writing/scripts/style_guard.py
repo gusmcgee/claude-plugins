@@ -26,6 +26,10 @@ def build_parser() -> argparse.ArgumentParser:
     fixes.add_argument("--fixes", required=True)
     for sub in (compute, check, fixes):
         sub.add_argument("--profile", required=True)
+    for sub in (check, fixes):
+        sub.add_argument("--genre")
+        sub.add_argument("--audience", choices=["self", "friend", "peer", "superior", "public", "unknown"])
+        sub.add_argument("--register", choices=["casual", "neutral", "formal"])
     return p
 
 
@@ -48,10 +52,11 @@ def main(argv: List[str]) -> None:
         return
     data = style.load_style(profile)
     text = read_text(Path(args.text))
+    request = {"genre": args.genre, "audience": args.audience, "register": args.register}
     if args.mode == "check":
-        emit(style.check(data, args.source, text))
+        emit(style.check(data, args.source, text, request))
     else:
-        emit(style.check_fixes(data, args.source, text, style.load_fixes(Path(args.fixes))))
+        emit(style.check_fixes(data, args.source, text, style.load_fixes(Path(args.fixes)), request))
 
 
 if __name__ == "__main__":

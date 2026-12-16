@@ -14,7 +14,7 @@ import statistics
 from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
-from . import frontmatter, paths, presets_md, store, voice_md
+from . import frontmatter, paths, presets_md, store
 from .errors import GWError
 from .formats import load_json_or
 from .textutil import normalize
@@ -244,41 +244,6 @@ def stats(texts: Sequence[str]) -> Dict[str, Any]:
     }
 
 
-def _section_avoid(entries: Sequence[voice_md.Entry]) -> List[str]:
-    # Between stated entries for one phrase in one section the most recent wins, so a later "not
-    # this" entry lifts an earlier avoid.
-    latest: Dict[str, Tuple[Tuple[str, int], bool, str]] = {}
-    for i, entry in enumerate(entries):
-        key = entry["key"] or ""
-        if entry["kind"] != "stated" or not key.startswith("avoid:"):
-            continue
-        phrase = " ".join(key[len("avoid:"):].split())
-        if not phrase:
-            continue
-        rank = (entry.get("at", ""), i)
-        folded = phrase.lower()
-        if folded not in latest or rank >= latest[folded][0]:
-            latest[folded] = (rank, bool(entry.get("negated")), phrase)
-    return sorted((phrase for _, negated, phrase in latest.values() if not negated), key=str.lower)
-
-
-def avoid_lists(sections: voice_md.Sections) -> Dict[str, Any]:
-    """style.json's avoid block from the stated `avoid:` entries in voice.md, base and per preset.
-
-    Qualified entries are included: style.json can't hold a qualifier and the guard can't see the
-    request's genre, audience or register, and dropping a fix or rewording a sentence costs less than
-    putting a phrase in the person's mouth they said they don't use.
-    """
-    prefix = voice_md.section_for_preset("")
-    presets: Dict[str, List[str]] = {}
-    for name, entries in sections.items():
-        if name.startswith(prefix):
-            items = _section_avoid(entries)
-            if items:
-                presets[name[len(prefix):]] = items
-    return {"base": _section_avoid(sections.get(voice_md.BASE, [])), "presets": presets}
-
-
 def _originals(profile: Path) -> List[Tuple[str, str]]:
     folder = profile / paths.SAMPLES
     out: List[Tuple[str, str]] = []
@@ -306,12 +271,10 @@ def compute(profile: Path) -> Dict[str, Any]:
         entry = stats(texts)
         entry["thin"] = len(texts) < THIN_BELOW
         entries[preset["id"]] = entry
-    if (profile / paths.VOICE).exists():
-        avoid = avoid_lists(voice_md.parse(store.read_text(profile, paths.VOICE)))
-    else:
-        old = load_json_or(profile, paths.STYLE, None)
-        avoid = old.get("avoid") if isinstance(old, dict) and isinstance(old.get("avoid"), dict) else None
-        avoid = avoid or {"base": [], "presets": {}}
+    # voice state and forget own the avoid block; recomputing only carries it through.
+    old = load_json_or(profile, paths.STYLE, None)
+    avoid = old.get("avoid") if isinstance(old, dict) and isinstance(old.get("avoid"), dict) else None
+    avoid = avoid or {"base": [], "presets": {}}
     store.write_json(profile, paths.STYLE, {"version": 1, "corpus": corpus, "presets": entries, "avoid": avoid})
     windows = {"corpus": corpus["windows"]}
     windows.update({pid: e["windows"] for pid, e in entries.items()})
@@ -334,11 +297,43 @@ class Source(NamedTuple):
     avoid: List[str]
 
 
-def resolve_source(style: Dict[str, Any], source_id: str) -> Source:
+Request = Dict[str, Optional[str]]
+
+
+def _applies(item: Dict[str, Any], request: Request) -> bool:
+    qualifier = item.get("qualifier") or {}
+    for key, want in qualifier.items():
+        have = request.get(key)
+        if have is None or str(have).lower() != str(want).lower():
+            return False
+    return True
+
+
+def resolve_avoid(avoid_block: Dict[str, Any], source_id: str, request: Request) -> List[str]:
+    """The phrases to avoid for this request: base items, then the preset's, each applying only when
+    its qualifier matches the request; an applying `lift` cancels a phrase at its own scope or a
+    broader one."""
+    scopes: List[List[Any]] = [list(avoid_block.get("base") or [])]
+    if source_id != "corpus":
+        scopes.append(list((avoid_block.get("presets") or {}).get(source_id) or []))
+    active: Dict[str, Tuple[int, str]] = {}
+    for depth, items in enumerate(scopes):
+        applying = [i for i in items if isinstance(i, dict) and isinstance(i.get("phrase"), str)
+                    and _applies(i, request)]
+        for item in applying:
+            if not item.get("lift"):
+                active.setdefault(item["phrase"].lower(), (depth, item["phrase"]))
+        for item in applying:
+            if item.get("lift"):
+                folded = item["phrase"].lower()
+                if folded in active and active[folded][0] <= depth:
+                    del active[folded]
+    return [phrase for _, phrase in active.values()]
+
+
+def resolve_source(style: Dict[str, Any], source_id: str, request: Optional[Request] = None) -> Source:
     """The voice source's sets: a non-thin preset's own, else the corpus's (v1 has no register pools)."""
     corpus: Dict[str, Any] = style["corpus"]
-    avoid_block: Dict[str, Any] = style.get("avoid") or {}
-    avoid = list(avoid_block.get("base") or [])
     entry = corpus
     if source_id != "corpus":
         presets: Dict[str, Any] = style.get("presets") or {}
@@ -346,12 +341,9 @@ def resolve_source(style: Dict[str, Any], source_id: str) -> Source:
             raise GWError("not-found", f"style.json has no preset {source_id!r}; rerun style_guard.py compute")
         if not presets[source_id].get("thin"):
             entry = presets[source_id]
-        avoid += (avoid_block.get("presets") or {}).get(source_id) or []
-    seen: Dict[str, str] = {}
-    for phrase in avoid:
-        seen.setdefault(phrase.lower(), phrase)
+    avoid = resolve_avoid(style.get("avoid") or {}, source_id, request or {})
     return Source(vocab=entry.get("vocab") or {}, habit=entry.get("contraction_habit"),
-                  ranges=entry.get("ranges") or corpus.get("ranges"), avoid=list(seen.values()))
+                  ranges=entry.get("ranges") or corpus.get("ranges"), avoid=avoid)
 
 
 def _distance(value: float, rng: List[float]) -> float:
@@ -369,8 +361,8 @@ def _sentence_at(text: str, offset: int) -> str:
     return " ".join(text[start:end].split())
 
 
-def check(style: Dict[str, Any], source_id: str, text: str) -> Dict[str, Any]:
-    src = resolve_source(style, source_id)
+def check(style: Dict[str, Any], source_id: str, text: str, request: Optional[Request] = None) -> Dict[str, Any]:
+    src = resolve_source(style, source_id, request)
     hints: List[Dict[str, Any]] = []
     if src.ranges and word_count(text) >= STATISTICAL_MIN_WORDS:
         feats = draft_features(text)
@@ -446,13 +438,14 @@ def _apply(text: str, fixes: Sequence[_Candidate]) -> str:
     return "".join(out)
 
 
-def check_fixes(style: Dict[str, Any], source_id: str, text: str, fixes: Sequence[Dict[str, str]]) -> Dict[str, Any]:
+def check_fixes(style: Dict[str, Any], source_id: str, text: str, fixes: Sequence[Dict[str, str]],
+                request: Optional[Request] = None) -> Dict[str, Any]:
     """Test each fix alone against the base text, then the accepted set together (DESIGN.md "Style guard").
 
     Every fix is located and judged against the untouched base text, so the result doesn't depend
     on the order of the fixes file.
     """
-    src = resolve_source(style, source_id)
+    src = resolve_source(style, source_id, request)
     ranged = bool(src.ranges) and word_count(text) >= STATISTICAL_MIN_WORDS
     before = draft_features(text) if ranged else {}
     rejected: List[Dict[str, Any]] = []

@@ -3,7 +3,7 @@ import unittest
 from typing import Any, Dict, List, Optional
 
 from tests.support.harness import GWTestCase
-from gooder import frontmatter, style, voice_md
+from gooder import frontmatter, style
 
 # Made-up text. GARDEN is exactly 75 words, so every 150-word window over repeated GARDEN paragraphs
 # measures the same, which makes the ranges predictable.
@@ -22,6 +22,21 @@ EMAIL = (
     "Hi Sam,\n\nPerhaps we could meet on Thursday! I do not have the report yet, but it is nearly "
     "done.\n\nThanks,\nG"
 )
+AVOID: Dict[str, Any] = {
+    "base": [
+        {"phrase": "circle back", "qualifier": None},
+        {"phrase": "touch base", "qualifier": {"audience": "superior"}},
+        {"phrase": "cheers", "qualifier": None, "lift": True},
+    ],
+    "presets": {
+        "email": [
+            {"phrase": "per my last email", "qualifier": None},
+            {"phrase": "circle back", "qualifier": {"audience": "friend"}, "lift": True},
+            {"phrase": "hey", "qualifier": {"audience": "superior", "register": "formal"}},
+        ],
+        "essay": [{"phrase": "cheers", "qualifier": None}],
+    },
+}
 ASSISTED = "Basically the plan is extremely simple \u2014 we wait."
 
 
@@ -48,14 +63,8 @@ class StyleGuardTest(GWTestCase):
             "## Email", '- id: "email"', '- cells: ["email"]', "",
             "## Reports", '- id: "report"', '- cells: ["report"]', "",
         ]), base=self.profile)
-        self.write_voice([
-            ("Base voice", "Never says circle back.", {"key": "avoid:circle back"}),
-            ("Base voice", "Never says touch base.", {"key": "avoid:touch base", "at": "2026-12-01T00:00:00Z"}),
-            ("Base voice", "Does say touch base.",
-             {"key": "avoid:touch base", "at": "2026-12-10T00:00:00Z", "not": True}),
-            ("Preset: email", "Never says per my last email.",
-             {"key": "avoid:per my last email", "qualifier": {"register": "formal"}}),
-        ])
+        self.write("style.json", json.dumps({"version": 1, "corpus": {}, "presets": {}, "avoid": AVOID}),
+                   base=self.profile)
 
     def add_sample(self, sid: str, body: str, genre: str, provenance: str = "original",
                    refine_only: Optional[bool] = None) -> None:
@@ -66,38 +75,27 @@ class StyleGuardTest(GWTestCase):
             meta["refine_only"] = refine_only
         self.write(f"samples/{sid}.md", frontmatter.dump(meta, body), base=self.profile)
 
-    def write_voice(self, entries: List[Any]) -> None:
-        lines = ["# Voice", ""]
-        for section in dict.fromkeys(s for s, _, _ in entries):
-            lines.append(f"## {section}")
-            for s, trait, extra in entries:
-                if s == section:
-                    meta = {"kind": "stated", "key": None, "evidence": 1, "sources": [], **extra}
-                    lines.append(f"- {trait} {json.dumps(meta)}")
-            lines.append("")
-        self.write("voice.md", "\n".join(lines), base=self.profile)
-
     def compute(self) -> Dict[str, Any]:
         return self.assert_ok(self.run_script("style_guard.py", "compute", "--profile", str(self.profile)))
 
     def style_json(self) -> Dict[str, Any]:
         return json.loads((self.profile / "style.json").read_text())
 
-    def check(self, text: str, source: str) -> Dict[str, Any]:
+    def check(self, text: str, source: str, *request: str) -> Dict[str, Any]:
         path = self.write("draft.md", text)
         return self.assert_ok(self.run_script("style_guard.py", "check", "--profile", str(self.profile),
-                                              "--text", str(path), "--source", source))
+                                              "--text", str(path), "--source", source, *request))
 
-    def fixes(self, text: str, source: str, fixes: List[Dict[str, str]]) -> Dict[str, Any]:
+    def fixes(self, text: str, source: str, fixes: List[Dict[str, str]], *request: str) -> Dict[str, Any]:
         path = self.write("draft.md", text)
         fixes_path = self.write("fixes.json", json.dumps(fixes))
         return self.assert_ok(self.run_script("style_guard.py", "fixes", "--profile", str(self.profile),
                                               "--text", str(path), "--source", source,
-                                              "--fixes", str(fixes_path)))
+                                              "--fixes", str(fixes_path), *request))
 
-    def one(self, text: str, source: str, phrase: str, replacement: str) -> Optional[str]:
+    def one(self, text: str, source: str, phrase: str, replacement: str, *request: str) -> Optional[str]:
         """The rule a single fix is rejected for, or None when it's accepted."""
-        out = self.fixes(text, source, [{"phrase": phrase, "replacement": replacement}])
+        out = self.fixes(text, source, [{"phrase": phrase, "replacement": replacement}], *request)
         if out["accepted"] == [0]:
             return None
         return out["rejected"][0]["rule"]
@@ -128,28 +126,16 @@ class StyleGuardTest(GWTestCase):
         self.assertEqual(essay["ranges"]["paragraph_length"], [75, 75])
         self.assertEqual(essay["ranges"]["sentence_length"], [12.5, 12.5])
         self.assertIsNone(data["presets"]["email"]["ranges"])
-        self.assertEqual(data["avoid"], {"base": ["circle back"], "presets": {"email": ["per my last email"]}})
+        self.assertEqual(data["avoid"], AVOID)
 
-    def test_compute_keeps_avoid_when_voice_md_is_missing(self) -> None:
-        (self.profile / "voice.md").unlink()
-        self.write("style.json", json.dumps({"version": 1, "corpus": {}, "presets": {},
-                                             "avoid": {"base": ["kept"], "presets": {}}}), base=self.profile)
+    def test_compute_without_style_json_starts_an_empty_avoid_block(self) -> None:
+        (self.profile / "style.json").unlink()
         self.compute()
-        self.assertEqual(self.style_json()["avoid"], {"base": ["kept"], "presets": {}})
+        self.assertEqual(self.style_json()["avoid"], {"base": [], "presets": {}})
 
     def test_compute_needs_a_profile(self) -> None:
         self.assert_error(self.run_script("style_guard.py", "compute", "--profile", str(self.root / "nope")),
                           "no-profile")
-
-    def test_avoid_precedence(self) -> None:
-        sections = voice_md.parse("\n".join([
-            "# Voice", "", "## Base voice",
-            '- a {"kind": "stated", "key": "avoid:Synergy", "evidence": 1, "sources": [], "at": "2026-01-02T00:00:00Z"}',
-            '- b {"kind": "stated", "key": "avoid:synergy", "evidence": 1, "sources": [], "not": true, "at": "2026-01-01T00:00:00Z"}',
-            '- c {"kind": "derived", "key": "avoid:going forward", "evidence": 3, "sources": []}',
-            '- d {"kind": "stated", "key": "signoff:G", "evidence": 1, "sources": []}',
-        ]))
-        self.assertEqual(style.avoid_lists(sections), {"base": ["Synergy"], "presets": {}})
 
     # check
 
@@ -159,7 +145,7 @@ class StyleGuardTest(GWTestCase):
 
     def test_check_reports_out_of_range_features(self) -> None:
         self.compute()
-        draft =("We walked to the market and back, " * 40).strip() + "."
+        draft = ("We walked to the market and back, " * 40).strip() + "."
         out = self.check(draft, "essay")
         features = {h["feature"] for h in out["hints"]}
         self.assertIn("sentence_length", features)
@@ -195,6 +181,7 @@ class StyleGuardTest(GWTestCase):
                                           "--text", str(path), "--source", "poems"), "not-found")
 
     def test_check_without_style_json(self) -> None:
+        (self.profile / "style.json").unlink()
         path = self.write("draft.md", "Hello there.")
         self.assert_error(self.run_script("style_guard.py", "check", "--profile", str(self.profile),
                                           "--text", str(path), "--source", "corpus"), "not-found")
@@ -223,10 +210,31 @@ class StyleGuardTest(GWTestCase):
 
     def test_avoid_list_applies_at_any_length_and_per_preset(self) -> None:
         self.compute()
-        self.assertEqual(self.one("See you soon.", "corpus", "See you soon.", "Let's touch base soon."), None)
         self.assertEqual(self.one("See you soon.", "email", "See you soon.", "Per my last email, see you."),
                          "avoid")
         self.assertIsNone(self.one("See you soon.", "corpus", "See you soon.", "Per my last email, see you."))
+
+    def test_qualified_avoid_applies_only_to_matching_requests(self) -> None:
+        self.compute()
+        draft = "Let's touch base soon."
+        self.assertEqual(self.check(draft, "corpus")["avoid_hits"], [])
+        self.assertEqual(self.check(draft, "corpus", "--audience", "friend")["avoid_hits"], [])
+        self.assertEqual(self.check(draft, "corpus", "--audience", "superior")["avoid_hits"],
+                         [{"phrase": "touch base", "sentence": "Let's touch base soon."}])
+        # Every key of a qualifier has to match.
+        fix = ("See you.", "Hey, see you.")
+        self.assertIsNone(self.one("See you.", "email", *fix, "--audience", "superior"))
+        self.assertEqual(self.one("See you.", "email", *fix, "--audience", "superior", "--register", "formal"),
+                         "avoid")
+
+    def test_lift_cancels_avoid_at_its_scope_or_broader(self) -> None:
+        self.compute()
+        fix = ("See you.", "Let's circle back.")
+        self.assertEqual(self.one("See you.", "email", *fix), "avoid")
+        self.assertIsNone(self.one("See you.", "email", *fix, "--audience", "friend"))
+        self.assertEqual(self.one("See you.", "corpus", *fix, "--audience", "friend"), "avoid")
+        # A base lift doesn't cancel a preset's own avoid.
+        self.assertEqual(self.one("See you.", "essay", "See you.", "Cheers."), "avoid")
 
     def test_neutral_fix_passes(self) -> None:
         self.compute()
