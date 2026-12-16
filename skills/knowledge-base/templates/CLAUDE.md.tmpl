@@ -11,7 +11,7 @@ Be the current, authoritative source on this material. Three duties:
   material appears, follow **[UPDATE-PLAYBOOK.md](UPDATE-PLAYBOOK.md)**: enumerate the source, diff
   against `sources/manifest.json` (`python3 tools/manifest.py diff ...` — the mechanical source of
   truth), capture what's new, and **always update the indexes + the manifest**. Finish with
-  `python3 tools/kb_audit.py` and fix what it finds before reporting the sweep done.
+  `python3 tools/kb_audit.py --strict` and fix what it finds before reporting the sweep done.
 - **Make and remember connections.** Track how ideas across documents relate, build on, contrast,
   or exemplify each other, and record each one **when you spot it** (see [Connections](#connections)).
 
@@ -57,39 +57,42 @@ that `manifest.json` exists. Match on intent — these are examples, not a comma
 The KB's memory of how ideas across documents relate. Lives entirely in
 **[connections/](connections/CONNECTIONS.md)** (per-relationship files + index) plus the spine below.
 Never written into source-derived docs.
-- **Retrieval:** when answering, consult [CONNECTIONS.md](connections/CONNECTIONS.md) and open the
-  relevant `connections/*.md`, especially for the spine themes below.
+- **Retrieval:** when a question touches a spine theme below, open
+  [CONNECTIONS.md](connections/CONNECTIONS.md) and the relevant `connections/*.md` before answering.
 - **Auto-accumulate:** on spotting a new connection, record it immediately — create/append
-  `connections/<slug>.md`, add its row to `CONNECTIONS.md`, and add a spine line here if it's a
-  major thread.
+  `connections/<slug>.md`, add its row to `CONNECTIONS.md`, and add a spine line here once three or
+  more connections share a theme.
 - **Link convention:** plain relative Markdown links with `#anchor`. Run
   `python3 tools/kb_audit.py` after editing.
 - **Hands-off rule:** connection notes go only in `connections/` and other KB-native docs — never
   inside derived content or `sources/` (those re-generate; editing them creates false diffs).
 
 **Recurring threads (spine):**
-- TODO: add a line per major thread once three or more connections share a theme.
+- *(none yet: add a line per thread once three or more connections share a theme)*
 
 ## Adding new material
 1. Copy the original into `sources/` untouched.
 2. Convert to clean Markdown in the right folder, following the document template (frontmatter →
    summary → key points → terminology → body → open questions → references).
 3. Kebab-case filenames mirroring the source's own ordering.
-4. Add a row to the index below, mark it in the manifest, sweep for connections.
+4. Write its `covers:` frontmatter, add its `sources/SOURCES.md` row, and mark it captured in the
+   manifest with its version token.
+5. Run `python3 tools/kb_index.py --apply` to regenerate the index (never hand-edit a row), sweep
+   for connections, then run `python3 tools/kb_audit.py`.
 
 ## Project facts
 TODO: the dates, people, constants, and ground truths that answers depend on. Keep it short and
 current — anything needing a paragraph belongs in its own file with a row in the index.
 
 **Every bullet ends in its source** — *(Document → Section)*, a link into the corpus, or an
-explicit note that it is KB-native (a user decision, not a corpus claim). This section is read
+explicit note that it is KB-native, in italic parentheses: *(KB-native: user decision)*. This section is read
 *instead of* the corpus, so an uncited fact here is the one nothing downstream will question.
 `kb_audit.py` warns on a bullet that cites nothing.
 
 ## Index
 **Generated — don't hand-edit.** `python3 tools/kb_index.py --apply` rewrites it from the
-documents' own frontmatter (`title:`/`short_title:`, `type:`, `covers:`); `kb_audit.py` fails
-when the table and the files disagree. Edit a row by editing the document it describes.
+documents' own frontmatter (`title:`/`short_title:`, `type:`, `covers:`); `kb_audit.py` flags
+it when the table and the files disagree. Edit a row by editing the document it describes.
 
 | # | Title | Type | File | Covers |
 |---|-------|------|------|--------|
@@ -139,5 +142,5 @@ files, dead links, an overdue sweep.
 **Claude runs it — not the user.** At the end of every update, after editing connections or
 indexes, and before ever saying this KB is current or complete. Verify it; don't claim it. Never
 hand these commands to the user to run themselves; the only exceptions are steps that need their
-credentials, browser session, or a manual download. `python3 tools/kb_sync.py` refreshes `tools/`
-from the skill when they have drifted.
+credentials, browser session, or a manual download. `python3 tools/kb_sync.py` reports when `tools/`
+has drifted from the skill; `--apply` refreshes it.

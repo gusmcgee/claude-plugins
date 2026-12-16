@@ -83,7 +83,7 @@ offset, tracking total length so you know when you're done — not guessing a sl
 - Add a row to `sources/SOURCES.md`: file, type, id, canonical URL, access caveats.
 - Mark it in the manifest:
   ```bash
-  python3 tools/manifest.py status ID captured --file path/to/file.md
+  python3 tools/manifest.py status ID captured --file path/to/file.md --version TOKEN
   # one source, several derived docs? name the rest: --also path/to/other.md
   # brand-new id also needs: --name "..." --type ... --category ...
   # not real content (admin cruft, submission mechanisms, live feeds):
@@ -115,9 +115,9 @@ This is the step that gets skipped under time pressure, and skipping it is what 
   section is read *instead of* the corpus.
 - Update `UPDATE-PLAYBOOK.md` itself if the source's structure or URL patterns changed.
 
-`kb_audit.py` in Step 8 fails on a captured file that never made it into the map — and on an
-index row that disagrees with the document it points at — which is what makes this step
-enforceable rather than aspirational.
+`kb_audit.py` in Step 8 fails on a captured file that never made it into the map, and warns on an
+index row that disagrees with the document it points at (`--strict` fails on that too), which is
+what makes this step enforceable rather than aspirational.
 
 ## 7. Connection sweep
 
@@ -128,7 +128,7 @@ ones you'll never re-spot later.
 **If this sweep re-captured a changed source, re-read the connections that cite it.** Links that
 still resolve are not evidence the claim still holds: a `contrasts` built on a distinction the
 source has since dropped goes on asserting itself, and nothing mechanical catches it because
-nothing is broken. Re-capturing an already-captured id stamps it, so `kb_audit.py` reports
+nothing is broken. Re-capturing an already-captured id (a new `--file` or `--version`) stamps it, so `kb_audit.py` reports
 `connection-decay` for every connection citing that doc until `manifest.py reviewed ID` says they
 were re-read. `grep -l <doc-name> connections/*.md` is the whole procedure.
 
@@ -136,9 +136,10 @@ were re-read. `grep -l <doc-name> connections/*.md` is the whole procedure.
 
 ```bash
 python3 tools/kb_index.py --apply            # regenerate the index tables from the documents
-python3 tools/kb_audit.py                    # the whole checklist: index, orphans, frontmatter,
+python3 tools/kb_audit.py --strict           # the whole checklist: index, orphans, frontmatter,
                                              # links, sweep date, gap freshness, connections
-python3 tools/manifest.py diff scrape.json   # should now report nothing new
+python3 tools/manifest.py diff scrape.json   # should now report nothing new (skip if there
+                                             # was no scrape, e.g. a single added file)
 ```
 
 If `kb_index.py` reports `unparsed-row`, **don't run `--apply`** — it is telling you a row it

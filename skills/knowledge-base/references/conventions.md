@@ -6,7 +6,7 @@
 - Filenames mirror the source's own ordering scheme (unit numbers, dates, docket numbers). If the
   source has no ordering, use `YYYY-MM-author-topic`.
 - Slugs are stable. Renaming a file breaks every connection pointing at it — if you must rename,
-  re-run `check_links.py` and fix the fallout in the same commit.
+  re-run `kb_audit.py` and fix the fallout in the same commit.
 
 ## Frontmatter
 
@@ -29,7 +29,7 @@ capture uses the same one. The adapters:
 | `drive` | `drive:/folder/file` | `modifiedTime` |
 | `git` | `repo@path` | commit SHA touching that path |
 | `http` | canonical URL | `ETag`, else `Last-Modified`, else body sha256 |
-| `file` | path from the pile root, or sha256 if names churn | `mtime`+size, or `mtime`+sha256 when hashing |
+| `file` | path from the pile root, or sha256 if names churn | `mtime`+size+sha256, as `kb_scan.py` writes it |
 | `doi` | DOI | publisher version / preprint `vN` |
 | `api` | record id | the API's own `updated_at` / revision field |
 
@@ -115,13 +115,14 @@ These are the failure modes that actually kill knowledge bases, in order of how 
    regenerated, and re-capturing a changed source doesn't touch it — which is the point, but it
    also means a `contrasts` whose underlying distinction the source has since dropped keeps
    asserting itself with both links still resolving. `check_links.py` catches a dangling anchor, not
-   a claim that quietly stopped being true. Dated like rule 1: `manifest.py status ID captured` on
-   an already-captured item stamps `recaptured`, `connection-decay` then names every connection
+   a claim that quietly stopped being true. Dated like rule 1: `manifest.py status ID captured` with a new
+   `--file` or `--version` on an already-captured item stamps `recaptured`, `connection-decay` then names every connection
    citing that doc, and `manifest.py reviewed ID` clears it once they have actually been re-read.
 11. **The crib sheet needs citations most.** A map's facts section short-circuits retrieval — it
    gets read *instead of* the corpus — so a fact that quietly stops being true there is
    unfalsifiable without re-reading everything. Every bullet ends in a document + section, or
-   says plainly that it is KB-native (a user decision, not a corpus claim).
+   says plainly that it is KB-native (a user decision, not a corpus claim), written in italic
+   parentheses: *(KB-native: user decision)*.
 
 12. **Copied tools rot.** Each KB owns copies of these scripts, which is what makes it portable and
    what makes it go stale. `python3 tools/kb_sync.py` reports the drift; `--apply` refreshes. It
@@ -133,7 +134,7 @@ These are the failure modes that actually kill knowledge bases, in order of how 
 
 ## Check them, don't just state them
 
-All twelve are machine-checkable, and `tools/kb_audit.py` checks them:
+Most of the twelve are machine-checkable, and these are the findings `tools/kb_audit.py` reports:
 
 ```bash
 python3 tools/kb_audit.py              # errors -> exit 1
@@ -161,7 +162,8 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 
 Run it at the end of every sweep, and before telling the user the KB is current. Configure it per
 project through `manifest.json`'s `audit` object: `content_dirs`, `ignore` (KB-native files living
-inside a content folder), `map_file`, `skip_dirs`.
+inside a content folder), `map_file`, `indexes`, and `skip_dirs` (folders the link check skips;
+originals in `sources/` are skipped already, since their links can't be fixed).
 
 ## What earns a folder
 

@@ -53,7 +53,8 @@ TODO: extraction method per format, and the chunking approach for documents that
 - Add a row to `sources/SOURCES.md` (file, type, id, canonical URL, access caveats).
 - Mark it captured, **with the version token you captured at**:
   `python3 tools/manifest.py status ID captured --file path/to/file.md --version TOKEN`
-  (new id also needs `--name --type --category`; non-content gets `status ID skip --notes "why"`).
+  (new id also needs `--name --type --category`; one source with several derived docs names the
+  rest with `--also`; non-content gets `status ID skip --notes "why"`).
 
 Triage **every** id from Step 2. An untriaged id is an invisible gap.
 
@@ -61,18 +62,25 @@ Triage **every** id from Step 2. An untriaged id is an invisible gap.
 - Write each new document's `covers:` frontmatter, then `python3 tools/kb_index.py --apply` to
   regenerate `CLAUDE.md`'s index table. Never hand-edit a row — edit the document.
 - Refresh the known-gaps headline items and the sweep date.
-- Update project facts if something changed.
+- Reconcile both gap lists (that section and the manifest's `known_upcoming`) against what this
+  sweep captured: `manifest.py upcoming remove --match "..."` for what it resolved, then
+  `manifest.py upcoming touch` only after re-reading the rest.
+- Update project facts if something changed, with a citation.
 - Update this playbook if the source's structure changed.
 
 ## Step 7 — Connection sweep
 Scan the new material against what's captured; record each real relationship as
-`connections/<slug>.md` + a row in `connections/CONNECTIONS.md` + a spine line in `CLAUDE.md` if
-it's a major thread. Connections go only in KB-native files.
+`connections/<slug>.md` + a row in `connections/CONNECTIONS.md` + a spine line in `CLAUDE.md` once
+three or more connections share a theme. Connections go only in KB-native files.
+
+If this sweep re-captured a changed source, re-read every connection that cites it
+(`grep -l <doc-name> connections/*.md`). Check the claim, not just the links; fix or delete what
+no longer holds, then `python3 tools/manifest.py reviewed ID`.
 
 ## Step 8 — Verify & report
 ```
 python3 tools/kb_index.py --apply                          # index rows from the documents
-python3 tools/kb_audit.py                                  # index, orphans, links, sweep date
+python3 tools/kb_audit.py --strict                         # index, orphans, links, sweep date
 python3 tools/manifest.py diff /tmp/{{SLUG}}-scrape.json   # should report nothing new or changed
 python3 tools/manifest.py stats
 ```
@@ -85,5 +93,6 @@ what's still outstanding.
 ---
 
 ## Known specifics
-TODO: accumulate the hard-won details here — id quirks, release patterns, things that expire, known
-discrepancies between sources. This section is what makes the second sweep faster than the first.
+*(none yet: accumulate the hard-won details here as sweeps find them: id quirks, release patterns,
+things that expire, known discrepancies between sources. This section is what makes the second
+sweep faster than the first.)*

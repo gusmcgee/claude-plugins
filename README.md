@@ -107,8 +107,8 @@ the last update, since a gap entry reads as true forever even after an update ca
 
 Dashed boxes and lines only happen sometimes. `kb_scan` is for material that's already on disk, a
 theme only gets a spine line once three or more connections share it, and the fix loop at step 8
-runs until the audit (the thick border, the check that enforces the mechanical rules) comes back
-clean, and a last diff confirms nothing new is left. The scripts live inside your KB in `tools/`, so
+runs until the strict audit (the thick border, the check that enforces the mechanical rules) comes
+back clean, and a last diff confirms nothing new is left. The scripts live inside your KB in `tools/`, so
 the KB keeps working even without the plugin installed.
 
 ## Just say what you want

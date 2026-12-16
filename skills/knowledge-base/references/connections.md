@@ -21,7 +21,7 @@ Sized so the useful thing is in context and the rest is one hop away:
 1. **Spine** (in `CLAUDE.md`, always loaded) — the handful of recurring threads, one line each,
    linking to their connection files. This is what lets you *notice* a cross-document thread while
    answering, without reading anything.
-2. **Index** (`connections/CONNECTIONS.md`, opened when answering) — a table of every connection:
+2. **Index** (`connections/CONNECTIONS.md`, opened when a question touches a spine thread) — a table of every connection:
    name, type, endpoints, and a one-line "why it matters."
 3. **Connection files** (opened when specifically relevant) — the actual explanation.
 
@@ -51,7 +51,8 @@ Conventions:
 - Connector glyph signals the type at a glance: `↔` relates, `→` builds-on/example-of, `✗` contrasts.
 - Title states the *claim*, not the topic. "Two different sets of four — don't conflate them"
   beats "Fours."
-- After editing, run `python3 tools/check_links.py`.
+- After editing, run `python3 tools/kb_audit.py`. It runs the link check and also catches a
+  connection missing from `CONNECTIONS.md` or a theme owed a spine line.
 
 ## Type semantics
 
@@ -70,7 +71,7 @@ question and not written down is gone. Recording costs three lines:
 
 1. Create/append `connections/<slug>.md`.
 2. Add a row to `connections/CONNECTIONS.md`.
-3. If it's a major recurring thread, add or extend a spine line in `CLAUDE.md`.
+3. If three or more connections now share a theme, add or extend its spine line in `CLAUDE.md`.
 
 Never leave step 2 or 3 for later.
 
@@ -91,8 +92,8 @@ deliberately leaves them alone. The cost of that safety: a connection's **claim*
 true while both of its links keep resolving perfectly. A `contrasts` built on a distinction the
 source has since dropped goes on asserting itself, and nothing is broken, so nothing complains.
 
-So re-capture carries an obligation. `manifest.py status ID captured` on an already-captured item
-stamps `recaptured`; `kb_audit.py` then reports `connection-decay` for every connection citing that
+So re-capture carries an obligation. `manifest.py status ID captured --version NEW` (or a new `--file`) on an
+already-captured item stamps `recaptured`; `kb_audit.py` then reports `connection-decay` for every connection citing that
 document until `manifest.py reviewed ID` records that they were re-read. Re-reading means checking
 the *claim*, not the links — whether the thing the connection says about those two passages is
 still what they say. If it isn't, fix it or delete it; a graph nobody trusts is worse than a
