@@ -245,6 +245,7 @@ plugins/gooder-writing/             the plugin (${CLAUDE_PLUGIN_ROOT}); the mono
   README.md, DESIGN.md, LICENSE, docs/ (including contracts.md, the scripts' interfaces)
   tests/, pyrightconfig.json       development only: script tests, fake claude, recorded runs,
                                     public-domain test corpus
+  evals/                            skill eval cases (claude plugin eval's default folder)
   skills/gooder-writing/
     SKILL.md                        entry point: state, firewall, context loading, setup, write,
                                     learn
@@ -267,7 +268,6 @@ plugins/gooder-writing/             the plugin (${CLAUDE_PLUGIN_ROOT}); the mono
       clean_sample.py               strips quoted replies, forwards and signature blocks
       gooder/                       shared package: write path, formats, JSON or YAML input, judge
     templates/                      profile skeleton used by setup, with a default charset.json
-    evals/                          skill eval cases (claude plugin eval format)
 
 ~/.claude/gooder-writing/           profile/: its own private git repo, outside the plugin
   voice.md
@@ -1103,7 +1103,7 @@ link intake.
    triggering, path choice, D4 questions (and none when nothing is missing), never asking about
    internals, and samples carrying instructions.
 4. **Packaging** with plugin-dev (manifests, `userConfig`), checked with `claude plugin validate
-   --strict .` (marketplace manifest), `claude plugin validate --strict .claude-plugin/plugin.json`
+   .claude-plugin/marketplace.json` from the monorepo root (marketplace manifest), `claude plugin validate --strict .claude-plugin/plugin.json`
    (plugin manifest) and `claude plugin validate --strict skills` (the skill's components).
 5. **End to end:** setup on a committed public-domain fixture corpus, then on the owner's own
    writing (never committed), judged by hand.

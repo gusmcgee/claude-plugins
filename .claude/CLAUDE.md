@@ -53,8 +53,8 @@ left before release. Paths below are relative to `plugins/gooder-writing/`.
   `tests/fixtures/corpus/` (a public-domain corpus for end-to-end runs).
 - `.claude-plugin/plugin.json` holds the version and the `profile_dir` setting. The skill is
   `skills/gooder-writing/`: `SKILL.md`, `references/`, `scripts/` (`state.py`, `judge.sh`, the
-  guards and the `gooder/` package), `templates/` and `evals/` (skill eval cases in the
-  `claude plugin eval` format). The full planned layout, v2 included, is under "Layout" in
+  guards and the `gooder/` package), and `templates/`. Skill eval cases are in
+  the plugin's `evals/`, in the `claude plugin eval` format. The full planned layout, v2 included, is under "Layout" in
   `DESIGN.md`.
 - `NOTES.md` (owner notes, task stack, review notes) and `skills/gooder-writing-workspace/` (the
   skill-creator workspace) are private and gitignored. Never commit them.
@@ -70,8 +70,7 @@ Run from the repo root.
 - Diagrams: `python3 plugins/gooder-writing/docs/explainer/render.py` (needs Google Chrome).
 - Validate before every release: `claude plugin validate --strict plugins/gooder-writing` and
   `claude plugin validate .claude-plugin/marketplace.json`.
-- Skill evals: `claude plugin eval --eval-dir plugins/gooder-writing/skills/gooder-writing/evals
-  plugins/gooder-writing` (each case runs real model calls).
+- Skill evals: `claude plugin eval plugins/gooder-writing` (each case runs real model calls).
 - Run it in place: `claude --plugin-dir plugins/gooder-writing`.
 
 ### Rules that aren't obvious from the code
