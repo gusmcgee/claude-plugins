@@ -1,6 +1,6 @@
 """Regression tests for the skill's scripts, built from cases the cold runs hit.
 
-Run from the repo root:  python3 -m unittest discover tests
+Run from the plugin folder:  python3 -m unittest discover tests
 """
 from __future__ import annotations
 

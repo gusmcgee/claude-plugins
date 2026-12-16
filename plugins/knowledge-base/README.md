@@ -12,8 +12,8 @@ you never have to learn a command.
 ## Install
 
 ```
-/plugin marketplace add gusmcgee/knowledge-base
-/plugin install knowledge-base@knowledge-base
+/plugin marketplace add gusmcgee/claude-plugins
+/plugin install knowledge-base@gusmcgee
 ```
 
 It's built for Claude Code only.
