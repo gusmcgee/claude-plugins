@@ -36,7 +36,15 @@ class StateCliTest(GWTestCase):
                         ["self_test_due"])
 
     def test_unbuilt_command_reports_not_implemented(self) -> None:
-        self.assert_error(self.state("setup", "init"), "not-implemented")
+        from gooder import cli
+        from gooder.errors import GWError
+
+        self.assertIsNone(cli.resolve("no_such_module:run"))
+        cli.COMMANDS[("unbuilt",)] = ("no_such_module:run", [])
+        self.addCleanup(cli.COMMANDS.pop, ("unbuilt",))
+        with self.assertRaises(GWError) as ctx:
+            cli.main(["unbuilt", "--profile", str(self.profile)])
+        self.assertEqual(ctx.exception.code, "not-implemented")
 
     def test_bad_arguments_exit_2(self) -> None:
         result = self.state("pick", "--genre", "email")

@@ -91,6 +91,7 @@ parses and writes this subset and rejects anything else.
 | `genre` | string | lowercase label; in v1 the cell |
 | `why` | string | one line |
 | `refine_only` | bool | optional; `true` keeps it out of human controls (a kept refine original) |
+| `signoff` | string | optional; the closing and name exactly as the body has them (line breaks as `\n`), from the tag pass |
 
 **Queue item** (`queue/<id>.md`): `id`, `piece`, `kept_at`, `provenance` (always `original`),
 `source`, `converts`, `genre`, `register`. Body = the stored refine input.
@@ -244,7 +245,28 @@ their files.
 ### .setup-state
 
 `{"step": <last completed step>, "run": "<intake run id or null>", "data": {...}}`. `data` holds what
-a resumed step needs (proposed presets, confirmed charset rules); its shape is the setup builder's.
+a resumed step needs (proposed presets, confirmed charset rules); each `setup checkpoint --data FILE`
+merges the file's top-level keys into it. `setup collect` sets `run` while setup is running.
+
+### Intake runs and the tags file
+
+`setup collect` stages each usable file's text under `.intake/<run>/files/` and lists them in
+`.intake/<run>/manifest.json`. An `.eml` gives its plain-text body, decoded strictly (no or an ASCII
+or Latin-1 declared charset tries UTF-8, then cp1252; any other tries it, then UTF-8; else the file
+is unreadable) and unflowed when `format=flowed`. Kept refine originals in
+`queue/` are staged first, named `queue/<id>`, outside the intake caps. A file is `rejected` when its
+text equals a sample's or an earlier file's, or matches a stored draft by the learn match threshold
+without matching a refine input better. `setup finish` deletes `.intake/`.
+
+`samples add --tags FILE` takes a JSON list with one object per staged file: `{"name", "drop":
+true}` to leave it out, else `name`, `date` (optional; defaults to an email's Date), `provenance`,
+`source`, `converts`, `register`, `audience`, `genre`, `why` and optional `signoff` (must appear in
+the text). `id` and `length` are computed. A queue item's `provenance`, `source` and `converts` come
+from the queue file, and its `genre` and `register` unless the entry gives them. Problems with any
+entry fail the whole add, listing all of them. During setup, adding a run again replaces the samples the
+run added before, so corrections from the tag pass re-run the same command; outside setup, add
+deletes the run's `.intake/` folder, so confirm the tags first. Queue files are deleted once added,
+dropped or skipped (a skipped one's reason says so).
 
 ## state.py
 
@@ -254,16 +276,16 @@ a resumed step needs (proposed presets, confirmed charset rules); its shape is t
 |---|---|---|
 | `detect` | | `{"state": "fresh"\|"resume"\|"ready", "resume_step": int\|null, "cleaned_tmp": bool, "edited_drafts": [version ids], "missing_tools": [names], "self_test_due": bool, "allow_rule": bool\|null, "queue": int}` |
 | `refs print NAME` | `pipeline`, `humanize`, `verify`, `setup`, `learn` | *text* |
-| `setup init` | | `{"profile": path}` (step 0; refuses a non-empty folder with `refused`) |
-| `setup checkpoint` | `--step N [--data FILE]` | `{"step": N}`, writes `.setup-state` and commits |
-| `setup finish` | | `{}`; deletes `.setup-state` and commits |
-| `setup collect` | `--folder DIR [--max-files 40 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake", "reason"}]}` |
-| `samples print` | `--run ID \| --ids a,b [--page N]` | *text*: samples in data blocks, paged under 25,000 characters, last line `[page N of M]` |
-| `samples add` | `--run ID --tags FILE` | `{"added": [ids], "dropped": [names]}` |
+| `setup init` | | `{"profile": path}` (step 0; refuses a non-empty folder with `refused`; `charset.json` is left to step 10) |
+| `setup checkpoint` | `--step N [--data FILE]` | `{"step": N}`, writes `.setup-state` and commits; N is 0-11 |
+| `setup finish` | | `{}`; deletes `.setup-state` and `.intake/`, and commits |
+| `setup collect` | `--folder DIR [--max-files 40 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake"\|"rejected", "reason", "path"}]}`; `path` is the staged text for `ok` files, else null |
+| `samples print` | `--run ID \| --ids a,b [--page N]` | *text*: samples in data blocks framed as `pick` frames them (`=== SAMPLE <id or "name"> [<code>] BEGIN: ... ===` to `=== SAMPLE <id or "name"> [<code>] END ===`, a fresh random code per call, a sample too long for one page split into parts), paged under 25,000 characters, last line `[page N of M]` |
+| `samples add` | `--run ID --tags FILE` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after cleaning; label hints are likely-duplicate genre labels |
 | `samples labels` | | `{"genres": [labels]}` from samples, index, voice qualifiers |
 | `samples info ID` | | `{"id", "tags": {...}, "why", "path"}` |
-| `presets derive` | | `{"presets": [{"id", "name", "cells", "originals", "thin", "observed_signoffs": {register: text}}]}` |
-| `presets write` | `--file FILE` | `{"presets": [ids]}`; validates every cell has one owner |
+| `presets derive` | | `{"presets": [{"id", "name", "cells", "originals": n, "thin", "registers", "observed_signoffs": {register: text}, "new": bool, "new_cells"}]}`; keeps existing presets and adds unowned cells |
+| `presets write` | `--file FILE` (JSON list of `presets.md` entries) | `{"presets": [ids]}`; validates every cell has one owner (`invalid-file`) and refuses a preset under the merge threshold unless it is the only one (`refused`); an omitted `signoffs`, `structure` or `length_target` keeps the current value; sign-offs only for registers the preset has originals in; after setup, existing presets may only gain unowned cells and new presets may be added (`refused` otherwise); no commit |
 | `presets show` | | *text* |
 | `voice show` | `[--preset ID]` | *text*: base voice plus the preset's section |
 | `voice write-derived` | `--file FILE` | `{"entries": n, "suppressed": n}`; replaces derived entries in the sections the file names, keeps learned and stated, drops traits an unqualified `not` entry suppresses |
