@@ -1,0 +1,129 @@
+# Update Playbook — {{NAME}}
+
+**Trigger:** when the user says *"run an update"*, *"sync"*, or *"grab the new stuff"*. A single
+file or link the user hands over runs Steps 3–8 for that item only: put it where Step 1's
+enumeration would find it, take its id and version token the way Step 1 would, and leave the
+sweep date alone (if it's overdue, tell the user and offer a sweep). Goal: keep this KB the single, current, authoritative source — catch every new item,
+convert it, and update all indexes, without being asked twice.
+
+If the user mentions new material without handing it over, record it at once (`manifest.py
+import` for ids you can enumerate, `manifest.py upcoming add "..."` for ones you can't) then capture it (Steps 3–8) once it's in hand, or run the full sweep when they ask for one.
+
+---
+
+## Prerequisites
+TODO: what must be true before a sweep can run — logins, tools loaded, drives mounted, an API key,
+a browser session. Note any auth quirk you discover (e.g. a session that silently expires and needs
+one click to restore) so the next sweep doesn't rediscover it.
+
+## Step 1 — Enumerate the source
+TODO: exactly how to get a complete list of candidate items with stable ids from this project's
+source. Record the concrete command, selector, query, or API call — and any output-size limits that
+force chunked retrieval.
+
+Write the enumeration to a scratch file as JSON — `[{"id":..., "name":..., "type":...,
+"version":...}, ...]` — so Step 2 is mechanical.
+
+Include the **version token** for every item — this source's own "has it changed?" field (see
+`sources/manifest.json`'s `source_scheme` / `version_token`). TODO: name the concrete field here
+once you know it.
+
+## Step 2 — Diff against the manifest
+```
+python3 tools/manifest.py diff   /tmp/{{SLUG}}-scrape.json --mark-stale   # new + changed
+python3 tools/manifest.py import /tmp/{{SLUG}}-scrape.json                # park it all as pending
+```
+Every id printed is this sweep's work list. `import` parks the whole list as `pending`, so
+anything you don't get to is a recorded gap.
+
+`diff` also reports **captured** items whose version token has moved. `--mark-stale` queues them
+for `manifest.py pending`; re-capture each, then `manifest.py status ID captured --version
+NEW_TOKEN` to clear it.
+
+`diff` also lists tracked ids **missing** from the enumeration. Check each at the source:
+- **Renamed or moved** (one missing id plus one new one, same content): record the new id captured
+  with the same `--file` (and any `--also` docs), its `--version` and `--name`/`--type`/`--category`,
+  mark the old one `status OLD skip --no-also --notes "renamed to NEW"`, and update the doc's
+  `id:`/`source:`/`version:` frontmatter, its `sources/SOURCES.md` row and the original's path in
+  `sources/`.
+- **Renamed under `hash` ids** shows up as a MOVED line in `diff` (or nothing, for an item with no
+  stored path): update the doc's
+  `source:`, its SOURCES.md row and the original's path by hand, then pass `--path NEW`.
+- **Edited under `hash` ids** (one missing id plus one new one, content changed): re-convert the
+  doc (new `id:`/`version:` and SOURCES.md Source id), record the new id captured as above
+  (which stamps the connection re-read), and skip the old one with `--notes "replaced by NEW"`.
+- **Restored or reverted** (`diff` names a skipped id that's back): capture that id again and skip
+  the one it replaced.
+- **Withdrawn or deleted** (a retraction still listed shows up as version drift instead):
+  `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`.
+  Keep the original, add `withdrawn: YYYY-MM-DD` to the doc's frontmatter and a line atop its
+  summary, start its `covers:` with "Withdrawn:", add a Known gaps line, re-read the connections
+  citing it, then `manifest.py reviewed ID`.
+- **Pending and gone** (never captured): `manifest.py status ID skip --notes "gone before capture"`.
+
+## Step 3 — Resolve each new item to its real content
+TODO: how listings map to actual artifacts for this source (redirects, landing pages, attachment
+URLs, record → file). Note format-specific gotchas as you hit them. Always capture the awkward ones
+rather than deferring them to a manual download.
+
+## Step 4 — Extract the text
+TODO: extraction method per format, and the chunking approach for documents that exceed limits.
+
+## Step 5 — Convert & file
+- Original → `sources/`, untouched; a new version replaces the old one (for a pile on disk, mirror its relative path with `cp -p`).
+  A re-capture replaces the doc's Body and re-checks the written sections rather than redoing them.
+- Clean Markdown → the right content folder, following the document template.
+- Add a row to `sources/SOURCES.md` for each derived doc (file, type, id, canonical URL, access
+  caveats).
+- Mark it captured, **with the version token you captured at**:
+  `python3 tools/manifest.py status ID captured --file path/to/file.md --version TOKEN`
+  (new id also needs `--name --type --category`; one source with several derived docs names the
+  rest with `--also`, re-passed with `--no-also --also` if a re-capture removed one; non-content gets
+  `status ID skip --notes "why"`).
+
+Triage **every** id from Step 2. A pending id is a recorded gap; one you never imported is an
+invisible one.
+
+## Step 6 — Update the indexes (ALWAYS)
+- Write each new document's `covers:` frontmatter, then `python3 tools/kb_index.py --apply` to
+  regenerate the index tables (if it refuses, fix or create what it names first). Never hand-edit
+  a row — edit the document.
+- Refresh the known-gaps headline items. Bump the *Last full sweep* date only when this sweep ran
+  Steps 1–2 and left every id `captured` or `skip` (or pending on purpose, with a reason and a
+  Known gaps line); never for a single added item.
+- Reconcile both gap lists (that section and the manifest's `known_upcoming`) against what this
+  sweep captured: `manifest.py upcoming remove --match "..."` for what it resolved, then
+  `manifest.py upcoming touch` only after re-reading the rest.
+- Update project facts if something changed, with a citation.
+- Update this playbook if the source's structure changed.
+
+## Step 7 — Connection sweep
+Scan the new material against what's captured; record each real relationship as
+`connections/<slug>.md` + a row in `connections/CONNECTIONS.md` + a spine line in `CLAUDE.md` once
+three or more connections share a theme. Connections go only in KB-native files.
+
+If this sweep re-captured a changed source, re-read every connection that cites it (`grep -l` over
+`connections/` for its filename and the short name the prose uses for it), and the Project facts
+in `CLAUDE.md` that cite it. Check the claim, not just the links; fix or delete what
+no longer holds, update its "why it matters" row in `CONNECTIONS.md` if the claim changed, then
+`python3 tools/manifest.py reviewed ID`.
+
+## Step 8 — Verify & report
+```
+python3 tools/kb_index.py --apply                          # index rows from the documents
+python3 tools/kb_audit.py --strict                         # index, orphans, links, sweep date
+python3 tools/manifest.py pending                          # anything left untriaged or stale
+python3 tools/manifest.py stats
+```
+Fix what the audit finds in this sweep — carried-forward warnings are how a KB goes stale one
+small thing at a time.
+
+Commit the sweep, then report: what was new, what was converted, what connections were added,
+what needs a manual step, what's still outstanding.
+
+---
+
+## Known specifics
+*(none yet: accumulate the hard-won details here as sweeps find them: id quirks, release patterns,
+things that expire, known discrepancies between sources. This section is what makes the second
+sweep faster than the first.)*

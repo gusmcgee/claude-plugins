@@ -1,0 +1,48 @@
+---
+id: "{{ID}}"                # the manifest's stable id, in this KB's id_scheme
+title: "{{TITLE}}"
+# short_title: ""           # optional: the Index label, when `title` is too long to scan
+# withdrawn: YYYY-MM-DD      # only once the source is withdrawn upstream (see UPDATE-PLAYBOOK.md Step 2)
+project: "{{NAME}}"
+type: TODO            # reading | paper | transcript | spec | case | dataset-notes
+source: "sources/TODO"      # the untouched original this was converted from
+source_url: "TODO"          # canonical location — a doc can have more than one home
+author: "TODO"
+date: "TODO"                # the date the SOURCE carries, not the capture date
+version: "TODO"             # {{VERSION_TOKEN}}
+license: "TODO"
+captured: {{CAPTURED}}
+covers: "TODO"              # the Index row's summary — NOT the title restated. See below.
+---
+
+# {{TITLE}}
+
+## Summary
+One paragraph: what this document is and why it's in the KB.
+
+`covers:` is this document's row in the KB's Index, and it lives here so there is one place to
+edit. Write what makes this file worth opening — the specific claims, numbers and names it
+carries — never a restatement of the title. `tools/kb_index.py --apply` regenerates the table
+from it.
+
+## Key Points
+- **Bolded claim:** the substance, stated so it can be cited without re-reading the body.
+
+## Terminology
+- **Term:** definition as *this source* uses it. If another document uses it differently, that's a
+  `contrasts` connection in `connections/`, not a note here.
+
+---
+
+## Body
+Clean conversion. Preserve the source's own structure and heading names — anchors get linked from
+connection files, so renaming a heading breaks links. Keep the author's claims as the author's;
+don't merge in your own analysis (that's what `connections/` is for).
+
+---
+
+## Open Questions
+- What this raises that the KB can't yet answer.
+
+## References
+- Sources this document itself cites.

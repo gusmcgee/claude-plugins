@@ -1,0 +1,2 @@
+# The skill's templates are Markdown with placeholders, not Go templates.
+*.tmpl linguist-language=Markdown

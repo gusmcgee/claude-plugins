@@ -1,0 +1,7 @@
+.DS_Store
+__pycache__/
+*.pyc
+.claude/settings.local.json
+
+# Test KBs and piles from verification runs, kept locally to look at
+test-runs/
