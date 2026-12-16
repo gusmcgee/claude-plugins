@@ -5,11 +5,11 @@ import json
 import os
 import signal
 import sys
-from pathlib import Path
 from types import FrameType
 from typing import Any, Dict, List, Optional
 
 from .. import paths
+from ..inputs import file_arg, take_stdin
 from ..errors import emit, run_main
 
 
@@ -23,7 +23,7 @@ def build_parser() -> argparse.ArgumentParser:
     audit = modes.add_parser("audit")
     audit.add_argument("--piece", required=True)
     audit.add_argument("--version", required=True)
-    audit.add_argument("--claims", type=Path)
+    audit.add_argument("--claims", type=file_arg)
     audit.add_argument("--revision", action="store_true")
     rewrite = modes.add_parser("rewrite")
     rewrite.add_argument("--source")
@@ -68,7 +68,9 @@ def on_signal(signum: int, frame: Optional[FrameType]) -> None:
 
 
 def main(argv: List[str]) -> None:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    take_stdin(parser, args, ["claims"])
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, on_signal)
     emit(dispatch(args))

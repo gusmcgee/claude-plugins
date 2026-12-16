@@ -12,19 +12,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from gooder import clean, store  # noqa: E402
 from gooder.errors import emit, run_main  # noqa: E402
-from gooder.inputs import read_bytes  # noqa: E402
+from gooder.inputs import file_arg, read_bytes, take_stdin  # noqa: E402
 from gooder.textutil import word_count  # noqa: E402
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="clean_sample.py")
-    p.add_argument("--in", dest="infile", type=Path, required=True)
+    p.add_argument("--in", dest="infile", type=file_arg, required=True)
     p.add_argument("--out", dest="outfile", type=Path, required=True)
     return p
 
 
 def main(argv: List[str]) -> None:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    take_stdin(parser, args, ["infile"])
     text = clean.read_sample(read_bytes(args.infile))
     result = clean.clean(text)
     out = args.outfile.absolute()

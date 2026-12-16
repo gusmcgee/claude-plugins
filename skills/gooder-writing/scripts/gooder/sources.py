@@ -42,7 +42,7 @@ def add(profile: Path, args: argparse.Namespace) -> None:
         if _URL.match(str(args.file)) or str(args.file).lower().startswith("www."):
             raise GWError("refused", "links aren't read in this version; paste the page's text instead")
         text = read_input(args.file)
-        default = Path(args.file).name
+        default = f"pasted-{len(existing) + 1}.txt" if args.stdin_dest == "file" else Path(args.file).name
     else:
         text = read_input(args.text)
         default = f"pasted-{len(existing) + 1}.txt"

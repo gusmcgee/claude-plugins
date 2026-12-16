@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from gooder import scan  # noqa: E402
 from gooder.errors import emit, run_main  # noqa: E402
-from gooder.inputs import read_text_file  # noqa: E402
+from gooder.inputs import read_text_file, take_stdin  # noqa: E402
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -22,8 +22,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: List[str]) -> None:
-    args = build_parser().parse_args(argv)
-    texts = [(name, read_text_file(Path(name))) for name in args.files]
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    names: List[str] = list(args.files)
+    take_stdin(parser, args, ["files"])
+    texts = [(name, read_text_file(Path(path))) for name, path in zip(names, args.files)]
     flags: List[Dict[str, Any]] = []
     for name, text in texts:
         flags.extend({"file": name, **flag} for flag in scan.scan_text(text))

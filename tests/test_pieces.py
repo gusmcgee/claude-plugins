@@ -38,6 +38,13 @@ class PieceNewTest(DraftsCase):
         self.assertEqual((e["kind"], e["hash"], e["path"], e["length_target"]),
                          ("refine-input", text_hash(original), f"{pid}/input.md", 0.8))
 
+    def test_input_from_stdin(self) -> None:
+        original = made_up(2, 40)
+        pid = self.assert_ok(self.state(
+            "piece", "new", "--posture", "refine", "--genre", "email", "--register", "casual", "--audience",
+            "friend", "--context-key", "sam", "--input", "-", "--pasted", stdin=original))["piece"]
+        self.assertEqual((self.profile / "drafts" / pid / "input.md").read_text(), original)
+
     def test_no_profile(self) -> None:
         (self.profile / "voice.md").unlink()
         self.assert_error(self.state("piece", "show", "p-x"), "no-profile")
@@ -146,6 +153,15 @@ class WorkingCopyTest(DraftsCase):
                                             {"index": 2, "code": "pair-not-found"}])
         self.assertEqual(self.call("working", "show", "--piece", pid), "alpha beta\njoined beta\n")
         self.assertEqual(self.call("version", "show", f"{pid}-v1"), "alpha beta\ngamma delta\nalpha beta\n")
+
+    def test_pairs_from_stdin(self) -> None:
+        pid = self.new_piece()
+        self.save(pid, "alpha beta\ngamma delta\n")
+        self.call("working", "new", "--piece", pid, "--from-version", f"{pid}-v1")
+        result = self.assert_ok(self.state("working", "apply", "--piece", pid, "--pairs", "-",
+                                           stdin=json.dumps([{"old": "gamma", "new": "GAMMA"}])))
+        self.assertEqual(result["applied"], 1)
+        self.assertEqual(self.call("working", "show", "--piece", pid), "alpha beta\nGAMMA delta\n")
 
     def test_bad_pairs_file_and_missing_copy(self) -> None:
         pid = self.new_piece()

@@ -45,6 +45,14 @@ class AuditTest(JudgeCase):
         self.assertIn("had its audit", again["reason"])
         self.assertEqual(len(self.model_calls()), 1)
 
+    def test_claims_from_stdin(self) -> None:
+        self.audit()
+        out = self.assert_ok(self.run_script(
+            "judge.sh", "audit", "--piece", "p-1", "--version", "p-1-v2", "--claims", "-",
+            "--profile", str(self.profile), stdin=json.dumps(["The garden added 12 new raised beds in 2025"])))
+        self.assertEqual(out["status"], "audited")
+        self.assertIn("The garden added 12 new raised beds in 2025", self.model_calls()[1]["stdin"])
+
     def test_batched_reaudit_and_its_caps(self) -> None:
         self.audit()
         claims = self.claims_file(["The garden added 12 new raised beds in 2025"])

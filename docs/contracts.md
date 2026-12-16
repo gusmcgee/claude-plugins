@@ -26,10 +26,14 @@ here first, in the same commit as the code.
   "goes through `state.py`". No script writes anywhere under `${CLAUDE_PLUGIN_ROOT}`.
 - **Commits.** Only `gooder.store.commit` runs `git commit`, with a one-line message. `drafts/` and
   `.intake/` are untracked (the template's `.gitignore`).
-- **Text in, text out.** Text passes between the model and scripts as files, never as arguments:
-  the model writes a file with its own tools only in the project or the session scratch area, and
-  scripts print text for the model to copy. `{old, new}` pairs are a JSON file: `[{"old": "...",
-  "new": "..."}]`; each `old` must occur exactly once in the current text, applied in order.
+- **Text in, text out.** Text passes between the model and scripts as files or stdin, never as
+  arguments, and scripts print text for the model to copy. Every argument that names an input file
+  (state.py's `FILE` arguments, the guard scripts' text, original, source, fixes and `--in` files,
+  `judge.sh audit --claims`) also takes `-`, meaning stdin: the skill can't use the Write tool
+  without a permission prompt, so it pipes text through a quoted heredoc. Stdin is read as exact
+  bytes, handled as that file's would be; at most one `-` per command (exit 2 otherwise).
+  `{old, new}` pairs are a JSON file: `[{"old": "...", "new": "..."}]`; each `old` must occur
+  exactly once in the current text, applied in order.
 - **Time** is UTC ISO 8601 with seconds (`2026-12-15T20:41:07Z`). **Hashes** are hex SHA-256 of the
   UTF-8 text with line endings normalized to `\n` and trailing whitespace dropped.
 - **Scratch** (working copies, audit dirs) lives in `gooder.paths.scratch_root()`, a per-user folder
@@ -38,7 +42,8 @@ here first, in the same commit as the code.
 - **The `claude` binary** is `$GOODER_CLAUDE` if set, else `claude` on `PATH`. Tests point it at
   `tests/support/fake_claude.py`.
 - **Subprocesses** always get stdin explicitly (`input=` or `subprocess.DEVNULL`), never the
-  caller's: a child that reads an inherited stdin can hang or take stray input.
+  caller's, also when the command read a `-` argument: a child that reads an inherited stdin can
+  hang or take stray input.
 
 ## Shared files
 
@@ -372,7 +377,8 @@ idempotent per piece (queue id `q-` plus the piece id's stamp), refuses a ghostw
 full queue (3) with `refused`, and makes no commit (`queue/` rides along with the next one).
 
 **Sources and offers.** `sources add` stores UTF-8 text only and refuses a link (`refused`); names
-are sanitized, get `.txt` unless they end `.txt`, `.md` or `.eml`, and get `-2`, `-3` on a clash.
+are sanitized (`--file -` is named like a pasted source), get `.txt` unless they end `.txt`, `.md`
+or `.eml`, and get `-2`, `-3` on a clash.
 `audit-dir` makes `<scratch_root>/audit/<piece id>-*/`, removing that piece's older ones. An offers
 `--scope` is `session`, `piece:<id>` (kept in the piece's `offers`), or any other label
 (`preset:<id>`, `genre:<label>`), kept for good in `drafts/offers.json`. `session` matches

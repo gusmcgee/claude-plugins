@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / "skills" / "gooder-writing" / "scripts"
@@ -20,10 +20,10 @@ if str(SCRIPTS) not in sys.path:
 
 
 class Result:
-    def __init__(self, proc: "subprocess.CompletedProcess[str]") -> None:
+    def __init__(self, proc: "subprocess.CompletedProcess[bytes]") -> None:
         self.code = proc.returncode
-        self.stdout = proc.stdout
-        self.stderr = proc.stderr
+        self.stdout = proc.stdout.decode("utf-8", "replace")
+        self.stderr = proc.stderr.decode("utf-8", "replace")
 
     @property
     def json(self) -> Dict[str, Any]:
@@ -63,15 +63,18 @@ class GWTestCase(unittest.TestCase):
             "LANG": "en_US.UTF-8",
         }
 
-    def run_script(self, name: str, *args: str, stdin: Optional[str] = None,
+    def run_script(self, name: str, *args: str, stdin: Union[str, bytes, None] = None,
                    env: Optional[Dict[str, str]] = None) -> Result:
-        """Run a script from scripts/ the way SKILL.md does: python3 <script> ... --profile <dir>."""
+        """Run a script from scripts/ the way SKILL.md does: python3 <script> ... --profile <dir>.
+
+        `stdin` (text as UTF-8, or exact bytes) is what a quoted heredoc would feed a `-` argument.
+        """
         path = SCRIPTS / name
         cmd: List[str] = [str(path), *args] if name.endswith(".sh") else [sys.executable, str(path), *args]
         full_env = {**self.env, **(env or {})}
         # Never inherit the runner's stdin: a script or the fake claude reading it can hang or get stray input.
-        proc = subprocess.run(cmd, input=stdin if stdin is not None else "", capture_output=True, text=True,
-                              cwd=self.project, env=full_env)
+        data = stdin.encode("utf-8") if isinstance(stdin, str) else (stdin or b"")
+        proc = subprocess.run(cmd, input=data, capture_output=True, cwd=self.project, env=full_env)
         return Result(proc)
 
     def state(self, *args: str, **kw: Any) -> Result:

@@ -234,6 +234,23 @@ class CharsetGuardCliTest(GWTestCase):
         self.assertTrue(data["pass"])
         self.assertEqual([b["person_authored"] for b in data["banned"]], [True, True])
 
+    def test_stdin_for_any_one_file(self) -> None:
+        mine = f"We could{EM}maybe{EM}push it.\n"
+        quote = f"Dana: Friday{EM}final answer.\n"
+        draft = f'We could{EM}maybe{EM}push it. Dana said "Friday{EM}final answer."\n'
+        files = {"original": self.write("input.md", mine), "source": self.write("thread.md", quote),
+                 "text": self.write("draft.md", draft)}
+        for which, stdin in (("text", draft), ("original", mine), ("source", quote)):
+            arg = {k: "-" if k == which else str(v) for k, v in files.items()}
+            data = self.assert_ok(self.run_script(
+                "charset_guard.py", "--profile", str(self.profile), "--original", arg["original"],
+                "--quoted-source", arg["source"], arg["text"], stdin=stdin))
+            self.assertTrue(data["pass"], which)
+        two = self.run_script("charset_guard.py", "--profile", str(self.profile), "--original", "-", "-", stdin=draft)
+        self.assertEqual(two.code, 2)
+        self.assertIn("only one", two.stderr)
+        self.assertEqual(list(self.scratch.rglob("stdin-*")), [])
+
     def test_missing_text_file(self) -> None:
         result = self.run_script("charset_guard.py", "--profile", str(self.profile), str(self.project / "nope.md"))
         self.assert_error(result, "not-found")

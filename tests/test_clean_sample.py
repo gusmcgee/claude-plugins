@@ -393,6 +393,15 @@ class CleanCliTest(GWTestCase):
         self.assert_ok(self.run_script("clean_sample.py", "--in", str(src), "--out", str(out)))
         self.assertEqual(out.read_text(encoding="utf-8"), "Caf\u00e9 at noon.\n")
 
+    def test_stdin_keeps_exact_bytes(self) -> None:
+        out = self.root / "out.md"
+        eml = (b"From: R <r@example.com>\nSubject: hi\nContent-Type: text/plain; charset=iso-8859-1\n"
+               b"Content-Transfer-Encoding: 8bit\n\nCaf\xe9 at noon.\n")
+        self.assert_ok(self.run_script("clean_sample.py", "--in", "-", "--out", str(out), stdin=eml))
+        self.assertEqual(out.read_text(encoding="utf-8"), "Caf\u00e9 at noon.\n")
+        self.assert_error(self.run_script("clean_sample.py", "--in", "-", "--out", str(out), stdin=b"\xff\xfe\x00"),
+                          "invalid-file")
+
     def test_bogus_charset_is_a_json_error(self) -> None:
         src = self.project / "bogus.eml"
         src.write_bytes(b"From: a@example.com\r\nTo: b@example.com\r\nSubject: hi\r\n"

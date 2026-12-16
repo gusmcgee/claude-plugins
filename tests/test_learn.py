@@ -29,6 +29,10 @@ class LearnMatchTest(DraftsCase):
             self.assertEqual((data["match"]["version"], data["match"]["piece"]), (self.v1, self.pid))
             self.assertGreaterEqual(data["match"]["score"], 0.4)
 
+    def test_text_from_stdin(self) -> None:
+        data = self.assert_ok(self.state("learn", "match", "--text", "-", stdin=self.text))
+        self.assertEqual(data["match"]["version"], self.v1)
+
     def test_threshold(self) -> None:
         self.assertIsNone(self.match(made_up(25, 120))["match"])
         short = " ".join(self.text.split()[:15])
@@ -183,6 +187,15 @@ class SourcesTest(DraftsCase):
         second = Path(self.call("sources", "audit-dir", "--piece", pid, "--version", v1)["dir"])
         self.assertFalse(audit.exists())
         self.assertTrue(second.exists())
+
+    def test_stdin_source_is_named_like_a_pasted_one(self) -> None:
+        pid = self.new_piece()
+        out = self.assert_ok(self.state("sources", "add", "--piece", pid, "--file", "-",
+                                        stdin="Revenue rose four percent.\n"))
+        self.assertEqual(out["sources"], ["pasted-1.txt"])
+        self.assertEqual(self.state("sources", "add", "--piece", pid, "--file", "-", "--text", "-",
+                                    stdin="x").code, 2)
+        self.assertEqual(list(self.scratch.rglob("stdin-*")), [])
 
     def test_refusals(self) -> None:
         pid = self.new_piece()

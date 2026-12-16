@@ -102,6 +102,23 @@ class StyleGuardTest(GWTestCase):
 
     # compute
 
+    def test_text_or_fixes_from_stdin(self) -> None:
+        self.compute()
+        text = "We should circle back on the garden plan next week."
+        draft = self.write("draft.md", text)
+        fixes = json.dumps([{"phrase": "plan", "replacement": "circle back"},
+                            {"phrase": "next week", "replacement": "soon"}])
+        fixes_path = self.write("fixes.json", fixes)
+        base = ["--profile", str(self.profile), "--source", "essay"]
+        hits = self.assert_ok(self.run_script("style_guard.py", "check", *base, "--text", "-", stdin=text))
+        self.assertEqual([h["phrase"] for h in hits["avoid_hits"]], ["circle back"])
+        for args, stdin in ((["--text", "-", "--fixes", str(fixes_path)], text),
+                            (["--text", str(draft), "--fixes", "-"], fixes)):
+            out = self.assert_ok(self.run_script("style_guard.py", "fixes", *base, *args, stdin=stdin))
+            self.assertEqual(out["accepted"], [1])
+        both = self.run_script("style_guard.py", "fixes", *base, "--text", "-", "--fixes", "-", stdin=text)
+        self.assertEqual(both.code, 2)
+
     def test_compute_writes_style_json(self) -> None:
         out = self.compute()
         self.assertEqual(out["presets"], ["essay", "email", "report"])

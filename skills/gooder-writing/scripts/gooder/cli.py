@@ -13,7 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, cast
 
-from . import paths
+from . import inputs, paths
 from .errors import GWError
 
 Handler = Callable[[Path, argparse.Namespace], None]
@@ -32,7 +32,7 @@ def _bool(value: str) -> bool:
     raise argparse.ArgumentTypeError("expected true or false")
 
 
-FILE = {"type": Path}
+FILE = {"type": inputs.file_arg}
 REGISTER = {"choices": ["casual", "neutral", "formal"]}
 AUDIENCE = {"choices": ["self", "friend", "peer", "superior", "public", "unknown"]}
 
@@ -114,9 +114,12 @@ def build_parser() -> argparse.ArgumentParser:
                 subs[path[0]] = g.add_subparsers(dest="cmd1", required=True, metavar="subcommand")
             p = subs[path[0]].add_parser(path[1])
         p.add_argument("--profile", required=True)
+        file_dests: List[str] = []
         for flags, kw in args:
-            p.add_argument(*flags, **kw)
-        p.set_defaults(handler=handler)
+            action = p.add_argument(*flags, **kw)
+            if kw.get("type") is inputs.file_arg:
+                file_dests.append(action.dest)
+        p.set_defaults(handler=handler, file_dests=file_dests, stdin_dest=None)
     return parser
 
 
@@ -133,7 +136,9 @@ def resolve(handler: str) -> Optional[Handler]:
 
 
 def main(argv: List[str]) -> None:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    args.stdin_dest = inputs.take_stdin(parser, args, args.file_dests)
     func = resolve(args.handler)
     if func is None:
         raise GWError("not-implemented", f"{args.handler} isn't built yet")

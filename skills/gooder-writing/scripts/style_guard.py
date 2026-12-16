@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from gooder import paths, style  # noqa: E402
 from gooder.errors import GWError, emit, run_main  # noqa: E402
+from gooder.inputs import file_arg, take_stdin  # noqa: E402
 from gooder.textutil import normalize  # noqa: E402
 
 
@@ -18,12 +19,12 @@ def build_parser() -> argparse.ArgumentParser:
     modes = p.add_subparsers(dest="mode", required=True, metavar="mode")
     compute = modes.add_parser("compute")
     check = modes.add_parser("check")
-    check.add_argument("--text", required=True)
+    check.add_argument("--text", required=True, type=file_arg)
     check.add_argument("--source", required=True)
     fixes = modes.add_parser("fixes")
-    fixes.add_argument("--text", required=True)
+    fixes.add_argument("--text", required=True, type=file_arg)
     fixes.add_argument("--source", required=True)
-    fixes.add_argument("--fixes", required=True)
+    fixes.add_argument("--fixes", required=True, type=file_arg)
     for sub in (compute, check, fixes):
         sub.add_argument("--profile", required=True)
     for sub in (check, fixes):
@@ -45,18 +46,20 @@ def read_text(path: Path) -> str:
 
 
 def main(argv: List[str]) -> None:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    take_stdin(parser, args, ["text", "fixes"])
     profile = paths.resolve_profile(args.profile)
     if args.mode == "compute":
         emit(style.compute(profile))
         return
     data = style.load_style(profile)
-    text = read_text(Path(args.text))
+    text = read_text(args.text)
     request = {"genre": args.genre, "audience": args.audience, "register": args.register}
     if args.mode == "check":
         emit(style.check(data, args.source, text, request))
     else:
-        emit(style.check_fixes(data, args.source, text, style.load_fixes(Path(args.fixes)), request))
+        emit(style.check_fixes(data, args.source, text, style.load_fixes(args.fixes), request))
 
 
 if __name__ == "__main__":
