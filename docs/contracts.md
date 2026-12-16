@@ -372,9 +372,9 @@ as the skill's rewrite, falling back to the parent's current clean copy. `piece 
 scores by shared words, `--text` by the learn match measure, and only pieces scoring above 0 are
 listed. `share` is `1 - matched words / words in the longer text`, by a word-level diff.
 
-**Learning.** `learn match` and `learn keep` take the final after `clean_sample.py`. When
-`is_refine_input` is true, `match` names the refine input entry (`<piece id>-input`). `learn keep`
-refuses a refine input (`refused`) and a pruned version (`not-found`), stores the private copy as the
+**Learning.** The text `learn match` and `learn keep` take is a pasted or pointed-to final after
+`clean_sample.py`; an in-place edit as is. When `is_refine_input` is true, `match` names the
+refine input entry (`<piece id>-input`). `learn keep` refuses a refine input (`refused`) and a pruned version (`not-found`), stores the private copy as the
 baseline, and, when the clean copy was edited in place, stores its current hash. `queue keep` tags
 `converts: true` for a pasted input and takes `--converts` (required) for one read from a file; it is
 idempotent per piece (queue id `q-` plus the piece id's stamp), refuses a ghostwrite piece and a
