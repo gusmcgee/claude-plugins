@@ -14,7 +14,7 @@ import statistics
 from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
-from . import frontmatter, paths, presets_md, store
+from . import frontmatter, paths, presets_md, store, structured
 from .errors import GWError
 from .formats import load_json_or
 from .textutil import normalize, word_count, words
@@ -409,7 +409,7 @@ def check(style: Dict[str, Any], source_id: str, text: str, request: Optional[Re
 
 def load_fixes(path: Path) -> List[Dict[str, str]]:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = structured.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise GWError("invalid-file", f"can't read fixes from {path}: {e}") from None
     if not isinstance(data, list):

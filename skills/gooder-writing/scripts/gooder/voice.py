@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
-from . import frontmatter, paths, presets_md, store, voice_md
+from . import frontmatter, paths, presets_md, store, structured, voice_md
 from .errors import GWError, emit, emit_text
 from .formats import AUDIENCES, REGISTERS, load_json_or
 from .presets_md import Preset
@@ -360,7 +360,7 @@ def _sync_avoid(profile: Path, sections: Sections) -> None:
 
 def _read_json_arg(path: Path) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return structured.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise GWError("invalid-file", f"can't read {path}: {e}") from None
 

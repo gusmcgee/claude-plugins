@@ -32,6 +32,10 @@ here first, in the same commit as the code.
   `judge.sh audit --claims`) also takes `-`, meaning stdin: the skill can't use the Write tool
   without a permission prompt, so it pipes text through a quoted heredoc. Stdin is read as exact
   bytes, handled as that file's would be; at most one `-` per command (exit 2 otherwise).
+  Every structured input (pairs, fixes, claims, tags, presets, voice entries, checkpoint data) is
+  read by `gooder.structured`: JSON, or else the block-style YAML subset its docstring defines.
+  The skill sends YAML, since Claude Code asks before any command whose text has an opening brace
+  followed by a quote, even inside a quoted heredoc. Shapes below are written as JSON.
   `{old, new}` pairs are a JSON file: `[{"old": "...", "new": "..."}]`; each `old` must occur
   exactly once in the current text, applied in order.
 - **Time** is UTC ISO 8601 with seconds (`2026-12-15T20:41:07Z`). **Hashes** are hex SHA-256 of the
@@ -310,7 +314,7 @@ dropped or skipped (a skipped one's reason says so).
 | `voice state` | `--file FILE` (one entry) | `{"scope": {"preset", "qualifier", "genre_new", "similar_labels"}, "overrides": [{"trait", "key", "preset", "qualifier"}], "replaced": n}`, commits |
 | `voice forget` | `--key K \| --trait TEXT` | `{"removed": n, "not_entry": bool}`, commits; `not-found` when nothing matches |
 | `voice dump` | | `{"entries": [{"section", "preset", "trait", "kind", "key", "evidence", "sources", ...}]}` |
-| `charset write` | `--file FILE` | `{}`, commits |
+| `charset write` | `--file FILE` | `{}`, commits; each character may also be named as `U+XXXX` |
 | `charset show` | | `{"source": "profile"\|"template", "charset": {...}}`; the template's rules until step 10 writes `charset.json` |
 | `profile commit` | `--message TEXT` | `{"committed": bool, "commit": short sha\|null}`; stages everything `.gitignore` doesn't exclude and commits through `gooder.store.commit`; a message that isn't one non-empty line exits 2 |
 | `pick` | `--genre G --register R --audience A --words N` | *text*: first line JSON `{"ok": true, "genre", "new_label", "primary_preset", "voice_source", "thin", "low_confidence", "ids", "signoff": {"text", "from", "closing", "name"}, "length", "avoid": [phrases]}`, then the samples in data blocks within the sample excerpt cap |

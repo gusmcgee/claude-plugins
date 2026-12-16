@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, TypedDict
 
+from . import structured
 from .errors import GWError
 from .textutil import normalize
 
@@ -72,7 +73,7 @@ def remove(profile: Path, rel: str | Path) -> None:
 
 def load_pairs(path: Path) -> list[Pair]:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = structured.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise GWError("invalid-file", f"can't read pairs from {path}: {e}") from None
     if not isinstance(data, list):

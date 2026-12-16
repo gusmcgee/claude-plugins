@@ -152,6 +152,14 @@ class CharsetTest(SetupTestCase):
                 write_json(rules, bad)
                 self.assert_error(self.state("charset", "write", "--file", str(rules)), "invalid-file")
 
+    def test_codepoint_names_and_yaml(self) -> None:
+        self.init()
+        rules = self.root / "c.yaml"
+        rules.write_text('banned: ["U+2026", "\\u00a0"]\nwarned: ["u+201C"]\nexempt_quoted: true\n', encoding="utf-8")
+        self.assert_ok(self.state("charset", "write", "--file", str(rules)))
+        saved = json.loads((self.profile / "charset.json").read_text())
+        self.assertEqual(saved, {"banned": ["\u2026", "\u00a0"], "warned": ["\u201c"], "exempt_quoted": True})
+
 
 class CollectTest(SetupTestCase):
     def setUp(self) -> None:

@@ -177,24 +177,27 @@ the docs substitute; `${user_config.*}` isn't documented there, so no rule can n
 Scripts make every profile commit (`state.py profile commit` for the skill's own), so the skill
 never runs git, and it passes text to scripts on stdin through a quoted heredoc rather than writing
 files, since file tools ask for approval in default mode and reading outside the project asks too;
-profile text reaches the model only as script output. In the 2.1.345 spike those scripts wrote and
-committed under `~/.claude` with no prompt in default, acceptEdits, auto and dontAsk (auto mode's
-classifier can still block a command listed in `allowed-tools`, which the fallback below covers); a
-multi-line command passing text on stdin through a quoted heredoc still matched its rule, though the
-docs treat a newline as a command separator; and subagents the skill started inherited the grant,
-which the docs don't say. The skill writes to `profile/` only during setup, when saving drafts off
-the fast path, when keeping a refine original, when learning, when a request builds a missing
-negative control, for preset changes, and for stated rules and forgets; commits happen only at setup
-checkpoints, after adding samples, for each preset change, after that rebuild, and at the points
-under "Learning" (drafts are untracked). The grant clears when the person sends their next message,
-so on every message from the person (a new request, a D4 answer, a setup confirmation, a revision)
-the skill re-invokes itself, with no arguments, before running scripts, which restored it in the
-spike (the docs don't say); per the skills docs, re-invoking adds only a short note, not SKILL.md
-again, as long as the rendered content matches the copy already in context (new arguments append the
-full file). State detection runs only on a new request; otherwise the skill resumes the step in
-progress (a revision still has `state.py` check its own piece's saved draft for an in-place edit
-first). Target: no permission prompt on a normal request once the skill may run (see below), beyond
-a named file's own edit approval.
+profile text reaches the model only as script output. Structured data goes on stdin as block-style
+YAML, never JSON: in 2.1.345 a command whose text had an opening brace followed by a quote was
+refused as possible expansion obfuscation even inside a quoted heredoc and with the command
+pre-approved, so every script reads that YAML subset as well as JSON. In the 2.1.345 spike those
+scripts wrote and committed under `~/.claude` with no prompt in default, acceptEdits, auto and
+dontAsk (auto mode's classifier can still block a command listed in `allowed-tools`, which the
+fallback below covers); a multi-line command passing text on stdin through a quoted heredoc still
+matched its rule, though the docs treat a newline as a command separator; and subagents the skill
+started inherited the grant, which the docs don't say. The skill writes to `profile/` only during
+setup, when saving drafts off the fast path, when keeping a refine original, when learning, when a
+request builds a missing negative control, for preset changes, and for stated rules and forgets;
+commits happen only at setup checkpoints, after adding samples, for each preset change, after that
+rebuild, and at the points under "Learning" (drafts are untracked). The grant clears when the person
+sends their next message, so on every message from the person (a new request, a D4 answer, a setup
+confirmation, a revision) the skill re-invokes itself, with no arguments, before running scripts,
+which restored it in the spike (the docs don't say); per the skills docs, re-invoking adds only a
+short note, not SKILL.md again, as long as the rendered content matches the copy already in context
+(new arguments append the full file). State detection runs only on a new request; otherwise the
+skill resumes the step in progress (a revision still has `state.py` check its own piece's saved
+draft for an in-place edit first). Target: no permission prompt on a normal request once the skill
+may run (see below), beyond a named file's own edit approval.
 
 If a mode, the classifier or the Bash sandbox blocks a step, the skill still delivers the text and
 says once, in plain words, what didn't happen (not saved, not judged, not learned). In dontAsk mode

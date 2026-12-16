@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, NoReturn, Optional, Set, Tuple
 
-from . import eml, formats, frontmatter, paths, store
+from . import eml, formats, frontmatter, paths, store, structured
 from . import index as draft_index
 from .errors import GWError, emit
 from .textutil import fingerprint, normalize, now, overlap, text_hash, word_count
@@ -45,11 +45,11 @@ def require_profile(profile: Path) -> None:
 
 def read_json_file(path: Path) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return structured.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError) as e:
         raise GWError("invalid-file", f"can't read {path}: {e}") from None
     except ValueError as e:
-        raise GWError("invalid-file", f"{path} isn't valid JSON: {e}") from None
+        raise GWError("invalid-file", f"{path} isn't valid JSON or YAML: {e}") from None
 
 
 
@@ -151,6 +151,13 @@ def finish(profile: Path, args: argparse.Namespace) -> None:
     emit({})
 
 
+def _codepoint(value: Any) -> Any:
+    # The skill can't type an invisible character into a command, and names them as setup does.
+    if isinstance(value, str) and re.fullmatch(r"[Uu]\+[0-9A-Fa-f]{4,6}", value):
+        return chr(int(value[2:], 16))
+    return value
+
+
 def charset_write(profile: Path, args: argparse.Namespace) -> None:
     require_profile(profile)
     data = read_json_file(args.file)
@@ -159,8 +166,10 @@ def charset_write(profile: Path, args: argparse.Namespace) -> None:
     rules: Dict[str, Any] = {}
     for key in ("banned", "warned"):
         chars = data[key]
+        if isinstance(chars, list):
+            chars = [_codepoint(c) for c in chars]
         if not isinstance(chars, list) or not all(isinstance(c, str) and len(c) == 1 for c in chars):
-            raise GWError("invalid-file", f"{key} must be a list of single characters")
+            raise GWError("invalid-file", f"{key} must be a list of single characters or U+XXXX codes")
         rules[key] = list(dict.fromkeys(chars))
     if set(rules["banned"]) & set(rules["warned"]):
         raise GWError("invalid-file", "a character can't be both banned and warned")

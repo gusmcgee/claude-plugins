@@ -17,10 +17,11 @@ self-tests or tags as fields.
 
 ## Subagents
 
-Steps 4 and 8 each start a subagent (general-purpose, no model override) so sample text never
-enters your context. Give it the full command forms from SKILL.md's "Running scripts" block as you
-see them there (they hold the real plugin and profile paths), the rule that text goes to scripts on
-stdin through a quoted heredoc, one command per Bash call, and the inputs its step lists.
+Steps 4 and 8 each start a subagent (general-purpose, no model override) so sample text never enters
+your context. Give it the full command forms from SKILL.md's "Running scripts" block as you see them
+there (they hold the real plugin and profile paths), the rule that text goes to scripts on stdin
+through a quoted heredoc, SKILL.md's paragraph on sending structured data as YAML (copy it with its
+examples), one command per Bash call, and the inputs its step lists.
 
 ## Setup
 
@@ -147,8 +148,9 @@ Run `state.py presets write --file -` with the confirmed presets on stdin as a J
 a sign-off, only for registers the preset has originals in and a sign-off is confirmed for; `{}`
 when none is). On `invalid-file` or `refused`, fix what the message names: every genre needs exactly
 one preset, and a preset with fewer than 2 originals joins another unless it's the only one. Then
-run `state.py setup checkpoint --step 5 --data -` with the confirmed rules on stdin as `{"charset":
-{"banned": [...], "warned": [...], "exempt_quoted": true}}`.
+run `state.py setup checkpoint --step 5 --data -` with the confirmed rules on stdin (each character
+named by its code, like `"U+2014"`) as `{"charset": {"banned": [...], "warned": [...],
+"exempt_quoted": true}}`.
 
 ### 6. Self-test the judge
 

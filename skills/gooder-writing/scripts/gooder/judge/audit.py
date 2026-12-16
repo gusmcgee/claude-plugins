@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional, cast
 
+from .. import structured
 from ..errors import GWError
 from ..formats import PieceState, load_piece, save_piece
 from . import config, data, prompts, runner, selftest
@@ -15,7 +16,7 @@ SUPPORTED = ("yes", "no", "partial")
 
 def load_claims(path: Path) -> List[str]:
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = structured.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise GWError("invalid-file", f"can't read claims from {path}: {e}") from None
     if not isinstance(raw, list):

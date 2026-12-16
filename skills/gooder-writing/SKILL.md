@@ -65,6 +65,29 @@ takes at most one `-`. "On stdin" in the references means this. Paths a script p
 copy, `clean_sample.py`'s `out`, an audit folder) are files to pass on as they are. Use the Write
 tool only for a project file the person named (see "Named files").
 
+**Structured data goes in as YAML, never JSON.** Claude Code asks before any command whose text has
+an opening brace followed by a quote, heredoc or not, so a JSON object on stdin prompts every time.
+Every script that takes structured data on stdin (pairs, fixes, tags, presets, rules, checkpoint
+data, claims) reads block-style YAML. The references write each shape in JSON-like notation for
+short; send it as YAML: one `key: value` per line, nested by two spaces, list items as `- `, every
+string in double quotes (JSON escapes such as `\n` work; write any character you're naming rather
+than quoting from text, like the ones in character rules, as an escape such as `\u2014` or `\u00a0`,
+since a literal invisible space in a command is refused too), `[]` and `{}` only when empty, and a
+one-line list only of plain values (`["email", "notes"]`). A text value over one line goes in double
+quotes with `\n`, or as a `|` block. For example, `{"answers": {"folder": "~/w", "ai_help":
+"none"}}` and `[{"old": "a", "new": "b"}]` are sent as:
+
+```
+answers:
+  folder: "~/w"
+  ai_help: "none"
+```
+
+```
+- old: "a"
+  new: "b"
+```
+
 - Each script prints one line of JSON. On failure it has `"ok": false` and `error.code` and
   `error.message` (plain words you can pass on). Commands marked as text print text instead.
 - Never Write, Edit, Read or redirect into the profile folder: it sits outside the project, so file
