@@ -1,0 +1,305 @@
+# Script contracts (v1)
+
+What every script in `skills/gooder-writing/scripts/` accepts and prints, and the shape of every file
+two scripts share. `DESIGN.md` says what the skill does; this file says how the pieces talk. A
+builder works only from this file, `DESIGN.md` and the code in `scripts/gooder/`. Change a contract
+here first, in the same commit as the code.
+
+## Conventions
+
+- **Python 3.10+, standard library only**, plus git and the `claude` CLI. No third-party imports.
+- **Layout.** `state.py` is a thin dispatcher over the `gooder` package. `judge.sh` is
+  `exec python3 -m gooder.judge "$@"` with `scripts/` on `PYTHONPATH`. The four guard scripts are
+  standalone CLIs that may import `gooder`.
+- **Profile argument.** Every command that touches the profile takes `--profile DIR`. Scripts expand a
+  leading `~` themselves (`gooder.paths.resolve_profile`). SKILL.md passes `${user_config.profile_dir}`.
+- **Output.** Unless a command is marked *text*, it prints exactly one line of JSON on stdout. Success
+  has `"ok": true`. A handled failure prints `{"ok": false, "error": {"code": "<code>", "message":
+  "<plain words>"}}` and exits 1. Bad arguments exit 2 with argparse's message on stderr. Nothing else
+  goes to stdout. *Text* commands print the text and nothing else, and on failure behave as above.
+- **Error codes** are short kebab-case strings, stable across versions: `no-profile`,
+  `setup-incomplete`, `not-found`, `pair-not-found`, `pair-ambiguous`, `invalid-file`,
+  `outside-profile`, `git-failed`, `budget-spent`, `self-test-failed`, `claude-failed`,
+  `missing-tool`, `not-implemented`, `refused`. Add new ones here.
+- **Writes.** Every write under the profile goes through `gooder.store` (atomic temp file plus
+  `os.replace`, refusing any path that resolves outside the profile). This is what DESIGN.md means by
+  "goes through `state.py`". No script writes anywhere under `${CLAUDE_PLUGIN_ROOT}`.
+- **Commits.** Only `gooder.store.commit` runs `git commit`, with a one-line message. `drafts/` and
+  `.intake/` are untracked (the template's `.gitignore`).
+- **Text in, text out.** Text passes between the model and scripts as files, never as arguments:
+  the model writes a file with its own tools only in the project or the session scratch area, and
+  scripts print text for the model to copy. `{old, new}` pairs are a JSON file: `[{"old": "...",
+  "new": "..."}]`; each `old` must occur exactly once in the current text, applied in order.
+- **Time** is UTC ISO 8601 with seconds (`2026-12-15T20:41:07Z`). **Hashes** are hex SHA-256 of the
+  UTF-8 text with line endings normalized to `\n`.
+- **The `claude` binary** is `$GOODER_CLAUDE` if set, else `claude` on `PATH`. Tests point it at
+  `tests/support/fake_claude.py`.
+- **Subprocesses** always get stdin explicitly (`input=` or `subprocess.DEVNULL`), never the
+  caller's: a child that reads an inherited stdin can hang or take stray input.
+
+## Shared files
+
+### Profile layout (v1)
+
+```
+profile/
+  .gitignore            drafts/ .intake/
+  .setup-state          JSON, present only while setup is running
+  voice.md
+  presets.md
+  samples/<id>.md
+  negatives/shared.md   v1 has one shared negative control
+  style.json
+  charset.json
+  judge.json
+  queue/<id>.md
+  drafts/               untracked
+    index.json
+    <piece id>/state.json
+    <piece id>/v<n>.md         the clean copy shown to the person
+    <piece id>/.private/v<n>.md  copy only state.py writes; the edited-in-place baseline
+    <piece id>/input.md        a refine piece's original input
+    <piece id>/sources/        sources the person gave, as text
+    finals/<version id>.md     kept finals (v1), outside pruning
+    finals/<version id>.baseline.md
+  .intake/<run id>/     untracked staging for setup and adding samples
+```
+
+### Front matter (samples, queue, negatives)
+
+A file starts with `---\n`, then one `key: value` per line, then `---\n`, then the body. Values are
+JSON scalars (`"text"`, `true`, `false`, `null`, numbers) or a bare word matching
+`[A-Za-z0-9_.-]+`, read as a string. No nesting, lists or multi-line values. `gooder.frontmatter`
+parses and writes this subset and rejects anything else.
+
+**Sample** (`samples/<id>.md`), body = the cleaned text exactly as the person wrote it:
+
+| key | type | notes |
+|---|---|---|
+| `id` | slug | `[a-z0-9-]+`, unique, equals the file stem |
+| `date` | string or null | `YYYY-MM-DD` or `YYYY-MM` or `YYYY` |
+| `provenance` | `original` or `assisted` | |
+| `source` | string | |
+| `converts` | bool | |
+| `register` | `casual`, `neutral`, `formal` | |
+| `audience` | `self`, `friend`, `peer`, `superior`, `public`, `unknown` | |
+| `length` | `short`, `medium`, `long` | computed from the body: < 150, 150-600, > 600 words |
+| `genre` | string | lowercase label; in v1 the cell |
+| `why` | string | one line |
+| `refine_only` | bool | optional; `true` keeps it out of human controls (a kept refine original) |
+
+**Queue item** (`queue/<id>.md`): `id`, `piece`, `kept_at`, `provenance` (always `original`),
+`source`, `converts`, `genre`, `register`. Body = the stored refine input.
+
+**Negative control** (`negatives/shared.md`): `id: shared`, `provenance: generated`,
+`source_sample`, `model`, `cli_version`, `built_at`. Body = the rewrite.
+
+### presets.md
+
+Human-readable, machine-parsed by `gooder.formats.presets`. One `## <name>` section per preset, then
+`- key: <JSON value>` lines; anything else in a section is a parse error.
+
+```
+# Presets
+
+## Work email
+- id: "email"
+- cells: ["email"]
+- signoffs: {"neutral": "Thanks,\nG", "formal": "Best,\nGus"}
+- structure: ["opens with the ask", "signs off with first name only"]
+- length_target: null
+```
+
+`cells` are genre labels in v1. `signoffs` maps register to the full sign-off as written.
+
+### voice.md
+
+```
+# Voice
+
+## Base voice
+- Uses contractions everywhere. {"kind": "derived", "key": null, "evidence": 12, "sources": ["s-03"]}
+
+## Preset: email
+- Never says "circle back". {"kind": "stated", "key": "avoid:circle back", "evidence": 1, "sources": [], "qualifier": {"register": "formal"}, "at": "2026-12-15T20:41:07Z"}
+```
+
+Sections are `## Base voice` and `## Preset: <preset id>`. Each entry is one line, `- <trait> <JSON>`,
+the JSON object running to the end of the line. Fields: `kind` (`derived`, `learned` or `stated`),
+`key` (observation key or null), `evidence` (int), `sources` (sample ids), optional `qualifier` (any
+of `genre`, `audience`, `register`), optional `at` (stated entries; most recent wins), optional
+`not` (`true` for a stated "not this" entry). `state.py voice show` prints the traits without the
+JSON, qualifiers in words.
+
+### charset.json
+
+`{"banned": [chars], "warned": [chars], "exempt_quoted": bool}`. The template bans U+2014, U+201C,
+U+201D, U+2018, U+2019, U+2026 and U+00A0, warns nothing, and sets `exempt_quoted` true.
+
+### style.json
+
+```json
+{
+  "version": 1,
+  "corpus": {"ranges": {...}, "vocab": {...}, "contraction_habit": "contracted"},
+  "presets": {"email": {"ranges": {...}, "vocab": {...}, "contraction_habit": null, "windows": 14}},
+  "avoid": {"base": ["circle back"], "presets": {"email": ["per my last email"]}}
+}
+```
+
+`ranges` maps `sentence_length`, `paragraph_length`, `contraction_rate` and `punct_per_1000.<mark>`
+to `[p10, p90]`, or is `null` when there are fewer than 10 windows. `vocab` has `fillers`,
+`intensifiers`, `hedges` and `punct`, each a sorted list. `contraction_habit` is `contracted`,
+`expanded` or null.
+
+### judge.json
+
+```json
+{"cli_version": "2.1.345", "result": "pass", "inconclusive_runs": 0, "tested_at": "...",
+ "disallowed_tools": [], "disabled_plugins": ["gooder-writing@gooder-writing"],
+ "agents_md_config_hash": "<hash or null>", "rewrite_model": "claude-opus-5-5", "error": null,
+ "isolated_agents": ["claude", "Explore", "general-purpose", "Plan", "web-fetch"]}
+```
+
+`result` is `pass`, `fail`, `inconclusive` or null (never run). `isolated_agents` is the agent list
+the passing isolated probe's init event reported. The init event names agents without saying which
+are built in, so every later isolated call's `agents` must be a subset of this list.
+
+### Piece state (`drafts/<piece id>/state.json`)
+
+```json
+{
+  "id": "p-20261215-204107-a1b2", "created": "...", "posture": "ghostwrite",
+  "genre": "email", "register": "neutral", "audience": "superior", "context_key": "landlord",
+  "primary_preset": "email", "voice_source": {"kind": "preset", "id": "email"},
+  "low_confidence": false, "named_file": null, "tier": "standard",
+  "d5_ids": ["s-03", "s-11"],
+  "versions": [{"id": "p-...-v1", "n": 1, "parent": null, "hash": "...", "created": "..."}],
+  "lineup": null,
+  "judge": {"calls": 0, "replacements": 0, "rounds": [], "best": null, "revision_calls": 0},
+  "audit": {"audits": 0, "reaudits": 0, "claims": []},
+  "range_log": [], "offers": {}
+}
+```
+
+`lineup`, once chosen: `{"human_control": {"id": "s-07", "text": "..."}, "negative": {"id":
+"shared", "text": "..."}, "excerpt": {"version": "...", "start": 0, "end": 812}}`. Each judge round
+records `{"version", "judges": [{"order": "DHN", "p_ai": {"draft": 40, "human": 22, "negative":
+81}, "valid": true, "fixes": [...]}], "gap": 18.0}`.
+
+### Draft index (`drafts/index.json`)
+
+```json
+{"version": 1, "entries": [
+  {"version_id": "p-...-v1", "parent_id": null, "piece_id": "p-...", "hash": "...",
+   "cell": "email", "voice_source": "preset:email", "posture": "ghostwrite", "tier": "standard",
+   "length_target": null, "context_key": "landlord", "created": "...", "path": "p-.../v1.md",
+   "pruned": false, "fingerprint": null, "kind": "version", "final": null}
+]}
+```
+
+`kind` is `version` or `refine-input`. A pruned entry has `path: null` and `fingerprint` set: the
+sorted list of the first 8 hex digits of the SHA-256 of each lowercased word 3-gram. `final`, once
+kept (v1): `{"path": "finals/<id>.md", "baseline": "finals/<id>.baseline.md", "source": "...",
+"converts": true, "register": "neutral", "banned_used": [], "kept_at": "...", "learned": false}`.
+Pruning keeps every version of the last 30 pieces by creation time; entries with `final` set keep
+their files.
+
+### .setup-state
+
+`{"step": <last completed step>, "run": "<intake run id or null>", "data": {...}}`. `data` holds what
+a resumed step needs (proposed presets, confirmed charset rules); its shape is the setup builder's.
+
+## state.py
+
+`state.py <command> [<subcommand>] --profile DIR [options]`.
+
+| Command | Options | Prints |
+|---|---|---|
+| `detect` | | `{"state": "fresh"\|"resume"\|"ready", "resume_step": int\|null, "cleaned_tmp": bool, "edited_drafts": [version ids], "missing_tools": [names], "self_test_due": bool, "allow_rule": bool\|null, "queue": int}` |
+| `refs print NAME` | `pipeline`, `humanize`, `verify`, `setup`, `learn` | *text* |
+| `setup init` | | `{"profile": path}` (step 0; refuses a non-empty folder with `refused`) |
+| `setup checkpoint` | `--step N [--data FILE]` | `{"step": N}`, writes `.setup-state` and commits |
+| `setup finish` | | `{}`; deletes `.setup-state` and commits |
+| `setup collect` | `--folder DIR [--max-files 40 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake", "reason"}]}` |
+| `samples print` | `--run ID \| --ids a,b [--page N]` | *text*: samples in data blocks, paged under 25,000 characters, last line `[page N of M]` |
+| `samples add` | `--run ID --tags FILE` | `{"added": [ids], "dropped": [names]}` |
+| `samples labels` | | `{"genres": [labels]}` from samples, index, voice qualifiers |
+| `samples info ID` | | `{"id", "tags": {...}, "why", "path"}` |
+| `presets derive` | | `{"presets": [{"id", "name", "cells", "originals", "thin", "observed_signoffs": {register: text}}]}` |
+| `presets write` | `--file FILE` | `{"presets": [ids]}`; validates every cell has one owner |
+| `presets show` | | *text* |
+| `voice show` | `[--preset ID]` | *text*: base voice plus the preset's section |
+| `voice write-derived` | `--file FILE` | `{"entries": n}`; replaces derived entries, keeps learned and stated |
+| `voice state` | `--file FILE` (one entry) | `{"scope", "overrides": [...]}`, commits |
+| `voice forget` | `--key K \| --trait TEXT` | `{"removed": n, "not_entry": bool}`, commits |
+| `voice dump` | | `{"entries": [...]}` |
+| `charset write` | `--file FILE` | `{}`, commits |
+| `pick` | `--genre G --register R --audience A --words N` | *text*: first line JSON `{"primary_preset", "voice_source", "low_confidence", "ids"}`, then the samples in data blocks within the sample excerpt cap |
+| `piece new` | `--posture P --genre G --register R --audience A --context-key K [--named-file F] [--input FILE]` | `{"piece": id}` |
+| `piece show` | `ID` | the piece state as JSON |
+| `piece find` | `[--context-key K] [--text FILE]` | `{"candidates": [{"piece", "context_key", "score"}]}` |
+| `working new` | `--piece P [--from-version V \| --from-file F]` | `{"path": working copy path}` (outside the profile and project) |
+| `working apply` | `--piece P --pairs FILE` | `{"applied": n, "failed": [{"index", "code"}]}` |
+| `working show` | `--piece P` | *text* |
+| `version save` | `--piece P [--parent V]` | `{"version": id, "path": clean copy path}` |
+| `version show` | `V` | *text* |
+| `version pair` | `V --file F` | `{"mode": "edit", "old", "new"}` or `{"mode": "write", "text"}` |
+| `share` | `--piece P --version V` | `{"rewritten_share": float}` against the refine input |
+| `learn match` | `--text FILE` | `{"match": {"version", "piece", "score"} \| null, "is_refine_input": bool}` |
+| `learn keep` | `--version V --text FILE --source S --converts BOOL --register R` | `{"kept": version id, "first": bool}` |
+| `queue keep` | `--piece P --source S` | `{"queued": id, "size": n}` |
+| `sources add` | `--piece P (--file F \| --text FILE) [--name N]` | `{"sources": [names]}` |
+| `sources audit-dir` | `--piece P --version V` | `{"dir": scratch dir with draft.md and sources/}` |
+| `offers` | `record --kind K --scope S \| check --kind K --scope S` | `{"shown": bool}` |
+| `settings allow-rule` | | `{"allowed": bool, "path": user settings path}` |
+
+`detect` also deletes a leftover `<profile>.tmp/` and reports `cleaned_tmp`. `self_test_due` comes
+from `gooder.judge.selftest_due`, which compares `judge.json` with `claude --version` and the
+AGENTS.md plugin config hash.
+
+## judge.sh
+
+`judge.sh <mode> --profile DIR [options]`. All modes run isolated `claude -p` calls as DESIGN.md
+"Judge isolation" gives them, from a fresh `mktemp -d` directory, after the auth preflight.
+
+| Mode | Options | Prints |
+|---|---|---|
+| `judge` | `--piece P --version V [--revision]` | `{"verdict": "pass"\|"fail"\|"invalid"\|"skipped"\|"budget-spent", "gap": float\|null, "round": n, "valid": n, "calls_left": n, "fixes": [{"phrase", "problem"}], "best_version": id\|null, "reason": text\|null}` |
+| `audit` | `--piece P --version V [--claims FILE]` | `{"status": "audited"\|"unaudited", "claims": [{"claim", "source", "supported": "yes"\|"no"\|"partial", "note"}], "reaudits_left": n, "reason": text\|null}` |
+| `rewrite` | `[--source SAMPLE_ID]` | `{"negative": "shared", "model": text}`; writes `negatives/shared.md` |
+| `selftest` | `[--force]` | `{"result": "pass"\|"fail"\|"inconclusive"\|"error", "reason": text\|null, "disallowed_tools": [...], "disabled_plugins": [...]}`; writes `judge.json` |
+
+The judge's tier comes from the piece state. Lineup, excerpt, masking, validity, aggregation and
+budgets follow DESIGN.md "Humanize"; fixes come back unmasked and only for the draft.
+
+**Judge prompt and schemas** live in `gooder/judge/prompts.py`. The judge schema is
+`{"samples": [{"sample": "A"|"B"|"C", "p_ai": 0-100, "fixes": [{"phrase", "problem"}] (max 3)}]}`.
+The audit schema is `{"claims": [{"claim", "source", "supported", "note"}]}`. The rewrite schema is
+`{"text": string}`. The self-test probe schema is `{"answer": string}`.
+
+## Guard scripts
+
+| Script | Usage | Prints |
+|---|---|---|
+| `charset_guard.py` | `--profile DIR [--original FILE] [--quoted-source FILE ...] TEXT_FILE` | `{"pass": bool, "banned": [{"char", "codepoint", "line", "col", "sentence", "person_authored": bool}], "warned": n}`; uses the template's rules when the profile has no `charset.json` |
+| `scan_injection.py` | `FILE ...` | `{"flags": [{"file", "offset", "length", "level": "high"\|"low", "kind", "excerpt"}]}`; `excerpt` at most 80 characters |
+| `clean_sample.py` | `--in FILE --out FILE` | `{"removed": {"quoted": n, "forwarded": n, "signature": n}, "words_before": n, "words_after": n}` |
+| `style_guard.py compute` | `--profile DIR` | `{"presets": [ids], "windows": {id: n}}`; writes `style.json`, keeping `avoid` |
+| `style_guard.py check` | `--profile DIR --text FILE --source ID` | `{"hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
+| `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |
+
+`--source ID` is a preset id or `corpus`. Fixes files are `[{"phrase", "replacement"}]`.
+
+## Tests
+
+- `python3 -m unittest discover -s tests -t .` runs everything; no test calls a model or the network.
+- `tests/support/harness.py` gives a temp profile, a temp project, and `run_script(name, *args)`
+  with `GOODER_CLAUDE` pointing at the fake.
+- `tests/support/fake_claude.py` replays recorded stream-json from `tests/fixtures/claude/` chosen
+  by the rules in its `FIXTURES` table (argv patterns), and logs each call's argv, cwd, chosen
+  environment variables and stdin to `$FAKE_CLAUDE_LOG` for assertions. `FAKE_CLAUDE_SCRIPT` can
+  name a JSON file listing fixtures to return in order.
+- Fixtures are real runs on Claude Code 2.1.345 with synthetic text (`tests/fixtures/claude/README.md`
+  says how each was recorded). Never record a run on the owner's writing.
+- `pyright` (config in `pyrightconfig.json`) must report no errors.
