@@ -68,6 +68,8 @@ CODE_SPAN_RE = re.compile(r"`[^`]*`")
 VERIF_RE = re.compile(r"^#{2,3}\s*Verification log\s*$", re.MULTILINE | re.IGNORECASE)
 INDEX_SECTION_RE = re.compile(r"^##\s+Index\s*$", re.MULTILINE)
 INDEX_FILE_RE = re.compile(r"\|\s*(file|path|location|link)\s*\|", re.IGNORECASE)
+INDEX_COVERS_RE = re.compile(
+    r"\|\s*(covers|notes|contents|summary|description|about|topics)\s*\|", re.IGNORECASE)
 # Any "<Something> facts" heading: Project/Key facts, but also a course KB's "Course facts"
 # or a legal KB's "Case facts". The crib sheet gets named after the corpus, not the tool.
 FACTS_RE = re.compile(
@@ -86,7 +88,7 @@ SWEEP_RE = re.compile(r"Last full sweep:\s*(\d{4}-\d{2}-\d{2})")
 FRONTMATTER_RE = re.compile(r"\A---\s*$", re.MULTILINE)
 THEMES_RE = re.compile(r"^themes:\s*\[(.*?)\]", re.MULTILINE)
 TYPE_RE = re.compile(r"^type:\s*(\S+)", re.MULTILINE)
-MD_LINK_RE = re.compile(r'''(?<!\!)\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+"[^"]*")?\s*\)''')
+MD_LINK_RE = re.compile(r'''(?<!\!)\[[^\]]*\]\(\s*(<[^>]+>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+"[^"]*")?\s*\)''')
 
 
 def md_links(text: str) -> list[str]:
@@ -507,9 +509,10 @@ def check_leftover_index(root: Path, cfg: dict, f: Findings) -> None:
         # rows that nothing generates.
         # Links to INDEX.md files or folders are a pointer list, not leftover rows.
         docs = [x.split("#")[0] for x in md_links(body)]
-        # Only a section named as an index, or a table with a file column, is an index;
-        # a gaps table with a Notes column linking a doc is not.
-        if (re.search(r"index", heading, re.IGNORECASE) or INDEX_FILE_RE.search(header)) and any(
+        # Only a section named as an index, or a table with both a file and a summary column,
+        # is an index; a gaps table linking docs is not.
+        index_like = INDEX_FILE_RE.search(header) and INDEX_COVERS_RE.search(header)
+        if (re.search(r"index", heading, re.IGNORECASE) or index_like) and any(
                 d.endswith(".md") and not d.endswith("INDEX.md") for d in docs):
             f.add("W", "index-leftover",
                   f"{map_name} still has a '## {heading}' table, but audit.indexes no longer "

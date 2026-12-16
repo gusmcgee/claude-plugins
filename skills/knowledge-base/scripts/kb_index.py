@@ -111,8 +111,10 @@ SKIP_FILE_RE = re.compile(r"^TEMPLATE-")
 TODO_RE = re.compile(r"\bTODO\b")
 NEXT_H2_RE = re.compile(r"^##\s", re.MULTILINE)
 # A row's File cell is either a bare path or a [text](path) link.
-# The target may be wrapped in <...> and followed by a "title", as CommonMark allows.
-LINK_RE = re.compile(r"\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+\"[^\"]*\")?\s*\)")
+# The target may be wrapped in <...>, hold balanced (parens), and be followed by a "title",
+# as CommonMark allows.
+LINK_TEXT_RE = re.compile(r"\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)")
+LINK_RE = re.compile(r"\[[^\]]*\]\(\s*(<[^>]+>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+\"[^\"]*\")?\s*\)")
 
 # Column header -> role. A header matching none of these is taken as the key
 # column, which is how `| Week | File | Notes |` reads correctly without being
@@ -319,13 +321,14 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
         lm = LINK_RE.search(path)
         rows.append({
             "key": at("key"),
-            "title": at("title"),
+            # A title cell that is itself a link ([Complaint](x.md)) means its link text.
+            "title": LINK_TEXT_RE.sub(r"\1", at("title")),
             "type": at("type"),
             "path": (lm.group(1).strip("<>") if lm else path).split("#")[0].strip(),
             "covers": at("covers"),
             "cells": cells,
             "unread": [(headers[j], cells[j]) for j in unread if j < len(cells) and cells[j]],
-            "has_file": "file" in (roles or {}),
+            "index_like": {"file", "covers"} <= set(roles or {}),
             "key_real": key_real,
             "key_header": headers[roles["key"]] if "key" in roles else "",
         })
@@ -580,9 +583,9 @@ def main() -> int:
             if heading in declared:
                 continue
             old_rows, _ = parse_table(map_text, heading)
-            # An old index: a section named as one, or a table with a file column. A gaps
-            # or log table that links a doc from a Notes column is not one.
-            if "index" not in heading.lower() and not any(r.get("has_file") for r in old_rows):
+            # An old index: a section named as one, or a table with both a file and a summary
+            # column. A gaps or log table that links docs is not one.
+            if "index" not in heading.lower() and not any(r.get("index_like") for r in old_rows):
                 continue
             old_rows = [r for r in old_rows if r["path"]]
             to_root(root, map_name, old_rows)
