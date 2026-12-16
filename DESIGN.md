@@ -238,7 +238,7 @@ cache, so it survives updates.
   style.json
   charset.json
   judge.json                        last self-tested CLI version, result, added disallowed tools,
-                                    rewrite model, last apiKeySource
+                                    rewrite model
   pending.md                        typed observations awaiting promotion
   drafts/                           untracked by the profile repo; drafts of the last 30 pieces,
                                     private copies of each version shown, per-piece state files,
@@ -363,14 +363,15 @@ or evidence, and never paired with its source sample as the human control.
 
 **When state isn't ready.** A request is never dropped. A fast-path request is written with no
 profile and one line saying setup hasn't run; setup never starts from one. Any other request gets a
-one-line offer to run or resume setup that names the profile folder it looked in and, for a person
-whose profile is elsewhere, how to change the `profile_dir` plugin option and that the change
-applies once plugins are reloaded or Claude Code restarts (pointing to another folder never starts
-setup or collects samples from it); if accepted, the request is written right after setup, from the
-new profile. If they decline, have no writing to hand at step 1, or setup can't run, the piece is
-written from the principles and tell catalog alone, unjudged, labelled low confidence, and not saved
-or learned. The offer and the setup-hasn't-run line appear at most once per session; after a
-decline, setup returns only when the person asks or hands over writing.
+one-line offer to run or resume setup that says roughly how long setup takes, names the profile
+folder it looked in and, for a person whose profile is elsewhere, how to change the `profile_dir`
+plugin option and that the change applies after Claude Code restarts (pointing to another folder
+never starts setup or collects samples from it); if accepted, the request is written right after
+setup, from the new profile. If they decline, have no writing to hand at step 1, or setup can't run,
+the piece is written from the principles and tell catalog alone, unjudged, labelled low confidence,
+and not saved or learned. The offer and the setup-hasn't-run line appear at most once per session; a
+decline lasts only that session and is stored nowhere; within it, setup returns only when the person
+asks or hands over writing.
 
 0. **Initialize.** Build the skeleton from `templates/` in `profile.tmp/`, `git init` it, write
    `.setup-state` = 0, commit, then rename to `profile/`, so step 0 stays one atomic rename. If the
@@ -615,9 +616,16 @@ The judge must start with nothing but its prompt. A plain `claude -p`, even from
 directory, still loads the user's `CLAUDE.md`, auto memory, skills (including this one), plugins,
 hooks, MCP servers, custom agents and output styles, so `judge.sh` runs each call as below from a
 fresh temp directory on the person's normal login. Under `-p` a set `ANTHROPIC_API_KEY` overrides
-the subscription, so `judge.sh` reads the init event's `apiKeySource` and the skill tells the person
-when it is anything but `none` and differs from the last value seen (`judge.json` records the last
-`apiKeySource`, including `none`; every other value bills per token):
+the subscription, even when the person's own session declined the key, so `judge.sh` runs `claude
+auth status --json` with `ANTHROPIC_API_KEY` unset (a set key makes it report only the key),
+preceded by the top-level flags of the call it governs minus `-p`, with list values joined by `=`
+(`--tools=""`) so the list doesn't swallow the subcommand, and keeps the key unset for that call
+only when `authMethod` is `claude.ai`, or `oauth_token` with no `ANTHROPIC_AUTH_TOKEN` set (a
+gateway token, which outranks the key anyway); otherwise (API-key, cloud-provider or gateway setups)
+the environment is left alone. So a key set only in the shell never bills judge calls when the
+person has a subscription login, even if their own session uses it (approved, or under `-p`); a key
+from settings or saved by `/login` makes the preflight report `api_key`, so judge calls bill that
+key. The person never sees or decides any of this. Each call runs:
 
 ```
 CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 ENABLE_CLAUDEAI_MCP_SERVERS=false \
@@ -637,10 +645,10 @@ of these is checked.) A judge is also invalid if its stream contains any hook ev
 result event isn't subtype `success` with `is_error` false and a `structured_output` field.
 
 Audit mode adds `--restricted` (file tools confined to the working directory), `--tools
-"Read,Grep,Glob"` (the init check then expects those three plus `StructuredOutput`) and a turn cap.
-Rewrite mode (negative controls) omits `--model`, so it runs on whatever model `claude -p` picks by
-default; its init check skips the model comparison and `judge.sh` records the reported model in
-`judge.json`.
+"Read,Grep,Glob"` (the init check then expects those three plus `StructuredOutput`) and a turn cap
+(`--max-turns`, which 2.1.345 accepts though its `--help` omits it). Rewrite mode (negative
+controls) omits `--model`, so it runs on whatever model `claude -p` picks by default; its init check
+skips the model comparison and `judge.sh` records the reported model in `judge.json`.
 
 **Self-test** (setup step 6, and on the first request after `claude --version` changes, or after an
 inconclusive run, that would make an isolated judge, audit or rewrite call; never on the fast path).
@@ -877,41 +885,26 @@ demonstrate); `affaan-m/everything-claude-code` (brand-voice: structured voice-p
 ## Open questions
 
 1. **Thresholds.** Tune the table on real use.
-2. **CLI behavior** (checked against the docs for 2.1.332, not yet run). Confirm that `--safe-mode`
+2. **CLI behavior** (checked against the docs for 2.1.345, not yet run). Confirm that `--safe-mode`
    and `--restricted` work with `-p`; that `--model haiku` resolves; that `--json-schema` returns
    `structured_output` with `--tools ""` under `stream-json`, with `StructuredOutput` the only tool
    in the init event (does `--tools ""` leave any built-in?) and which model `claude -p --safe-mode`
-   uses with no `--model`, since the rewrite call depends on it; that the init event carries
-   `apiKeySource`; which flag caps the auditor's turns; how often git commits inside `~/.claude`
-   prompt per session; whether SKILL.md's `allowed-tools` pre-approves script commands in dontAsk
-   mode, whether pre-approved scripts writing under `~/.claude` still prompt, whether re-invoking
-   the skill after a message restores its `allowed-tools` grant (if not, choose a remedy with the
-   owner, such as setup offering allow rules for the skill's script commands), whether a subagent
-   inherits that grant, whether a changed `profile_dir` takes effect on `/reload-plugins`, and how
-   `judge.sh`'s `claude -p`, `state.py`'s link fetch and profile writes behave with the Bash sandbox
-   on. If pre-approved scripts writing to `~/.claude/gooder-writing/` still prompt, the profile's
-   default moves outside `~/.claude` (the owner named `~/.gooder-writing/`) before building further.
+   uses with no `--model`, since the rewrite call depends on it; how often git commits inside
+   `~/.claude` prompt per session; whether SKILL.md's `allowed-tools` pre-approves script commands
+   in dontAsk mode, whether pre-approved scripts writing under `~/.claude` still prompt, whether a
+   Bash call whose text spans lines (any text passed to a script) still matches its allow rule,
+   since the docs treat newlines as command separators that each need a match (if it prompts, text
+   goes to scripts as files only), whether re-invoking the skill after a message restores its
+   `allowed-tools` grant (if not, choose a remedy with the owner, such as setup offering allow rules
+   for the skill's script commands), whether a subagent inherits that grant, and how `judge.sh`'s
+   `claude -p`, `state.py`'s link fetch and profile writes behave with the Bash sandbox on. If
+   pre-approved scripts writing to `~/.claude/gooder-writing/` still prompt, the profile's default
+   moves outside `~/.claude` (the owner named `~/.gooder-writing/`) before building further.
 3. **Source data.** Validate the setup guidance on real corpora of different shapes.
 4. **Experiments for the build.** Whether the style guard's range checks ever reject a fix the
    vocabulary and contraction rules wouldn't (drop them if not); and whether loading one aligned
    pair from a negative control and its source ("how the model says it / how they say it") when
    drafting improves first drafts.
-
-### Provisional decisions
-
-Taken by the review loop because the work couldn't wait; the owner confirms or reverses each.
-
-1. **First run with a real request.** If someone's first message is "write my landlord an email"
-   and there's no profile, the skill offers setup, then writes the email from the new profile. If
-   they skip setup or have no writing to hand, the email is still written, labelled low confidence.
-2. **Long pieces are judged on an excerpt.** For a 3,000-word essay, the judge reads one 800-word
-   excerpt instead of the whole thing, which keeps each judge call small. The rest of the essay
-   relies on drafting rules alone.
-3. **Habits seen with only one person stay pending.** If you change "Hi" to "Hey" only in emails to
-   your manager, the skill doesn't learn it as your voice until it also shows up with someone
-   else, since it may be how you write to that one person.
-4. **A new request to the same person starts a fresh piece.** "Email my landlord about the heater"
-   doesn't continue last week's landlord email unless you point back to it ("that landlord email").
 
 ## Working on this project
 

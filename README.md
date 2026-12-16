@@ -4,8 +4,7 @@ A Claude Code skill that writes as you. It drafts and edits in your own voice, c
 with a judge that has never seen your profile, and gets better from what you actually send.
 
 > **Status:** design stage. It will ship as a Claude Code plugin, and only the empty plugin skeleton
-> exists so far. [DESIGN.md](DESIGN.md) is the spec the whole skill gets built from, and a few
-> decisions in it are still provisional.
+> exists so far. [DESIGN.md](DESIGN.md) is the spec the whole skill gets built from.
 
 ## One piece, start to finish
 
