@@ -141,8 +141,9 @@ def template_note(root: Path, skill: Path) -> None:
         print(
             f"\nTemplates: this KB's map and playbook predate the skill's templates (KB "
             f"{old or 'unversioned'}, skill {new or 'unversioned'}). Scaffold a throwaway KB "
-            "with kb_init.py and the same --layout and --source-scheme, diff its CLAUDE.md and "
-            "UPDATE-PLAYBOOK.md against this KB's, merge what's new by hand, then set "
+            "with kb_init.py and the same --layout and --source-scheme, diff its CLAUDE.md, "
+            "UPDATE-PLAYBOOK.md, templates/ and the headers of sources/SOURCES.md and "
+            "connections/CONNECTIONS.md against this KB's, merge what's new by hand, then set "
             f'"kb_version": "{new}" and "kb_templates": "{digest}" in sources/manifest.json.'
         )
 

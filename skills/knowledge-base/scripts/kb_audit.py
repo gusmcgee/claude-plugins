@@ -31,7 +31,7 @@ Checks (E = error, W = warning):
   E index-gen        doc on disk with no Index row, or a row pointing at nothing
   W index-gen        Index row whose title/type/summary disagrees with the document
   W provenance       a doc's id/version/source/withdrawn frontmatter disagrees with the manifest
-  W sources-row      a captured doc with no row in sources/SOURCES.md
+  W sources-row      a captured doc with no row in sources/SOURCES.md, or a row missing its id
 
 Exit 0 clean, 1 if any error, 2 with --strict if any warning. Read-only.
 
@@ -136,6 +136,12 @@ def load_manifest(root: Path) -> dict:
 
 def audit_cfg(data: dict) -> dict:
     return data.get("audit") or {}
+
+
+def same_name(a: str, b: str) -> bool:
+    """A citation shortens or extends a title, but "Lecture 1" isn't "Lecture 12"."""
+    return bool(a and b) and any(re.search(r"(?<!\w)" + re.escape(x) + r"(?!\w)", y)
+                                 for x, y in ((a, b), (b, a)))
 
 
 def content_dirs(root: Path, cfg: dict) -> list[Path]:
@@ -685,7 +691,7 @@ def check_facts_citations(root: Path, data: dict, cfg: dict, f: Findings) -> Non
         cited_titles = {c.strip().lower() for c in re.findall(r"[*_]\((.*?)\s*(?:→|->|>)", blob)}
         linked = {str(Path(unquote(t.split("#")[0])).as_posix()) for t in md_links(blob)}
         for rel, stamps in stamped.items():
-            if rel in linked or any(c and (c in t or t in c) for t in titles[rel] | {Path(rel).stem}
+            if rel in linked or any(same_name(c, t) for t in titles[rel] | {Path(rel).stem}
                                     for c in cited_titles):
                 label = re.sub(r"^\s*[-*]\s*", "", b[0]).strip()
                 f.add("W", "connection-decay",

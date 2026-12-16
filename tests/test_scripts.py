@@ -162,6 +162,30 @@ class ManifestTests(Base):
         out = self.m("diff", str(self.tmp / "s3.json"))
         self.assertIn(f"its path now holds tracked id={old} (skip)", out)
 
+    def test_ids_without_paths_get_no_revert_hint(self) -> None:
+        self.make_kb()
+        for i in ("drive1", "drive2", "drive3"):
+            self.capture(i, f"docs/{i}.md", "v1")
+        ids = self.write("ids.txt", "drive1\ndrive2\n", base=self.tmp)
+        out = self.m("diff", "--ids", str(ids))
+        self.assertIn("id=drive3", out)
+        self.assertNotIn("reverted", out)
+
+    def test_third_edit_with_a_backup_is_not_called_a_revert(self) -> None:
+        self.hash_kb("notes.txt")
+        first = self.manifest()["items"][0]
+        old, doc = first["id"], first["file"]
+        self.write("old/notes-backup.txt", "notes.txt v1")
+        self.write("notes.txt", "notes v2")
+        new = next(s for s in self.scan("hash", "s2.json") if s["path"] == "notes.txt")
+        self.capture(new["id"], doc, new["version"], "--path", "notes.txt")
+        self.m("status", old, "skip", "--notes", "replaced")
+        self.write("notes.txt", "notes v3")
+        self.scan("hash", "s3.json")
+        out = self.m("diff", str(self.tmp / "s3.json"))
+        self.assertIn("edited under hash ids?", out)
+        self.assertNotIn("reverted", out)
+
     def test_second_edit_keeps_its_hint_and_a_restore_is_named(self) -> None:
         self.hash_kb("min.txt")
         ids = [self.manifest()["items"][0]["id"]]
@@ -269,6 +293,17 @@ class FactsTests(Base):
         self.capture("a", "docs/a.md", "v2", title="Billing Spec (2026)")
         self.assertIn("cites docs/a.md, re-captured", self.audit())
 
+
+    def test_a_fact_citing_a_similar_title_is_left_alone(self) -> None:
+        self.make_kb()
+        self.capture("l1", "docs/lecture-1.md", "v1", title="Lecture 1")
+        self.capture("l12", "docs/lecture-12.md", "v1", title="Lecture 12")
+        cm = self.kb / "CLAUDE.md"
+        text = cm.read_text()
+        head = next(l for l in text.splitlines() if l.startswith("## ") and "acts" in l)
+        cm.write_text(text.replace(head, head + "\n\n- exam covers caches *(Lecture 12 -> Caches)*\n", 1))
+        self.capture("l1", "docs/lecture-1.md", "v2", title="Lecture 1")
+        self.assertNotIn("cites docs/lecture-1.md", self.audit())
 
     def test_a_fact_only_doc_edited_under_hash_ids_is_flagged(self) -> None:
         self.write("spec.txt", "limit 5")

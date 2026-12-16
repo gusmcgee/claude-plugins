@@ -216,7 +216,8 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
     path_at: dict[str, str] = {}
     for s in scraped:
         paths_of.setdefault(str(s.get("id") or ""), set()).add(str(s.get("path") or ""))
-        path_at[str(s.get("path") or "")] = str(s.get("id") or "")
+        if s.get("path"):
+            path_at[str(s["path"])] = str(s.get("id") or "")
     for s in scraped:
         sid = str(s.get("id") or "")
         if not sid or sid in seen:
@@ -266,8 +267,9 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
             m = SHA_RE.search(str(i.get("version") or ""))
             if m and m.group(1) in by_sha:
                 print(f"      same bytes as NEW id={by_sha[m.group(1)]['id']}: a rename")
-            back = by_id.get(path_at.get(str(i.get("path") or ""), ""))
-            if back is None:
+            p = str(i.get("path") or "")
+            back = by_id.get(path_at.get(p, "")) if p else None
+            if back is None and p not in path_at:
                 # A replaced file restored under its old name or bytes: the skipped id
                 # that shares this doc is back in the pile.
                 back = next((o for o in data["items"] if o.get("status") == "skip"
@@ -623,13 +625,20 @@ def cited_by_connection(data: dict, repo: Path, paths: list[str]) -> bool:
     if any(n in r for r in readers for n in names):
         return True
     facts = map_facts(data, repo).lower()
+    cited = {c.strip() for c in re.findall(r"[*_]\((.*?)\s*(?:→|->|>)", facts)}
     for p in paths:
         doc = repo / p
         head = doc.read_text(encoding="utf-8", errors="replace")[:2000] if doc.is_file() else ""
         for m in re.finditer(r'^(?:title|short_title):\s*["\']?(.+?)["\']?\s*$', head, re.MULTILINE):
-            if re.search(r"[*_]\(\s*" + re.escape(m.group(1).lower()) + r"\s*(?:→|->|>)", facts):
+            if any(same_name(c, m.group(1).lower()) for c in cited):
                 return True
-    return any(n.lower() in facts for n in names)
+    return any(re.search(r"(?<![\w.-])" + re.escape(n.lower()) + r"(?![\w.-])", facts) for n in names)
+
+
+def same_name(a: str, b: str) -> bool:
+    """A citation shortens or extends a title, but "Lecture 1" isn't "Lecture 12"."""
+    return bool(a and b) and any(re.search(r"(?<!\w)" + re.escape(x) + r"(?!\w)", y)
+                                 for x, y in ((a, b), (b, a)))
 
 
 def joins_doc(data: dict, sid: str, paths: list[str], version: str) -> bool:

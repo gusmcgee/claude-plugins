@@ -128,7 +128,7 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 |---|---|
 | `index-stale` | a captured file missing from its index (#5) |
 | `orphan-doc` | a derived doc no manifest item claims (#3) |
-| `provenance` / `sources-row` | a doc whose `id:`, `version:`, `source:` or `withdrawn:` frontmatter disagrees with the manifest or disk, or that has no `sources/SOURCES.md` row |
+| `provenance` / `sources-row` | a doc whose `id:`, `version:`, `source:` or `withdrawn:` frontmatter disagrees with the manifest or disk, or that has no `sources/SOURCES.md` row naming its source id |
 | `manifest-disk` | a captured item whose file is gone (#3) |
 | `scaffold-todo` | a skeleton nobody finished (a `TODO` in backticks is prose, not a marker) |
 | `sweep-date` | missing or older than `--max-age` days (#8) |
