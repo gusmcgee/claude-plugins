@@ -2,6 +2,12 @@
 __pycache__/
 *.pyc
 .claude/settings.local.json
+.claude/worktrees/
 
 # Test KBs and piles from verification runs, kept locally to look at
 test-runs/
+
+# gooder-writing: private owner notes, throwaway spikes and the skill-creator workspace
+plugins/gooder-writing/NOTES.md
+plugins/gooder-writing/spikes/
+plugins/gooder-writing/skills/gooder-writing-workspace/

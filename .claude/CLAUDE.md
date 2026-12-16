@@ -16,6 +16,78 @@ The skill lives in `plugins/knowledge-base/skills/knowledge-base/`.
 - Diagrams: `python3 plugins/knowledge-base/docs/explainer/render.py` (needs Google Chrome). It
   rewrites the PNGs in `plugins/knowledge-base/docs/img/`.
 
+## gooder-writing
+
+One skill that writes in its installer's own voice and learns from their edits. v1 is built
+(scripts, SKILL.md, references and skill evals); trigger tuning and the owner's own use are what's
+left before release. Paths below are relative to `plugins/gooder-writing/`.
+
+### Source of truth
+
+- `DESIGN.md` is the spec everything gets built from. Read it before changing anything. Its
+  "Working on this project" section says which calls to make yourself and which to bring to the
+  owner.
+- When a decision changes, update the section of `DESIGN.md` it belongs to in the same change.
+- Any meaningful change to `DESIGN.md` goes through a review round before it counts as settled.
+  A round is independent reviewers on design consistency, Claude Code platform claims (checked
+  against current docs with the claude-code-guide agent), the person's experience and runtime cost,
+  plus a build dry run. Merge duplicate findings, verify the survivors, then check the fixes the
+  same way until a pass comes back clean. Typo-level edits are exempt. The `design-review`
+  workflow (`.claude/workflows/design-review.js` at the repo root, args `{"round": N}`) runs one
+  full round; keep its settled-decisions list current when a decision changes.
+- Bring big-picture decisions (what the person sees, runtime cost, a settled decision) to the owner
+  in plain words with a concrete example. Make low-level calls yourself.
+- Don't start building v2 until the owner has agreed its implementation strategy and said go.
+
+### Layout
+
+- `README.md` is the reader-facing explanation. Keep it consistent with `DESIGN.md` whenever the
+  design changes.
+- `docs/contracts.md`: every script's commands and output and every shared file format. Builders
+  work from it; change it in the same commit as the code.
+- `docs/explainer/`: `build.py` holds the diagrams and `render.py` rebuilds the README images in
+  `docs/img/` from it. Change the diagrams there, never by editing the PNGs. `render.py` also
+  writes `page.html`, an older explainer page that is no longer maintained.
+- `tests/`: script tests, `tests/support/` (harness and a fake `claude`),
+  `tests/fixtures/claude/` (recorded runs on made-up text; never record the owner's writing) and
+  `tests/fixtures/corpus/` (a public-domain corpus for end-to-end runs).
+- `.claude-plugin/plugin.json` holds the version and the `profile_dir` setting. The skill is
+  `skills/gooder-writing/`: `SKILL.md`, `references/`, `scripts/` (`state.py`, `judge.sh`, the
+  guards and the `gooder/` package), `templates/` and `evals/` (skill eval cases in the
+  `claude plugin eval` format). The full planned layout, v2 included, is under "Layout" in
+  `DESIGN.md`.
+- `NOTES.md` (owner notes, task stack, review notes) and `skills/gooder-writing-workspace/` (the
+  skill-creator workspace) are private and gitignored. Never commit them.
+
+### Commands
+
+Run from the repo root.
+
+- Tests: `python3 -m unittest discover -s plugins/gooder-writing/tests -t plugins/gooder-writing`
+  (also with `/usr/bin/python3`, the 3.9 that macOS ships, which is the oldest Python the scripts
+  support).
+- Types: `pyright -p plugins/gooder-writing` (config in `pyrightconfig.json`).
+- Diagrams: `python3 plugins/gooder-writing/docs/explainer/render.py` (needs Google Chrome).
+- Validate before every release: `claude plugin validate --strict plugins/gooder-writing` and
+  `claude plugin validate .claude-plugin/marketplace.json`.
+- Skill evals: `claude plugin eval --eval-dir plugins/gooder-writing/skills/gooder-writing/evals
+  plugins/gooder-writing` (each case runs real model calls).
+- Run it in place: `claude --plugin-dir plugins/gooder-writing`.
+
+### Rules that aren't obvious from the code
+
+- Scripts use only the Python 3 standard library, plus git and the `claude` CLI.
+- Never write state under `${CLAUDE_PLUGIN_ROOT}`. Updates replace it. The profile lives in its
+  own git repo at `~/.claude/gooder-writing/` by default.
+- Keyboard characters only in docs and code: no em dashes, curly quotes or arrows. Leave the
+  existing ones alone (the `≥`/`≤` in `DESIGN.md`, the `—`-style escapes in the
+  `charset.json` example).
+- `DESIGN.md` prose wraps at 100 columns. Table rows stay on one line, since a line break inside a
+  row breaks the table.
+- Prose written as the owner (README, release notes) goes through the gus-writing skill.
+- Use `plugin-dev` for the manifest, `userConfig` and hooks, but skip its `skill-development` skill
+  so skill-creator stays the one guide for the skill.
+
 ## Skills
 
 The plugins in `.claude/settings.json` are for developing this repo only. A shipped skill must
