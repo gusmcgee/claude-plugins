@@ -77,6 +77,25 @@ document. Resolve to the real artifact, then fetch it. Standing rules:
 Long documents exceed extraction limits. The general fix is chunked extraction with an explicit
 offset, tracking total length so you know when you're done — not guessing a slice size.
 
+Real piles are uneven. The calls the scripts can't make for you:
+- **Encoding:** check it (`file -I`) before reading; old piles hold cp1252, Mac Roman and UTF-16
+  text, which `iconv` converts.
+- **Email** (.eml, mbox): use a real MIME parser so quoted-printable, base64 and encoded subjects
+  come out right. An attachment worth keeping is its own derived doc (`--also`); so is each member
+  of a .zip worth keeping.
+- **HTML and wiki exports:** keep the main content, drop nav, banners, footers and scripts, and
+  turn `[[wikilinks]]` and embeds into ordinary Markdown links.
+- **OCR'd or garbled text:** repair it and list each repair in the doc, so a reader can check it
+  against the original. An image-only page with nothing legible, or a binary nothing can read, is
+  skipped with a note and a Known gaps line, not guessed at.
+- **Data, code and notebooks:** capture what they document or conclude (schema, quirks, stated
+  findings), not their rows, and re-check a notebook's saved outputs against the data before
+  citing them.
+- **A source with its own frontmatter:** keep the KB's fields and rename its clashing keys
+  (`wiki_type:`).
+- **One file holding many dated entries** (a feed): one id per entry, versioned by the entry's own
+  date.
+
 ## 5. Convert and file
 
 - Original → `sources/`, untouched. For a pile on disk, mirror its relative path under `sources/`
@@ -174,8 +193,8 @@ source before acting:
   `status OLD skip --no-also --notes "renamed to NEW"`. Update the derived doc's `id:`, `source:`
   and `version:` frontmatter and its `sources/SOURCES.md` row, and move the original in `sources/`
   to the new path rather than keeping two copies.
-- **Renamed or moved, under `hash` ids:** shows up as nothing, since id and version are unchanged.
-  When you know a file moved, update the doc's `source:`, its `SOURCES.md` row and the original's
+- **Renamed or moved, under `hash` ids:** `diff` lists it as MOVED when the item has a stored
+  path (`import` records one), and otherwise shows nothing. Either way, update the doc's `source:`, its `SOURCES.md` row and the original's
   path in `sources/` by hand.
 - **Edited, under `hash` ids:** also one missing id plus one new one, but the content changed.
   Re-convert the doc (new `id:`, `version:` and `SOURCES.md` Source id), record the new id as

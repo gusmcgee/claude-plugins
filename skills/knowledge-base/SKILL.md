@@ -4,7 +4,7 @@ description: Build and maintain a durable, indexed, cited knowledge base for any
 license: MIT
 argument-hint: "[init <dir> | update | add <source> | connect | audit | draft]"
 metadata:
-  version: "1.7.0"
+  version: "1.8.0"
 ---
 
 # Knowledge Base
@@ -153,7 +153,8 @@ After scaffolding, you must:
 ## Adopt an existing pile
 
 Most KBs don't start empty — they start as a folder someone has been dumping into for two years.
-Scaffold first (beside the pile, not inside it, with `--source-scheme file`), then enumerate what's already there instead of converting files one
+Scaffold first (beside the pile, not inside it, with `--source-scheme file`, or the web scheme if
+the pile is downloads whose real upstream is a URL), then enumerate what's already there instead of converting files one
 at a time and losing count:
 
 ```bash
@@ -175,7 +176,7 @@ pending list rather than a vague sense of how far you've got. A mixed pile can b
 skipped and a fresh `kb_scan.py` + `manifest.py diff` finds nothing new, the first full sweep is
 done: replace the map's *Last full sweep: none yet (...)* with today's date. Convert in priority order, marking
 each `captured` as you go. For a pile too big to read in full (hundreds of PDFs), extract the text
-mechanically where a tool like `pdftotext` or `pandoc` is installed, write the frontmatter and
+mechanically where a tool like `pdftotext`, `pandoc` or macOS `textutil` is installed, write the frontmatter and
 summary yourself, and leave what you don't reach pending as a recorded gap; `kb_scan.py` also flags byte-identical duplicates hiding under
 different filenames, which a dumped-for-two-years folder always has.
 
@@ -193,7 +194,7 @@ Two fields per source carry provenance, universal in job and source-specific in 
 |---|---|---|
 | `drive` | `drive:/folder/file` | `modifiedTime` |
 | `git` | `repo@path` | commit SHA touching that path |
-| `http` | canonical URL | `ETag`, else `Last-Modified`, else body sha256 |
+| `http` | canonical URL | `ETag`, else `Last-Modified`, else body sha256; when those churn on every fetch (per-render ids, CDN cache times), a revision marker in the page: a wiki revision id, `dateModified` |
 | `file` | path from the pile root (or the first 12 hex of its sha256 if names churn) | `mtime`+size+sha256, as `kb_scan.py` writes it |
 | `doi` | DOI | publisher version / preprint `vN` |
 | `api` | record id | the API's own `updated_at` / revision |

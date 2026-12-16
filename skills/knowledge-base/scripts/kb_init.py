@@ -53,7 +53,7 @@ TEMPLATES = SKILL_DIR / "templates"
 SOURCE_SCHEMES: dict[str, dict[str, str]] = {
     "drive": {"id": "drive:/<folder>/<file>", "version": "Drive modifiedTime (RFC 3339)"},
     "git": {"id": "<repo>@<path>", "version": "commit SHA touching that path"},
-    "http": {"id": "canonical URL", "version": "ETag, else Last-Modified, else body sha256"},
+    "http": {"id": "canonical URL", "version": "ETag, else Last-Modified, else body sha256; a revision marker in the page if those churn"},
     "file": {"id": "path relative to the pile root (or the first 12 hex of its sha256 if names churn)",
              "version": "mtime+size+sha256, as kb_scan.py writes it"},
     "doi": {"id": "DOI", "version": "publisher version / preprint vN"},
@@ -116,6 +116,7 @@ LAYOUTS: dict[str, dict] = {
             "background": "Context material: surveys, textbook chapters, primers",
             "data": "Dataset documentation and analysis notes (not raw data)",
         },
+        "native": ["notes"],
         "group_label": "phase",
         "categories": ["primary", "background", "method", "data", "admin"],
         "source_scheme": "doi",
@@ -166,6 +167,7 @@ LAYOUTS: dict[str, dict] = {
             "filings": "Briefs, motions, and correspondence",
             "memos": "Internal analysis written against the authorities",
         },
+        "native": ["memos"],
         "group_label": "matter",
         "categories": ["statute", "regulation", "case", "filing", "internal", "admin"],
         "source_scheme": "http",
@@ -188,6 +190,7 @@ LAYOUTS: dict[str, dict] = {
             "media": "Notes on photos, audio and video — the media itself stays in sources/",
             "people": "One file per person, place, or recurring subject",
         },
+        "native": ["people"],
         "group_label": "year",
         "categories": ["document", "correspondence", "media", "admin"],
         "source_scheme": "file",
@@ -376,6 +379,8 @@ def main() -> int:
     # --- folders ---
     for d in ["sources", "connections", "my-work", "templates", "tools", *folders]:
         (root / d).mkdir(parents=True, exist_ok=True)
+        if not any((root / d).iterdir()):
+            (root / d / ".gitkeep").touch()  # so a clone keeps the folders the map lists
 
     # --- directory map for CLAUDE.md ---
     rows = [
@@ -488,7 +493,7 @@ def main() -> int:
                 "week or unit) — see the skill's references/conventions.md."
             ),
             "ignore": [],
-            "native": [],
+            "native": [] if args.folders else LAYOUTS.get(args.layout, {}).get("native", []),
             "map_file": "CLAUDE.md",
         },
         "items": [],
