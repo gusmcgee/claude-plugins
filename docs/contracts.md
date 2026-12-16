@@ -438,7 +438,7 @@ The audit schema is `{"claims": [{"claim", "source", "supported", "note"}]}`. Th
 |---|---|---|
 | `charset_guard.py` | `--profile DIR [--original FILE] [--quoted-source FILE ...] TEXT_FILE` | `{"pass": bool, "banned": [{"char", "codepoint", "line", "col", "sentence", "person_authored": bool}], "warned": n}`; uses the template's rules when the profile has no `charset.json` |
 | `scan_injection.py` | `FILE ...` | `{"flags": [{"file", "offset", "length", "level": "high"\|"low", "kind", "excerpt"}]}`; `excerpt` at most 80 characters |
-| `clean_sample.py` | `--in FILE --out FILE` | `{"removed": {"quoted": n, "forwarded": n, "signature": n}, "words_before": n, "words_after": n}` |
+| `clean_sample.py` | `--in FILE [--out FILE]` | `{"out": path, "removed": {"quoted": n, "forwarded": n, "signature": n}, "words_before": n, "words_after": n}` |
 | `style_guard.py compute` | `--profile DIR` | `{"presets": [ids], "windows": {id: n}}`; writes `style.json`, keeping `avoid` |
 | `style_guard.py check` | `--profile DIR --text FILE --source ID [--genre G --audience A --register R]` | `{"hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
 | `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE [--genre G --audience A --register R]` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |
@@ -466,7 +466,8 @@ whole instruction. Low flags inside a high span are dropped.
 
 `clean_sample.py`: the `removed` counts are blocks. `--in` may be plain text, `.eml`-derived text (a
 header block on top) or a raw `.eml`, decoded strictly by `gooder.eml` as setup's intake does (an
-undecodable body is `invalid-file`); headers are dropped and `words_before` counts the body. `--out` is written through `gooder.store` (atomic), UTF-8 with `\n` line endings.
+undecodable body is `invalid-file`); headers are dropped and `words_before` counts the body. `--out` is written through `gooder.store` (atomic), UTF-8 with `\n` line endings; without `--out`
+the text goes to a fresh private file under `<scratch_root>/clean/`. `out` is the absolute path written.
 
 ## Tests
 

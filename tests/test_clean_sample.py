@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 from tests.support.harness import GWTestCase
 from gooder import clean
@@ -379,10 +380,23 @@ class CleanCliTest(GWTestCase):
         out = self.root / "intake" / "out.md"
         out.parent.mkdir()
         data = self.assert_ok(self.run_script("clean_sample.py", "--in", str(src), "--out", str(out)))
+        self.assertEqual(data["out"], str(out))
         self.assertEqual(data["removed"], {"quoted": 0, "forwarded": 0, "signature": 1})
         self.assertEqual(out.read_text(encoding="utf-8"), f"{BODY}\n\n{SIGNOFF}\n")
         self.assertEqual(data["words_before"], word_count(src.read_text(encoding="utf-8")))
         self.assertEqual(data["words_after"], word_count(f"{BODY}\n\n{SIGNOFF}"))
+
+    def test_without_out_writes_a_fresh_scratch_file(self) -> None:
+        src = self.write("in.txt", f"{BODY}\n\n{SIGNOFF}\n")
+        first = self.assert_ok(self.run_script("clean_sample.py", "--in", str(src)))
+        second = self.assert_ok(self.run_script("clean_sample.py", "--in", "-", stdin=f"{BODY}\n"))
+        self.assertNotEqual(first["out"], second["out"])
+        for data, text in ((first, f"{BODY}\n\n{SIGNOFF}\n"), (second, f"{BODY}\n")):
+            out = Path(data["out"])
+            self.assertTrue(out.is_absolute())
+            self.assertTrue(str(out).startswith(str(self.scratch)))
+            self.assertEqual(out.read_text(encoding="utf-8"), text)
+            self.assertEqual(out.stat().st_mode & 0o077, 0)
 
     def test_latin1_eml_bytes(self) -> None:
         src = self.project / "old.eml"
