@@ -3,8 +3,8 @@
 The procedure for getting new material into the KB. Runs in full on an explicit trigger ("run an update",
 "sync", "grab this week"). When the user hands over a single file or link, run Steps 3–8 for that
 item only: put it where the source's enumeration would find it, take its id and version token the
-way Step 1 would for that one item, and leave the sweep date alone, since nothing was enumerated (if Step 8's audit says the sweep is
-overdue, tell the user and offer one rather than fixing it). Each project's `UPDATE-PLAYBOOK.md` is this loop with Steps 1–4 made concrete for that
+way Step 1 would, and leave the sweep date alone (if Step 8's audit says the sweep is overdue, tell
+the user and offer one). Each project's `UPDATE-PLAYBOOK.md` is this loop with Steps 1–4 made concrete for that
 project's actual sources — keep it updated as you learn the terrain.
 
 ---
@@ -80,9 +80,8 @@ offset, tracking total length so you know when you're done — not guessing a sl
 ## 5. Convert and file
 
 - Original → `sources/`, untouched. For a pile on disk, mirror its relative path under `sources/`
-  (`cp -p` keeps the mtime). Later sweeps still enumerate the source itself, not `sources/`. When a
-  re-capture brings a new version, the new original replaces the old one; the manifest's version
-  token records which one you hold.
+  with `cp -p`; later sweeps still enumerate the pile, not `sources/`. A re-capture's new original
+  replaces the old one.
 - Clean Markdown → the right L2 folder, following the KB's `templates/TEMPLATE-document.md`. Kebab-case, numbering
   mirroring the source's own scheme.
 - Add a row to `sources/SOURCES.md`: file, type, id, canonical URL, access caveats.
@@ -100,8 +99,8 @@ Step 6 doesn't date the sweep until there are none.
 
 **One source can yield several derived docs** — a long page split by topic, an appendix broken
 out. The manifest must claim all of them (`--file` plus `--also`), or the unclaimed ones become
-orphans that no sweep will ever re-check against their source. If a re-capture drops one of
-them, pass `--no-also` with the `--also` paths that remain, so the manifest stops claiming it.
+orphans that no sweep will ever re-check against their source. If a re-capture drops one,
+re-pass the rest with `--no-also --also ...`.
 
 ## 6. Update the indexes — ALWAYS
 
@@ -138,9 +137,8 @@ source has since dropped goes on asserting itself, and nothing mechanical catche
 nothing is broken. Re-capturing an already-captured id (a new `--file` or `--version`) stamps it, so `kb_audit.py` reports
 `connection-decay` for every connection citing that doc until `manifest.py reviewed ID` says they
 were re-read. Find them with `grep -l` over `connections/` for the doc's filename *and* the short
-name the prose uses for it (a connection can mention "Reg 12-101(a)" without linking the file),
-and update each one's "why it matters" row in `CONNECTIONS.md` if the claim changed. Grep the
-map's Project facts for the doc too: a fact citing it can go false the same way.
+name the prose uses for it, and update each one's "why it matters" row in `CONNECTIONS.md` if the
+claim changed. Check the map's Project facts citing the doc too.
 
 ## 8. Verify and report
 
@@ -151,10 +149,8 @@ python3 tools/kb_audit.py --strict           # the whole checklist: index, orpha
 python3 tools/manifest.py pending           # what this sweep left untriaged or stale
 ```
 
-If `kb_index.py` reports `unparsed-row`, `unread-column`, `dead-summary`, `interleaved-text` or
-`duplicate-row`, `--apply` refuses to rewrite: the section holds text it would drop, and `--force`
-would drop it. Fix that first. It also
-refuses over a `missing-section`: create that heading (or `INDEX.md` file) first.
+If `kb_index.py` refuses `--apply` (a row holds text it would drop, or a section is missing), fix
+or create what it names first; `--force` would drop that text.
 
 Fix what the audit finds **now**, in this sweep. Warnings you carry forward are how a KB ends up
 untrustworthy one small thing at a time.
@@ -170,31 +166,27 @@ added, what needs a manual step, and what's still outstanding (`manifest.py pend
 `manifest.py diff` lists every tracked id missing from a fresh enumeration. Check each at the
 source before acting:
 
-- **Renamed or moved, under path ids:** it shows up as one missing id plus one new one. Record the new id as
-  captured with the same `--file`, the new `--version` and its `--name`/`--type`/`--category`, then mark the old id
-  `status OLD skip --notes "renamed to NEW"` (if it had `--also` docs, give them to the new id and
-  clear the old one's with `--no-also`). Update the derived doc's `id:`, `source:` and `version:`
-  frontmatter and its `sources/SOURCES.md` row, and move the original in `sources/` to the new
-  path rather than keeping two copies.
-- **Renamed or moved, under `hash` ids:** shows up as nothing at all, since the id and version
-  stay the same. When you know a file moved, update the derived doc's `source:`, its
-  `sources/SOURCES.md` row and the original's path in `sources/` by hand.
-- **Edited, under `hash` ids:** the edit changed the id, so it also shows up as one missing id plus
-  one new one, but the content moved. Re-convert the derived doc (new `id:` and `version:` in its
-  frontmatter, new Source id in `sources/SOURCES.md`), record the new id as captured with its
-  `--file`, `--version`, `--name`, `--type` and `--category`, mark the old id
-  `status OLD skip --notes "replaced by NEW"`, and re-read the connections citing the doc yourself,
-  since nothing stamps a brand-new id.
-- **Withdrawn, repealed, retracted or deleted:** (a retraction that stays listed shows up as
-  version drift rather than a missing id; handle it here all the same, and `--withdrawn` clears its
-  stale mark) keep it `captured` and run
+- **Renamed or moved, under path ids:** one missing id plus one new one. Record the new id as
+  captured with the same `--file` (and any `--also` docs), the new `--version` and its
+  `--name`/`--type`/`--category`, then mark the old one
+  `status OLD skip --no-also --notes "renamed to NEW"`. Update the derived doc's `id:`, `source:`
+  and `version:` frontmatter and its `sources/SOURCES.md` row, and move the original in `sources/`
+  to the new path rather than keeping two copies.
+- **Renamed or moved, under `hash` ids:** shows up as nothing, since id and version are unchanged.
+  When you know a file moved, update the doc's `source:`, its `SOURCES.md` row and the original's
+  path in `sources/` by hand.
+- **Edited, under `hash` ids:** also one missing id plus one new one, but the content changed.
+  Re-convert the doc (new `id:`, `version:` and `SOURCES.md` Source id), record the new id as
+  captured as above, mark the old one `status OLD skip --notes "replaced by NEW"`, and re-read the
+  connections citing the doc yourself, since nothing stamps a brand-new id.
+- **Withdrawn, repealed, retracted or deleted** (a retraction still listed shows up as version
+  drift instead; treat it the same): keep it `captured` and run
   `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`, which stops `diff` from
   listing it again. Keep the original in `sources/`, add `withdrawn: YYYY-MM-DD` to the derived
   doc's frontmatter with one line saying so at the top of its summary, start its `covers:` with
-  "Withdrawn:" so the index row says so too, add a line to the map's **Known gaps**, and re-read
-  every connection that cites it, since answers built on it are now answers about something that
-  no longer stands. `--withdrawn` stamps it like a re-capture, so `connection-decay` holds you to
-  that until `manifest.py reviewed ID`.
+  "Withdrawn:", add a line to the map's **Known gaps**, and re-read every connection that cites
+  it. `--withdrawn` stamps it like a re-capture, so `connection-decay` holds you to that until
+  `manifest.py reviewed ID`.
 - **Gone before it was ever captured** (a `pending` id): `manifest.py status ID skip --notes "gone
   before capture"`.
 

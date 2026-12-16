@@ -72,9 +72,8 @@ Never written into source-derived docs.
 - *(none yet: add a line per thread once three or more connections share a theme)*
 
 ## Adding new material
-A single file or link runs [UPDATE-PLAYBOOK.md](UPDATE-PLAYBOOK.md) Steps 3–8 for that item. Put it
-where the source's enumeration would find it, take its id and version token the way Step 1 would
-for that one item, and leave the sweep date alone. In short:
+A single file or link runs [UPDATE-PLAYBOOK.md](UPDATE-PLAYBOOK.md) Steps 3–8 for that item, taking
+its id and version token the way Step 1 would. In short:
 1. Put it in the pile (for a `file` scheme), then copy the original into `sources/` untouched.
 2. Convert to clean Markdown in the right folder, following the document template (frontmatter →
    summary → key points → terminology → body → open questions → references), with a kebab-case
@@ -84,8 +83,8 @@ for that one item, and leave the sweep date alone. In short:
 4. Run `python3 tools/kb_index.py --apply` (never hand-edit a row), reconcile the known gaps and
    project facts, and sweep for connections. If it replaced an earlier capture, re-read the
    connections and project facts citing it, then `python3 tools/manifest.py reviewed ID`.
-5. Run `python3 tools/kb_audit.py --strict` and fix what it reports (an overdue `sweep-date` is
-   reported to the user with an offer to sweep, since one item isn't a sweep).
+5. Run `python3 tools/kb_audit.py --strict` and fix what it reports, but leave the sweep date
+   alone: one item isn't a sweep, so report an overdue `sweep-date` and offer one.
 
 ## Project facts
 TODO: the dates, people, constants, and ground truths that answers depend on. Keep it short and
@@ -152,6 +151,5 @@ connections or indexes mid-task), and before ever saying this KB is current or c
 the only place a stale-source queue shows). Verify it; don't claim it. Never
 hand these commands to the user to run themselves unless they ask how something works; the only
 other exceptions are steps that need their credentials, browser session, or a manual download. `python3 tools/kb_sync.py` reports when `tools/`
-has drifted from the skill; `--apply` refreshes it. Unless this KB vendors the skill in
-`.claude/skills/knowledge-base/`, pass `--skill-dir` with the installed skill's folder so it can't
-compare against an older copy.
+has drifted from the skill; `--apply` refreshes it. Pass `--skill-dir` with the installed skill's
+folder unless this KB vendors the skill in `.claude/skills/knowledge-base/`.

@@ -7,11 +7,9 @@
   source has no ordering, use `YYYY-MM-author-topic`.
 - Slugs are stable. Renaming a file breaks every connection pointing at it — if you must rename,
   point the manifest at the new path (`manifest.py status ID captured --file NEW`), re-run
-  `kb_audit.py` and fix the fallout in the same commit. For a split-off doc, pass `--no-also --also`
-  with the remaining `--also` paths and the new one instead, since `--file` names the main doc. If
-  its summary lives only in an index row, copy it into the doc's `covers:` first. The change stamps
-  a re-capture; once the links are fixed, `manifest.py reviewed ID` clears it, since the content
-  didn't change.
+  `kb_audit.py` and fix the fallout in the same commit. For a split-off doc, re-pass its `--also`
+  list with the new path (`--no-also --also ...`) instead. The change stamps a re-capture; once the
+  links are fixed, `manifest.py reviewed ID` clears it.
 
 ## Frontmatter
 
@@ -73,24 +71,20 @@ test of whether a column belongs in an index at all. If an axis isn't in the doc
 there; don't keep it only in the table. Every derived doc must land in exactly one index, and
 `unindexed-doc` / `double-indexed` report it when the `dirs` don't add up. Once sections are declared,
 the template's single `## Index` is no longer generated: after the first `--apply` carries its
-summaries over, replace it with a short pointer list, or `index-leftover` warns.
+summaries over, replace it with a short pointer list.
 
-**Adopting this on an existing hand-written index is safe.** Its File cells must name the derived
-docs' paths in the KB; a hand index kept beside a pile names pile paths, so rewrite those first
-(`kb_index.py` refuses `--apply` rather than drop the notes on a row pointing at nothing). After
+**Adopting this on an existing hand-written index is safe.** Rows are read by their *header*, not
+by column position, so `| Week | File | Notes |` is understood (a `Notes`, `Contents` or `Summary`
+column, or a header like `What it covers`, is recognised as the summary and preserved). Only a
+table under a heading with "Index" in it (or a declared section) is adopted, and its File cells
+must name the derived docs' paths in the KB, not pile paths. A key column like `Week` is kept only
+if you declare it (`"key": "week"`); the key then comes from frontmatter, falling back to the
+table's value with a `no-key` warning. Each declared section needs its `## <section>` heading, a
+`| # | Title | Type | File | Covers |` header (the `key_label` in place of `#`) and its `INDEX.md`
+file in place before the first `--apply`. Wherever a row holds text `--apply` would drop, it
+refuses and names the row rather than silently rewriting prose that exists nowhere else. After
 `--apply`, each kept summary is reported as `covers-in-table` until it's copied into its doc's
-`covers:`. Only a table under a heading with "Index" in it (or a declared section) is adopted, so
-rename the heading of a hand index called anything else first. Rows are read by their *header*, not
-by column position, so `| Week | File | Notes |` is understood (a `Notes`, `Contents` or `Summary` column, or a header naming the summary like `What it
-covers`, is recognised as the summary and preserved). A key column like `Week` is only kept if you declare it
-(`"key": "week"`); the default index renumbers its `#` column, so an undeclared one blocks
-`--apply` (`unread-column`) unless each value is already in that frontmatter field. A declared
-key comes from frontmatter, falling back to the table's value with a `no-key` warning (not under
-a `#` label, which reads as a row counter, so give a key a real name). Each declared section needs its `## <section>` heading and a
-`| # | Title | Type | File | Covers |` header (the `key_label` in place of `#`) in place, and its
-`INDEX.md` file created, before the first `--apply`; the audit reports a missing one. A row no file path can be read out of is reported as
-`unparsed-row` and `--apply` is withheld rather than silently rewriting prose that exists nowhere
-else.
+`covers:`.
 
 Every index row needs a **"covers…" summary that is not the title restated**. The row's job is to
 let you decide whether to open the file. `| 04 | Cyberspace | ... | Physical vs digital spaces;
@@ -125,8 +119,7 @@ These are the failure modes that actually kill knowledge bases, in order of how 
 7. **Record preferences the moment they're given.** A formatting or voice correction stated once
    goes into `CLAUDE.md` immediately. Never make the user repeat themselves.
 8. **Date your sweeps.** `*Last full sweep: YYYY-MM-DD.*` at the bottom of the gaps section (a new
-   scaffold says `none yet (scaffolded DATE)` until its first full sweep, and the audit ages that
-   scaffold date the same way). A KB
+   scaffold says `none yet (scaffolded DATE)` until its first full sweep). A KB
    that can't say when it was last checked can't be trusted for what's missing.
 9. **A miss without a cause teaches nothing.** The verification log's value is the *cause* column,
    not the anecdote — the cause is what transfers to the next miss and the next corpus, and it's
@@ -164,7 +157,7 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 
 | Finding | Rule it enforces |
 |---|---|
-| `index-stale` | a captured file that never made it into the map or a declared `INDEX.md` (#5) |
+| `index-stale` | a captured file missing from its index (#5) |
 | `orphan-doc` | a derived doc no manifest item claims (#3) |
 | `manifest-disk` | a captured item whose file is gone (#3) |
 | `scaffold-todo` | a skeleton nobody finished (a `TODO` in backticks is prose, not a marker) |
@@ -173,31 +166,30 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 | `connection-index` / `connection-form` | a connection nobody can find, or with one endpoint |
 | `spine-missing` | a theme with 3+ connections and no spine line |
 | `verify-cause` | a verification-log row with an outcome but no cause (#9) |
-| `index-gen` | the Index and the documents disagree (#5, mechanically) |
+| `index-gen` | the Index and the documents disagree (#5, mechanically); kinds marked `gen` print under it |
 | `facts-cite` | a fact in the map that names no source (#11) — any `## <Something> facts` heading |
 | `gap-stale` | a known-upcoming entry not re-checked since the last sweep (#1) |
 | `connection-decay` | a connection citing a doc re-captured since anyone read it (#10) |
-| `unindexed-doc` / `double-indexed` | a derived doc no index covers, or two do (#5); printed under `index-gen` |
-| `unparsed-row` | an existing index row `--apply` can't read, so it refuses to rewrite until you fix it (#5); printed under `index-gen` |
-| `version-missing` | a captured item with no version token, which `diff` can never see change (the provenance contract) |
+| `unindexed-doc` / `double-indexed` | a derived doc no index covers, or two do (#5, `gen`) |
+| `unparsed-row` | an index row `--apply` can't read, so it refuses until fixed (#5, `gen`) |
+| `version-missing` | a captured item with no version token, so `diff` can't see it change |
 | `map-size` | a map past ~40,000 characters, paid for on every turn (#5) |
-| `index-leftover` | an undeclared map section with "Index" in its heading whose table still names docs, such as the old `## Index` after a split into `INDEX.md` files or into other map sections; replace it with a short pointer list (#5) |
-| `moved-row` | a row filed under a section whose `dirs` don't cover it; `--apply` moves it, summary included; printed under `index-gen` (#5) |
-| `dead-summary` | a row pointing at no file whose summary no document's `covers:` holds (often a hand index naming pile paths); `--apply` refuses until its File cell names the doc; printed under `index-gen` (#5) |
-| `covers-in-table` | a summary that lives only in an index row (an adopted table) — copy it into the doc's `covers:`; printed under `index-gen` (#5) |
-| `interleaved-text` / `duplicate-row` | prose between an index section's table rows, or two rows for one doc with different summaries; `--apply` refuses rather than delete either; printed under `index-gen` (#5) |
-| `ignored-row` | a row for a file listed in `audit.ignore`; `--apply` drops it; printed under `index-gen` (#5) |
-| `missing-section` | an index section (declared, or the default `## Index`) whose heading or table doesn't exist yet; printed under `index-gen` (#5) |
-| `unread-column` | a hand-written row holding text `--apply` would drop: a summary in a column kb_index doesn't read, a real key column that isn't declared (unless the value is already in that frontmatter field), or a row no section's `dirs` cover; `--apply` refuses until it's moved (#5) |
-| `links` | dead links and anchors, such as a rename's fallout (see Naming) |
+| `index-leftover` | an undeclared map section with "Index" in its heading still listing docs, e.g. the old `## Index` after a split; replace it with a pointer list (#5) |
+| `moved-row` | a row under a section whose `dirs` don't cover it; `--apply` moves it (#5, `gen`) |
+| `dead-summary` | a row pointing at no file, with a summary no `covers:` holds; `--apply` refuses until its File cell names the doc (#5, `gen`) |
+| `covers-in-table` | a summary only in an index row; copy it into the doc's `covers:` (#5, `gen`) |
+| `interleaved-text` / `duplicate-row` | prose between table rows, or two rows for one doc; `--apply` refuses (#5, `gen`) |
+| `ignored-row` | a row for a file in `audit.ignore`; `--apply` drops it (#5, `gen`) |
+| `missing-section` | an index section whose heading or table doesn't exist yet (#5, `gen`) |
+| `unread-column` | row text `--apply` would drop (an unread summary column, an undeclared key column, a row no `dirs` cover); `--apply` refuses (#5, `gen`) |
+| `links` | dead links and anchors, e.g. after a rename (see Naming) |
 
 Run it at the end of every sweep, and before telling the user the KB is current. Configure it per
-project through `manifest.json`'s `audit` object: `content_dirs` (left out, every top-level folder
-except the layer folders counts, so a folder you add later is picked up; if a KB lists them, add the
-new folder to the list), `ignore` (KB-native files living
+project through `manifest.json`'s `audit` object: `content_dirs` (default: every top-level folder
+except the layer folders; if a KB lists them, add new folders to the list), `ignore` (KB-native files living
 inside a content folder), `map_file`, `indexes`, `max_age` (days before a sweep or gap entry is
-stale, default 30), and `skip_dirs` (folder *names* the link check skips, matched anywhere in the
-path; originals in `sources/` are skipped already, since their links can't be fixed).
+stale, default 30), and `skip_dirs` (folder names the link check skips anywhere in the path;
+`sources/` is skipped already).
 
 ## What earns a folder
 

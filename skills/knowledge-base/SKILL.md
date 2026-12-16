@@ -53,7 +53,7 @@ examples, not a command list.
 | "set up a KB for X" with nothing captured yet | **Init** (below) |
 | "organize this pile", "I already have 200 PDFs" | **Init**, then **Adopt** (below) — scan the pile into the manifest before converting anything |
 | "run an update", "sync", "grab the new stuff" | Follow the project's `UPDATE-PLAYBOOK.md`; if absent, `${CLAUDE_SKILL_DIR}/references/capture-loop.md` |
-| "add this paper/doc/file", or drops a single source | The playbook's Steps 3–8 for that item (`capture-loop.md` if there's no playbook). You already have it, so skip the full enumeration and diff. Put the original where the source's enumeration would find it (inside the pile, for a `file` scheme) so its id follows the KB's `id_scheme`, take its id and version token the way Step 1 would for that one item (for files, its record from a `kb_scan.py` run over the pile), and leave the sweep date alone |
+| "add this paper/doc/file", or drops a single source | The playbook's Steps 3–8 for that item (`capture-loop.md` if there's no playbook), skipping the full enumeration and diff. Put the original where the source's enumeration would find it (inside the pile, for a `file` scheme), take its id and version token the way Step 1 would (for files, a `kb_scan.py` run over the pile), and leave the sweep date alone |
 | "how does X relate to Y", or you notice a link while working | `${CLAUDE_SKILL_DIR}/references/connections.md` — record it *immediately*, don't wait to be asked |
 | "is the KB current?", "audit this" | `python3 tools/kb_audit.py --strict` (plain runs pass on warnings), then `manifest.py pending`. Report drift and **fix what you can in the same pass** |
 | "write the post/memo/draft" | `${CLAUDE_SKILL_DIR}/references/using-the-kb.md` — the output layer: voice, sourcing rules, where it gets saved |
@@ -64,8 +64,8 @@ examples, not a command list.
 | "where did this come from?", "is this still accurate?" | The doc's frontmatter + `sources/SOURCES.md` row: original, canonical URL, capture date, access caveats |
 | "clean this up", "tidy the KB", "fix whatever's broken" | `kb_audit.py --strict`, then **fix the findings**, then re-run to prove it. Report what changed |
 | "that's wrong", "that's not what it says" | Open the file and check before conceding or defending. If the KB is wrong, fix the doc; if a conflation caused it, record a `contrasts` connection |
-| "this source is outdated / superseded" | Re-capture if you can reach it; if it's been withdrawn, follow *Removed sources* in `capture-loop.md` (`--withdrawn`, a `withdrawn:` line in each derived doc, a connection re-read) |
-| Working in a KB built a while ago | `python3 tools/kb_sync.py` if the KB vendors the skill at `.claude/skills/knowledge-base/`, else `python3 tools/kb_sync.py --skill-dir ${CLAUDE_SKILL_DIR}` so it compares against this skill, not some older install it finds first. Its copied tools drift from the skill silently; it reports the drift, and `--apply` refreshes them before you trust them |
+| "this source is outdated / superseded" | Re-capture if you can reach it; if it's been withdrawn, follow *Removed sources* in `capture-loop.md` |
+| Working in a KB built a while ago | `python3 tools/kb_sync.py --skill-dir ${CLAUDE_SKILL_DIR}` (no flag if the KB vendors the skill at `.claude/skills/knowledge-base/`). Its copied tools drift from the skill silently; it reports the drift, and `--apply` refreshes them before you trust them |
 
 ## You run these, not the user
 
@@ -80,10 +80,10 @@ Run them **without being asked**, at these moments:
 | When | Run |
 |---|---|
 | You're about to say the KB is current, complete, or clean | `kb_audit.py --strict` and `manifest.py pending` (a stale queue shows only there) — verify it, don't claim it |
-| Finishing any capture, however small | `kb_audit.py --strict`, and fix what it reports in the same pass (an overdue `sweep-date` on a single-item capture is reported to the user with an offer to sweep, not fixed) |
+| Finishing any capture, however small | `kb_audit.py --strict`, and fix what it reports in the same pass (after a single-item capture, report an overdue `sweep-date` and offer a sweep instead) |
 | After editing connections, indexes, or renaming a file | `kb_audit.py` (folds in the link check) |
-| First substantive turn in a KB you haven't touched this session | `kb_audit.py --quiet`, and `kb_sync.py` (see *Working in a KB built a while ago* above for `--skill-dir`) if it's been a while |
-| The user mentions material you haven't captured (without handing it over) | `manifest.py diff` / `import` — record it as pending before anything else (`manifest.py upcoming add "..."` if it has no id yet); when they hand it over, capture it (the playbook's Steps 3–8), and run a full sweep only when they ask for one |
+| First substantive turn in a KB you haven't touched this session | `kb_audit.py --quiet`, and `kb_sync.py` (with `--skill-dir`, as above) if it's been a while |
+| The user mentions material you haven't captured (without handing it over) | Record it as pending before anything else: `manifest.py diff` / `import`, or `manifest.py upcoming add "..."` if it has no id yet. Capture it once handed over; sweep only when asked |
 | Asked "what's left?" / "how far along are we?" | `manifest.py stats` and `pending` |
 
 If a run fails or reports problems, say so plainly with the output. Reporting a clean audit you
@@ -107,9 +107,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/kb_init.py <target-dir> \
 `--layout` is one of research, course, corpus, project, legal, intel, archive or custom. Optional
 flags: `--claim-types "What the vendor claims=vendors/;What we measured=measurements/"`,
 `--source-scheme drive|git|http|file|doi|api`, `--categories`, and `--folders notes,papers,data
---group-label phase` (meant for custom; with a preset layout it replaces the preset's folders and
-claim types). `--force` scaffolds into a folder that already has a `CLAUDE.md`, keeping a `.bak` of
-anything it replaces; it refuses a KB whose manifest already has items or upcoming entries.
+--group-label phase` (for custom; on a preset layout it replaces the preset's folders and claim
+types). `--force` scaffolds over an existing `CLAUDE.md`, keeping a `.bak`.
 
 Three things are **elicited, not assumed** — they are what makes a KB about this material rather
 than the last one. Each has a per-layout preset, so the defaults are sane and the questions are
@@ -123,8 +122,7 @@ only worth asking when the preset is wrong:
   own rule. A sponsored build mixes *what the client asked for* with *what a standard requires*
   and *what the team decided*; a legal corpus mixes statute with case with internal memo; intel
   mixes vendor claim with our own measurement. Conflating any two is the failure this rule exists
-  to catch — so where the layout has a preset (`project`, `legal`, `intel` and others; not
-  `archive`, or any layout once `--folders` replaces its folders) the rule ships with the buckets
+  to catch — so where the layout has a preset the rule ships with the buckets
   filled and the ordering, ✅/❌ pair, and folder-is-a-hint caveat left as TODOs for you to write;
   otherwise it ships as a TODO asking whether the corpus mixes kinds of claim. Pass `none` for a
   corpus with one kind of claim.
@@ -149,14 +147,12 @@ After scaffolding, you must:
   project-specific.
 - Fill `sources/SOURCES.md`'s **Access notes** (auth, accounts, rate limits, expiry).
 - Run `python3 tools/kb_audit.py --strict`. TODOs are warnings, so only `--strict` fails on them.
-  Finish until it's clean. (Until the first full sweep, `sweep-date` ages from the
-  scaffold date, so a new KB passes; it warns once that's older than `max_age` days.)
+  Finish until it's clean.
 
 ## Adopt an existing pile
 
 Most KBs don't start empty — they start as a folder someone has been dumping into for two years.
-Scaffold first (beside the pile, not inside it, with `--source-scheme file` since most layouts
-default to a web or DOI scheme), then enumerate what's already there instead of converting files one
+Scaffold first (beside the pile, not inside it, with `--source-scheme file`), then enumerate what's already there instead of converting files one
 at a time and losing count:
 
 ```bash
@@ -168,26 +164,23 @@ python3 tools/manifest.py stats                                          # the s
 For a source that isn't a folder of files (DOIs, URLs, an API), skip `kb_scan.py` and write the
 same JSON list yourself, as `capture-loop.md` Step 1 describes, then `import` it.
 `CATEGORY` is one of `manifest.json`'s `categories`; `import` doesn't check it, so pick from the
-list. `kb_scan.py` keeps only document-like extensions by default and prints how many it left out by
-extension (dotfiles and the KB's own bookkeeping files are skipped quietly);
-re-run with `--all` if any of those are sources (`--ext` replaces the default list rather than
-adding to it).
+list. `kb_scan.py` keeps only document-like extensions by default and prints what it left out by
+extension; re-run with `--all` (or `--ext`, which replaces the default list) if any of those are
+sources.
 
 Now the whole corpus is *recorded* before any of it is converted, so the work is a shrinking
 pending list rather than a vague sense of how far you've got. A mixed pile can be imported with no
 `--category` and given one per item when it's captured. Once every imported id is captured or
-skipped, re-run `kb_scan.py` and `manifest.py diff` against the pile; if that finds nothing new to
-triage, the first full sweep is done: replace the map's *Last full sweep: none yet (...)* with
-today's date. Convert in priority order, marking
+skipped and a fresh `kb_scan.py` + `manifest.py diff` finds nothing new, the first full sweep is
+done: replace the map's *Last full sweep: none yet (...)* with today's date. Convert in priority order, marking
 each `captured` as you go; `kb_scan.py` also flags byte-identical duplicates hiding under
 different filenames, which a dumped-for-two-years folder always has.
 
 **Pick the id scheme before importing, and never mix them.** `--id path` is readable and stable
 until someone renames a file; `--id hash` survives any rename but changes when a file is edited or
 re-exported. Settled archive you control → `path`. Inconsistently-named downloads → `hash`. Record
-the choice in `manifest.json`'s `id_scheme`. With `hash` ids, an edited file gets a new id, so it
-shows up as one missing id plus one new one rather than as a changed version, and nothing stamps it
-for a connection re-read; do that re-read yourself.
+the choice in `manifest.json`'s `id_scheme`. With `hash` ids an edit means a new id, which nothing
+stamps for a connection re-read; do that yourself (*Removed sources* in `capture-loop.md`).
 
 ## Provenance and staleness
 
@@ -247,9 +240,8 @@ own schedule. Only the version token answers the question.
   the user's voice, task playbooks, and the verified-outcome feedback loop.
 - `${CLAUDE_SKILL_DIR}/references/conventions.md` — naming, frontmatter, index tables, anti-drift
   rules, what earns a folder.
-- `${CLAUDE_SKILL_DIR}/templates/` — what `kb_init.py` renders into a new KB (its `{{...}}`
-  placeholders are filled there); the document template lands in the KB as
-  `templates/TEMPLATE-document.md`.
+- `${CLAUDE_SKILL_DIR}/templates/` — what `kb_init.py` renders into a new KB; the document
+  template lands there as `templates/TEMPLATE-document.md`.
 
 ## Scripts
 
@@ -260,7 +252,7 @@ All but `kb_init.py` are copied into a KB's `tools/` at init, so a KB works with
 | `kb_init.py` | Scaffolds the layers, indexes, manifest, templates, and tools. `--layout research\|course\|corpus\|project\|legal\|intel\|archive\|custom`, plus `--claim-types` and `--source-scheme`. |
 | `kb_scan.py` | Enumerates a local pile into the Step-1 JSON, with `--id path\|hash` and duplicate detection. The on-ramp for material that already exists. |
 | `manifest.py` | Capture status per stable id. `diff` a fresh enumeration (new ids **and** captured ids whose version token moved; `--mark-stale` queues them), `import` it as pending, `status` to triage, `pending`/`stats`/`check` to report. Re-capturing an already-captured id (with a new `--file` or `--version`) stamps `recaptured`, which `kb_audit.py` turns into a re-read-the-connections obligation until `reviewed ID`. `upcoming list/add/remove/touch` for items with no id yet. One source, several derived docs: `--file` plus `--also` (`--no-also` resets them). `--withdrawn DATE` records a source removed upstream. |
-| `kb_index.py` | Generates the index tables from the documents' own frontmatter (`title`/`short_title`, `type`, `covers`). One `## Index` by default, ordered by folder; `audit.indexes` declares several, each scoped to its own `dirs` and keyed on any frontmatter field. Reads existing rows **by header**, so adopting a hand-written table of any shape preserves its summaries, or refuses `--apply` rather than drop one (see `references/conventions.md`). Default run reports drift and exits non-zero; `--apply` rewrites. Folded into `kb_audit.py`. |
+| `kb_index.py` | Generates the index tables from the documents' own frontmatter (`title`/`short_title`, `type`, `covers`). One `## Index` by default, ordered by folder; `audit.indexes` declares several, each scoped to its own `dirs` and keyed on any frontmatter field. Reads existing rows **by header**, so adopting a hand-written table of any shape preserves its summaries, or refuses `--apply` rather than drop one. Default run reports drift and exits non-zero; `--apply` rewrites. Folded into `kb_audit.py`. |
 | `kb_audit.py` | Whole-KB health check: manifest entries whose files are missing, stale index rows, orphan docs, missing version tokens, missing frontmatter, unfilled TODOs, stale sweep date, gap entries nobody re-read since the last sweep, unindexed or malformed connections, themes owed a spine line, an oversized map, a leftover map Index after a split, verification-log rows with no cause, connections citing a re-captured doc nobody re-read, an Index that disagrees with the documents, uncited facts in the map, dead links. `--strict`, `--json`. |
 | `check_links.py` | Link/anchor linter on its own (folded into `kb_audit.py`). |
 | `kb_sync.py` | Refreshes a KB's `tools/` from the skill, resolved from `--skill-dir` if given, else **vendored-first**: `<kb-root>/.claude/skills/knowledge-base/`, then `$KB_SKILL_DIR`, then `~/.claude/skills/knowledge-base/`, then the plugin install. The copies are what make a KB portable; this is what stops them rotting. |

@@ -3,7 +3,7 @@
 **Trigger:** when the user says *"run an update"*, *"sync"*, or *"grab the new stuff"*. A single
 file or link the user hands over runs Steps 3–8 for that item only: put it where Step 1's
 enumeration would find it, take its id and version token the way Step 1 would, and leave the
-sweep date alone (an overdue `sweep-date` finding is reported with an offer to sweep, not fixed). Goal: keep this KB the single, current, authoritative source — catch every new item,
+sweep date alone (if it's overdue, tell the user and offer a sweep). Goal: keep this KB the single, current, authoritative source — catch every new item,
 convert it, and update all indexes, without being asked twice.
 
 If the user mentions new material without handing it over, record it at once (`manifest.py
@@ -43,16 +43,17 @@ each, then `manifest.py status ID captured --version NEW_TOKEN` to clear it.
 
 `diff` also lists tracked ids **missing** from the enumeration. Check each at the source:
 - **Renamed or moved** (one missing id plus one new one, same content): record the new id captured
-  with the same `--file`, its `--version` and `--name`/`--type`/`--category` (moving any `--also` docs to it), mark the old one
-  `status OLD skip --no-also --notes "renamed to NEW"`, and update the doc's `id:`/`source:`/`version:` frontmatter, its `sources/SOURCES.md` row and the
-  original's path in `sources/`.
-- **Renamed under `hash` ids** shows up as nothing at all (same id, same version): when you know a
-  file moved, update the doc's `source:`, its SOURCES.md row and the original's path by hand.
-- **Edited under `hash` ids** (one missing id plus one new one, but the content changed): re-convert the doc (new
-  `id:`/`version:` frontmatter and SOURCES.md Source id), record the new id captured with its `--file`, `--version`, `--name`, `--type` and `--category`, skip the old one with `--notes "replaced by NEW"`, and re-read the connections
-  citing it yourself.
-- **Withdrawn or deleted** (or retracted but still listed, which shows up as version drift
-  instead): `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`.
+  with the same `--file` (and any `--also` docs), its `--version` and `--name`/`--type`/`--category`,
+  mark the old one `status OLD skip --no-also --notes "renamed to NEW"`, and update the doc's
+  `id:`/`source:`/`version:` frontmatter, its `sources/SOURCES.md` row and the original's path in
+  `sources/`.
+- **Renamed under `hash` ids** shows up as nothing: when you know a file moved, update the doc's
+  `source:`, its SOURCES.md row and the original's path by hand.
+- **Edited under `hash` ids** (one missing id plus one new one, content changed): re-convert the
+  doc (new `id:`/`version:` and SOURCES.md Source id), record the new id captured as above, skip
+  the old one with `--notes "replaced by NEW"`, and re-read the connections citing it yourself.
+- **Withdrawn or deleted** (a retraction still listed shows up as version drift instead):
+  `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`.
   Keep the original, add `withdrawn: YYYY-MM-DD` to the doc's frontmatter and a line atop its
   summary, start its `covers:` with "Withdrawn:", add a Known gaps line, re-read the connections
   citing it, then `manifest.py reviewed ID`.
@@ -73,7 +74,7 @@ TODO: extraction method per format, and the chunking approach for documents that
 - Mark it captured, **with the version token you captured at**:
   `python3 tools/manifest.py status ID captured --file path/to/file.md --version TOKEN`
   (new id also needs `--name --type --category`; one source with several derived docs names the
-  rest with `--also`, and if a re-capture removed one, pass `--no-also` with the `--also` paths that remain; non-content gets
+  rest with `--also`, re-passed with `--no-also --also` if a re-capture removed one; non-content gets
   `status ID skip --notes "why"`).
 
 Triage **every** id from Step 2. A pending id is a recorded gap; one you never imported is an
@@ -81,11 +82,10 @@ invisible one.
 
 ## Step 6 — Update the indexes (ALWAYS)
 - Write each new document's `covers:` frontmatter, then `python3 tools/kb_index.py --apply` to
-  regenerate the index tables (if it refuses over an `unparsed-row`, `unread-column`,
-  `dead-summary`, `interleaved-text` or `duplicate-row`, fix that first; over a `missing-section`, create that section first). Never hand-edit a row — edit the document.
-- Refresh the known-gaps headline items. Bump the *Last full sweep* date only when this
-  sweep enumerated the source (Steps 1–2) and Step 5 left every id triaged to `captured` or `skip`;
-  never for a single added item.
+  regenerate the index tables (if it refuses, fix or create what it names first). Never hand-edit
+  a row — edit the document.
+- Refresh the known-gaps headline items. Bump the *Last full sweep* date only when this sweep ran
+  Steps 1–2 and left every id `captured` or `skip`; never for a single added item.
 - Reconcile both gap lists (that section and the manifest's `known_upcoming`) against what this
   sweep captured: `manifest.py upcoming remove --match "..."` for what it resolved, then
   `manifest.py upcoming touch` only after re-reading the rest.

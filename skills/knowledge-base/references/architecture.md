@@ -119,14 +119,11 @@ map**:
 ```
 
 `map_file` is not the index — it's the file the facts section, the verification log, the spine and
-the sweep date are checked in. Re-pointing it at a folder's `INDEX.md` sends those checks to the wrong file:
-the facts and verification-log checks find nothing there and pass, the sweep-date and spine
-checks complain about sections an index never has, and `CLAUDE.md`'s own TODOs stop being
-checked. A declared `INDEX.md`
-lives inside a content folder, but the scripts know it's an index, not a document to capture.
-Create each one with its `## Index` heading and table header before the first `--apply`, which
-reads the map's old `## Index` (and any other map section with "Index" in its heading) too, so
-a summary that lived only there carries over. Then
-replace `CLAUDE.md`'s old `## Index` section, banner and rows, with a short hand-written
+the sweep date are checked in. Re-pointing it at a folder's `INDEX.md` sends those checks to the
+wrong file, where some pass vacuously and the rest complain about sections an index never has. A
+declared `INDEX.md` lives inside a content folder, but the scripts know it's an index, not a
+document to capture. Create each one with its `## Index` heading and table header before the first
+`--apply`, which also reads the map's old `## Index`, so summaries that lived only there carry
+over. Then replace that old section, banner and rows, with a short hand-written
 `## Folders` list, one line per folder pointing at its `INDEX.md`. Nothing generates or checks
 that list, so keep it to what doesn't change: what each folder holds and how it's ordered.
