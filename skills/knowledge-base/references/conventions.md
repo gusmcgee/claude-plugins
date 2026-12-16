@@ -58,7 +58,7 @@ material actually has. Declare them in `manifest.json`:
 "audit": {
   "map_file": "CLAUDE.md",
   "indexes": [
-    {"section": "Unit Index",     "dirs": ["units"],   "key": "unit", "key_label": "#"},
+    {"section": "Unit Index",     "dirs": ["units"],   "key": "unit", "key_label": "Unit"},
     {"section": "Lecture Slides", "dirs": ["slides"],  "key": "week", "key_label": "Week"},
     {"file": "papers/INDEX.md", "section": "Index", "dirs": ["papers"]}
   ]
@@ -75,7 +75,8 @@ by column position, so `| Week | File | Notes |` is understood (a `Notes` or `Co
 recognised as the summary and preserved). A key column like `Week` is only kept if you declare it
 (`"key": "week"`); the default index renumbers its `#` column, so an undeclared one blocks
 `--apply` (`unread-column`) unless each value is already in that frontmatter field. A declared
-key comes from frontmatter, falling back to the table's value with a `no-key` warning. Each declared section needs its `## <section>` heading and a
+key comes from frontmatter, falling back to the table's value with a `no-key` warning (not under
+a `#` label, which reads as a row counter, so give a key a real name). Each declared section needs its `## <section>` heading and a
 `| # | Title | Type | File | Covers |` header (the `key_label` in place of `#`) in place, and its
 `INDEX.md` file created, before the first `--apply`; the audit reports a missing one. A row no file path can be read out of is reported as
 `unparsed-row` and `--apply` is withheld rather than silently rewriting prose that exists nowhere
