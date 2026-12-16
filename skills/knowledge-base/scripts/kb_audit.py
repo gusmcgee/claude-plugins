@@ -54,7 +54,7 @@ import subprocess
 import sys
 from datetime import date, datetime
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 # Layers that are KB-native or not corpus material: never expected in the manifest.
 NON_CONTENT = {
@@ -214,8 +214,62 @@ def check_index(root: Path, data: dict, cfg: dict, f: Findings) -> None:
             )
 
 
+def fm_fields(p: Path) -> dict[str, str]:
+    """Flat `key: value` frontmatter, quotes and trailing comments removed."""
+    text = p.read_text(encoding="utf-8", errors="replace")
+    end = text.find("\n---", 3)
+    if not text.startswith("---") or end == -1:
+        return {}
+    out: dict[str, str] = {}
+    for line in text[3:end].splitlines():
+        m = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
+        if not m:
+            continue
+        v = m.group(2).strip()
+        q = re.match(r'^"((?:[^"\\]|\\.)*)"|^\'([^\']*)\'', v)
+        out[m.group(1)] = (q.group(1) if q.group(1) is not None else q.group(2)) if q \
+            else re.sub(r"\s+#.*$", "", v)
+    return out
+
+
+def check_provenance(root: Path, data: dict, f: Findings) -> None:
+    """A doc's id/version/source/withdrawn frontmatter repeats the manifest, and goes
+    stale on every rename or re-capture unless something compares them."""
+    claims: dict[str, list[dict]] = {}
+    for i in data.get("items", []):
+        if i.get("status") == "captured":
+            for rel in files_of(i):
+                claims.setdefault(rel, []).append(i)
+    srcs = root / "sources" / "SOURCES.md"
+    listed = srcs.read_text(encoding="utf-8", errors="replace") if srcs.exists() else None
+    for rel, items in sorted(claims.items()):
+        p = root / rel
+        if not p.is_file():
+            continue
+        fm = fm_fields(p)
+        real = {k: v for k, v in fm.items() if v and "TODO" not in v}
+        ids = {str(i["id"]) for i in items}
+        if "id" in real and real["id"] not in ids:
+            f.add("W", "provenance", f"{rel} says id: {real['id']!r}, but the manifest "
+                  f"has {', '.join(sorted(ids))} — update the doc's frontmatter")
+        stored = items[0].get("version")
+        if len(items) == 1 and "version" in real and stored and real["version"] != stored:
+            f.add("W", "provenance", f"{rel} says version: {real['version']!r}, but the "
+                  f"manifest has {stored!r} — update the doc's frontmatter")
+        if all(i.get("withdrawn") for i in items) and "withdrawn" not in fm:
+            f.add("W", "provenance", f"{rel}: its source is withdrawn — add `withdrawn:` "
+                  "and start `covers:` with \"Withdrawn:\" (Removed sources)")
+        src = real.get("source", "")
+        if src.startswith("sources/") and not (root / src).exists():
+            f.add("W", "provenance", f"{rel} says source: {src!r}, which doesn't exist")
+        if listed is not None and Path(rel).name not in listed and quote(Path(rel).name) not in listed:
+            f.add("W", "sources-row", f"{rel} has no row in sources/SOURCES.md")
+
+
 def check_orphans(root: Path, data: dict, cfg: dict, f: Findings) -> None:
-    claimed = {rel for i in data.get("items", []) for rel in files_of(i)}
+    # A skipped id (renamed or replaced) no longer vouches for the doc it once claimed.
+    claimed = {rel for i in data.get("items", []) if i.get("status") != "skip"
+               for rel in files_of(i)}
     # Folders of KB-written docs (research notes, memos) have no source to claim them.
     native = [d.strip("/") + "/" for d in cfg.get("native") or []]
     for p in derived_docs(root, cfg):
@@ -696,6 +750,7 @@ def main() -> int:
     check_manifest_disk(root, data, f)
     check_index(root, data, cfg, f)
     check_orphans(root, data, cfg, f)
+    check_provenance(root, data, f)
     check_frontmatter(root, cfg, f)
     check_todos(root, data, cfg, f)
     max_age = args.max_age if args.max_age is not None else int(cfg.get("max_age", 30))

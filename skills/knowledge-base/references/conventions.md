@@ -31,7 +31,7 @@ capture uses the same one. The adapters:
 |---|---|---|
 | `drive` | `drive:/folder/file` | `modifiedTime` |
 | `git` | `repo@path` | commit SHA touching that path |
-| `http` | canonical URL | `ETag`, else `Last-Modified`, else body sha256 |
+| `http` | canonical URL | `ETag`, else `Last-Modified`, else body sha256; when those churn on every fetch (per-render ids, CDN cache times), a revision marker in the page: a wiki revision id, `dateModified` |
 | `file` | path from the pile root, or the first 12 hex of its sha256 if names churn | `mtime`+size+sha256, as `kb_scan.py` writes it |
 | `doi` | DOI | publisher version / preprint `vN` |
 | `api` | record id | the API's own `updated_at` / revision field |
@@ -159,6 +159,7 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 |---|---|
 | `index-stale` | a captured file missing from its index (#5) |
 | `orphan-doc` | a derived doc no manifest item claims (#3) |
+| `provenance` / `sources-row` | a doc whose `id:`, `version:`, `source:` or `withdrawn:` frontmatter disagrees with the manifest or disk, or that has no `sources/SOURCES.md` row |
 | `manifest-disk` | a captured item whose file is gone (#3) |
 | `scaffold-todo` | a skeleton nobody finished (a `TODO` in backticks is prose, not a marker) |
 | `sweep-date` | missing or older than `--max-age` days (#8) |

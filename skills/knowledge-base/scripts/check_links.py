@@ -30,10 +30,9 @@ from urllib.parse import unquote
 import sys
 from pathlib import Path
 
-# [text](target) — capture the target. Ignore images ![...] by requiring the
-# char before '[' not to be '!'.
-# The target may be wrapped in <...> and followed by a "title", as CommonMark allows.
-LINK_RE = re.compile(r'''(?<!\!)\[[^\]]*\]\(\s*(<[^>]+>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+"[^"]*")?\s*\)''')
+# [text](target) and ![alt](image) — capture the target. It may be wrapped in <...> and
+# followed by a "title", as CommonMark allows.
+LINK_RE = re.compile(r'''\[[^\]]*\]\(\s*(<[^>]+>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+"[^"]*")?\s*\)''')
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 # inline code spans (`...`) hold format *examples*, not real links — skip them
 CODE_SPAN_RE = re.compile(r"`[^`]*`")
@@ -93,8 +92,14 @@ def headings_of(path: Path) -> set[str]:
     slugs: set[str] = set()
     seen: dict[str, int] = {}
     try:
+        fence = None
         for line in path.read_text(encoding="utf-8").splitlines():
-            m = HEADING_RE.match(line)
+            # A "## x" inside a fenced block renders as code, so it's no anchor.
+            f = re.match(r"^\s*(`{3,}|~{3,})", line)
+            if f:
+                fence = None if fence and f.group(1)[0] == fence else (fence or f.group(1)[0])
+                continue
+            m = None if fence else HEADING_RE.match(line)
             if m:
                 # GitHub suffixes repeated headings: methods, methods-1, methods-2.
                 base = slugify(m.group(2))
