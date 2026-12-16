@@ -16,8 +16,8 @@ Checks (E = error, W = warning):
   E links            dangling links/anchors (delegates to check_links.py)
   W orphan-doc       derived .md on disk that no manifest item points at
   W scaffold-todo    TODO markers left in CLAUDE.md / UPDATE-PLAYBOOK.md / SOURCES.md / id_scheme
-  W sweep-date       no "Last full sweep:" date once the first sweep is triaged, or one older
-                     than max_age days (default 30)
+  W sweep-date       a "Last full sweep:" date (or, before the first sweep, the scaffold
+                     date) older than max_age days (default 30)
   W frontmatter      derived doc with no YAML frontmatter block
   W connection-form  connection file missing type: or naming fewer than two documents
   W spine-missing    theme with >=3 connections that CLAUDE.md's spine never links
@@ -252,21 +252,26 @@ def check_todos(root: Path, data: dict, cfg: dict, f: Findings) -> None:
             f.add("W", "scaffold-todo", f"manifest {field} is still a TODO — decide {why}")
 
 
-def check_sweep_date(
-    root: Path, cfg: dict, max_age: int, f: Findings, captured: int, pending: int
-) -> None:
+def check_sweep_date(root: Path, cfg: dict, max_age: int, f: Findings) -> None:
     p = root / (cfg.get("map_file") or "CLAUDE.md")
     if not p.exists():
         return
     text = p.read_text(encoding="utf-8")
     m = SWEEP_RE.search(text)
     if not m:
-        if re.search(r"Last full sweep:\s*none yet", text):
-            # A first sweep (an adopt backlog) is still running while anything is pending,
-            # and `manifest.py pending` already shows that queue; once it's empty, date it.
-            if captured and not pending:
-                f.add("W", "sweep-date", f"no full sweep yet — date the 'Last full sweep' line "
-                      f"in {p.name} once a sweep has triaged every id")
+        fresh = re.search(r"Last full sweep:\s*none yet(?:\s*\(scaffolded (\d{4}-\d{2}-\d{2})\))?",
+                          text)
+        if fresh:
+            # Ages like a dated line from the day the KB was made: a new KB fed one item
+            # at a time is fine, one that has gone max_age days without a sweep isn't.
+            try:
+                made = datetime.strptime(fresh.group(1) or "", "%Y-%m-%d").date()
+            except ValueError:
+                return
+            age = (date.today() - made).days
+            if age > max_age:
+                f.add("W", "sweep-date", f"no full sweep in the {age} days since this KB was "
+                      "scaffolded — run an update")
             return
         f.add("W", "sweep-date", f"no 'Last full sweep: YYYY-MM-DD' line in {p.name}")
         return
@@ -485,7 +490,7 @@ def check_leftover_index(root: Path, cfg: dict, f: Findings) -> None:
     if MD_LINK_RE.search(body):
         f.add("W", "index-leftover",
               f"{map_name} still has a '## Index' table, but audit.indexes no longer generates "
-              "it — replace it with a short list pointing at the INDEX.md files")
+              "it — replace it with a short list pointing at where the index now lives")
 
 
 def check_verification_log(root: Path, cfg: dict, f: Findings) -> None:
@@ -671,9 +676,7 @@ def main() -> int:
     check_frontmatter(root, cfg, f)
     check_todos(root, data, cfg, f)
     max_age = args.max_age or int(cfg.get("max_age") or 30)
-    captured = sum(1 for i in data.get("items", []) if i.get("status") == "captured")
-    pending = sum(1 for i in data.get("items", []) if i.get("status") == "pending")
-    check_sweep_date(root, cfg, max_age, f, captured, pending)
+    check_sweep_date(root, cfg, max_age, f)
     check_gap_freshness(root, data, cfg, max_age, f)
     check_connections(root, cfg, f)
     check_connection_decay(root, data, cfg, f)

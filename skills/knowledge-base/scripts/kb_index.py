@@ -162,8 +162,11 @@ def derived_docs(root: Path, cfg: dict, only: list[str] | None = None) -> list[P
     ignore |= {(root / i["file"]).resolve() for i in cfg.get("indexes") or [] if i.get("file")}
     dirs = content_dirs(root, cfg)
     if only is not None:
-        wanted = {(root / d).resolve() for d in only}
-        dirs = [d for d in dirs if d.resolve() in wanted]
+        # A declared dir can be a content folder or any folder inside one (papers/sub).
+        top = [d for d in dirs if any((root / o).resolve() == d.resolve() for o in only)]
+        sub = [root / o for o in only if (root / o).is_dir()
+               and all((root / o).resolve() != d.resolve() for d in dirs)]
+        dirs = top + sub
     out: list[Path] = []
     for d in dirs:
         for p in sorted(d.rglob("*.md")):
@@ -421,7 +424,10 @@ def build_one(
                     "summary lives only in the Index — move it into the doc's `covers:`",
                 ))
         lost = (old or {}).get("unread", "")
-        if old and old.get("key_real") and old["key"] and not (key_field and key_match):
+        key_in_fm = bool(old) and (fm.get(header_name(old.get("key_header", ""))) or "").strip() \
+            == (old or {}).get("key")
+        if old and old.get("key_real") and old["key"] and not (key_field and key_match) \
+                and not key_in_fm:
             # The default index renumbers its first column, and a keyed one fills it from
             # frontmatter, so any other real column there would vanish.
             lost = " | ".join(x for x in (f"{old['key_header']}={old['key']}", lost) if x)
@@ -481,9 +487,11 @@ def coverage_findings(root: Path, cfg: dict, specs: list[dict]) -> list[tuple[st
     """Derived docs no index claims, and docs claimed by more than one."""
     everything = {str(p.relative_to(root)) for p in derived_docs(root, cfg)}
     claimed: dict[str, list[str]] = {}
+    one_file = len({s["file"] for s in specs}) == 1
     for spec in specs:
         for p in derived_docs(root, cfg, spec.get("dirs")):
-            claimed.setdefault(str(p.relative_to(root)), []).append(spec["section"])
+            label = spec["section"] if one_file else f"{spec['file']}: {spec['section']}"
+            claimed.setdefault(str(p.relative_to(root)), []).append(label)
     out = []
     for rel in sorted(everything - set(claimed)):
         out.append((
@@ -557,6 +565,17 @@ def main() -> int:
         edits.setdefault(path, []).append((span, lines))
 
     findings += coverage_findings(root, cfg, specs)
+    # A moved row only keeps its summary if some section takes the doc; if none does, the
+    # summary would vanish with it, so that row joins the ones --apply refuses over.
+    claimed = {str(p.relative_to(root)) for s in specs for p in derived_docs(root, cfg, s.get("dirs"))}
+    findings = [
+        ("unread-column", where, f"listed under an index, but no declared section's dirs cover it, "
+         f"so --apply would drop its row and summary {pool[where].get('covers', '')[:50]!r} — "
+         "add its folder to an index's dirs, or move the summary into the doc's `covers:`")
+        if kind == "moved-row" and where not in claimed and (pool.get(where) or {}).get("covers")
+        else (kind, where, why)
+        for kind, where, why in findings
+    ]
 
     for fname, section in missing_sections:
         why = (f"no '## {section}' heading with a table under it — add the heading and a "
@@ -630,7 +649,7 @@ def main() -> int:
         unparsed = [f for f in findings if f[0] in ("unparsed-row", "unread-column")]
         if unparsed:
             print(
-                f"REFUSING to recommend --apply blind: {len(unparsed)} row(s) could not be read, "
+                f"REFUSING to recommend --apply blind: {len(unparsed)} row(s) hold text it would drop, "
                 "and rewriting would drop what they say. Fix or remove those rows first."
             )
         else:

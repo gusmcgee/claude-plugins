@@ -7,11 +7,12 @@ map of everything here plus the rules for using it. Purpose: store all material 
 ## Standing mandate
 Be the current, authoritative source on this material. Three duties:
 - **Answer from the files, with citations.**
-- **Keep the KB current.** On *"run an update"* (or "sync", "grab the new stuff"), or when new
-  material is handed over, follow **[UPDATE-PLAYBOOK.md](UPDATE-PLAYBOOK.md)**: enumerate the source, diff
+- **Keep the KB current.** On *"run an update"* (or "sync", "grab the new stuff"), follow
+  **[UPDATE-PLAYBOOK.md](UPDATE-PLAYBOOK.md)**: enumerate the source, diff
   against `sources/manifest.json` (`python3 tools/manifest.py diff ...` — the mechanical source of
   truth), capture what's new, and **always update the indexes + the manifest**. Finish with
-  `python3 tools/kb_audit.py --strict` and fix what it finds before reporting the sweep done.
+  `python3 tools/kb_audit.py --strict` and fix what it finds before reporting the sweep done. A
+  single file or link handed over skips the enumerate and diff: see *Adding new material*.
 - **Make and remember connections.** Track how ideas across documents relate, build on, contrast,
   or exemplify each other, and record each one **when you spot it** (see [Connections](#connections)).
 
@@ -109,7 +110,7 @@ it when the table and the files disagree. Edit a row by editing the document it 
 pending`. This section holds only the gaps with nuance a flat list can't carry: why an item
 matters, what it already cost, what it blocks.
 
-*Last full sweep: none yet.*
+*Last full sweep: none yet (scaffolded {{DATE}}).*
 
 ## Verification log
 Where rule 7 (*write back what gets verified*) lands. One line per claim that was checked against
