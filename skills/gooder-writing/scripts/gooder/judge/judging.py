@@ -35,8 +35,14 @@ def budget_rounds(piece: PieceState) -> int:
     return sum(1 for r in piece["judge"]["rounds"] if not cast(Dict[str, Any], r).get("revision"))
 
 
+def has_revision_round(piece: PieceState) -> bool:
+    return any(cast(Dict[str, Any], r).get("revision") for r in piece["judge"]["rounds"])
+
+
 def calls_left(piece: PieceState, revision: bool) -> int:
-    if revision or piece["tier"] not in config.JUDGES_PER_ROUND:
+    """Calls the judge budget still allows. Once a revision has been judged the budget is closed:
+    a revision gets its one call and no fix round."""
+    if revision or piece["tier"] not in config.JUDGES_PER_ROUND or has_revision_round(piece):
         return 0
     if budget_rounds(piece) >= config.MAX_ROUNDS:
         return 0
@@ -146,11 +152,20 @@ class Call:
             self.error = "the judge's answer didn't score samples A, B and C"
         self.valid = False
 
-    def record(self, masker: Masker) -> Dict[str, Any]:
+    def record(self, masker: Masker, marks: lineup.Placeholders) -> Dict[str, Any]:
         return {"order": self.order, "p_ai": self.scores or {}, "valid": self.valid,
-                "fixes": [{"phrase": masker.unmask(f["phrase"]), "problem": masker.unmask(f["problem"])}
-                          for f in self.fixes] if self.valid else [],
-                "error": self.error}
+                "fixes": shown_fixes(self.fixes, masker, marks) if self.valid else [], "error": self.error}
+
+
+def shown_fixes(fixes: List[Dict[str, str]], masker: Masker, marks: lineup.Placeholders) -> List[Dict[str, str]]:
+    """Fixes in the shown text's terms: masks undone, then D4 substitutions mapped back to their
+    [placeholder]; a fix that can't be mapped back is dropped."""
+    out: List[Dict[str, str]] = []
+    for f in fixes:
+        phrase = marks.restore(masker.unmask(f["phrase"]))
+        if phrase is not None:
+            out.append({"phrase": phrase, "problem": masker.unmask(f["problem"])})
+    return out
 
 
 def run_calls(state: JudgeState, texts: Dict[str, str], n: int) -> List[Call]:
@@ -186,13 +201,17 @@ def run_judge(profile: Path, piece_id: str, version_id: str, revision: bool) -> 
         return result("skipped", piece, reason=f"a {tier} piece isn't judged", revision=revision)
     rounds = [cast(Dict[str, Any], r) for r in ledger["rounds"]]
     if revision:
-        if any(r.get("revision") and r["version"] == version_id for r in rounds):
-            return result("budget-spent", piece, reason="this revision has had its judge call", revision=True)
+        judged = {r["version"] for r in rounds if r.get("revision")}
+        if any(v in judged for v in lineage(piece, version_id)):
+            return result("budget-spent", piece, revision=True,
+                          reason="this revision has had its judge call, and a revision gets no fix round")
         want = config.REVISION_CALLS
     else:
         want = min(config.JUDGES_PER_ROUND[tier], calls_left(piece, False))
         if want <= 0:
-            return result("budget-spent", piece, reason="the judge budget for this piece is spent")
+            closed = has_revision_round(piece)
+            return result("budget-spent", piece, reason="a judged revision closes the judge budget" if closed
+                          else "the judge budget for this piece is spent")
 
     state, why = selftest.ensure(profile)
     if state is None:
@@ -207,47 +226,55 @@ def run_judge(profile: Path, piece_id: str, version_id: str, revision: bool) -> 
 
     start, end = place_excerpt(profile, piece, version_id, text, revision)
     lineup_now["excerpt"] = {"version": version_id, "start": start, "end": end}
-    judged = text[start:end].strip()
-    target = word_count(judged)
+    judged_text = text[start:end].strip()
+    target = word_count(judged_text)
+    marks = lineup.Placeholders(judged_text)
     masker = Masker()
     draft, human, negative = masker.mask_all([
-        lineup.replace_placeholders(judged),
+        marks.text,
         lineup.cut_to_length(lineup_now["human_control"]["text"], target),
         lineup.cut_to_length(lineup_now["negative"]["text"], target),
     ])
     texts = {"D": draft, "H": human, "N": negative}
 
-    calls = run_calls(state, texts, want)
-    spent = len(calls)
+    unstarted: List[str] = []
+
+    def batch(n: int, judge_state: JudgeState) -> List[Call]:
+        """Run n calls, booking them in the saved ledger first so a killed run still counts them;
+        calls that never started (no folder or process) are refunded and left out."""
+        book(piece, revision, n)
+        save_piece(profile, piece)
+        ran = run_calls(judge_state, texts, n)
+        kept = [c for c in ran if c.out.result_failure != "os"]
+        unstarted.extend(c.out.detail for c in ran if c.out.result_failure == "os")
+        if len(kept) < n:
+            book(piece, revision, len(kept) - n)
+            save_piece(profile, piece)
+        return kept
+
+    calls = batch(want, state)
+    if not calls:
+        return result("skipped", piece, reason=f"the judge couldn't run: {unstarted[0]}", revision=revision)
     stray = sorted({p for c in calls for p in c.out.stray_plugins})
     stopped: Optional[str] = None
     if stray:
         state, why = selftest.ensure(profile, stray)
         if state is None:
             stopped = why
-    used = [c for c in calls if c.scores is not None]
-    valid, gap, verdict = scoring.score_round([c.scores for c in used if c.scores is not None])
-    for c, ok in zip(used, valid):
-        c.valid = ok
+    score(calls)
     replace = (not revision and stopped is None and state is not None
                and any(not c.valid for c in calls)
                and ledger["replacements"] < config.REPLACEMENTS_PER_PIECE
-               and ledger["calls"] + spent < config.max_calls(tier))
+               and ledger["calls"] < config.max_calls(tier))
     if replace and state is not None:
-        extra = run_calls(state, texts, 1)
-        calls += extra
-        spent += 1
         ledger["replacements"] += 1
-        used = [c for c in calls if c.scores is not None]
-        valid, gap, verdict = scoring.score_round([c.scores for c in used if c.scores is not None])
-        for c, ok in zip(used, valid):
-            c.valid = ok
+        extra = batch(1, state)
+        if not extra:
+            ledger["replacements"] -= 1
+        calls += extra
+    _, gap, verdict = score(calls)
 
-    if revision:
-        ledger["revision_calls"] += spent
-    else:
-        ledger["calls"] += spent
-    record = {"version": version_id, "judges": [c.record(masker) for c in calls], "gap": gap,
+    record = {"version": version_id, "judges": [c.record(masker, marks) for c in calls], "gap": gap,
               "revision": revision}
     ledger["rounds"].append(cast(JudgeRound, record))
     ledger["best"] = best_version(piece)
@@ -255,9 +282,9 @@ def run_judge(profile: Path, piece_id: str, version_id: str, revision: bool) -> 
 
     fixes: List[Dict[str, str]] = []
     seen = set()
-    for c in calls:
+    for c in calls if not revision else []:
         if c.valid:
-            for f in c.record(masker)["fixes"]:
+            for f in c.record(masker, marks)["fixes"]:
                 if f["phrase"] not in seen:
                     seen.add(f["phrase"])
                     fixes.append(f)
@@ -266,3 +293,29 @@ def run_judge(profile: Path, piece_id: str, version_id: str, revision: bool) -> 
         reason = stopped or "no judge in this round scored the controls apart; the draft couldn't be checked"
     return result(verdict, piece, gap=gap, valid=sum(1 for c in calls if c.valid), fixes=fixes,
                   reason=reason, revision=revision)
+
+
+def score(calls: List[Call]) -> Tuple[List[bool], Optional[float], str]:
+    used = [c for c in calls if c.scores is not None]
+    valid, gap, verdict = scoring.score_round([c.scores for c in used if c.scores is not None])
+    for c, ok in zip(used, valid):
+        c.valid = ok
+    return valid, gap, verdict
+
+
+def book(piece: PieceState, revision: bool, n: int) -> None:
+    ledger = piece["judge"]
+    if revision:
+        ledger["revision_calls"] += n
+    else:
+        ledger["calls"] += n
+
+
+def lineage(piece: PieceState, version_id: str) -> List[str]:
+    """The version and its parents back to the first draft."""
+    chain: List[str] = []
+    current: Optional[str] = version_id
+    while current is not None and current not in chain:
+        chain.append(current)
+        current = data.version_parent(piece, current)
+    return chain

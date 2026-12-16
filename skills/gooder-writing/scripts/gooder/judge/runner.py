@@ -5,13 +5,15 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from .. import paths
+from ..errors import GWError
 from . import config
 
 ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false"}
@@ -101,8 +103,8 @@ class Spec:
 
 class Outcome:
     """A call's result. `failure` is None for a usable result, else one of: cli (the CLI rejected
-    the call or ran badly), api (an API or network error), init, hook, result, stray (a tool or
-    plugin the isolation should have removed)."""
+    the call or ran badly), api (an API or network error), os (no folder or process could be made,
+    so no call ran), init, hook, result, stray (a tool or plugin the isolation should have removed)."""
 
     def __init__(self) -> None:
         self.failure: Optional[str] = None
@@ -163,9 +165,8 @@ def unset_key(spec: Spec, env: Dict[str, str], cwd: Path) -> bool:
             return _preflight_cache[key]
     probe_env = {k: v for k, v in env.items() if k != "ANTHROPIC_API_KEY"}
     try:
-        proc = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=cwd,
-                              env=probe_env, timeout=60)
-        status = json.loads(proc.stdout) if proc.returncode == 0 else {}
+        stdout, _, code = run_tracked(argv, None, cwd, probe_env, 60)
+        status = json.loads(stdout) if code == 0 else {}
     except (OSError, ValueError, subprocess.TimeoutExpired):
         status = {}
     method = status.get("authMethod") if isinstance(status, dict) else None
@@ -175,38 +176,110 @@ def unset_key(spec: Spec, env: Dict[str, str], cwd: Path) -> bool:
     return drop
 
 
+def _in_session_temp(path: str) -> bool:
+    return any(re.fullmatch(r"claude-\d+", part) for part in Path(path).parts)
+
+
 def call_root() -> Optional[str]:
     """Where each call's fresh folder goes. Claude Code skips project files under its own session
     temp even unisolated, which would hide a leak, so a TMPDIR inside it is passed over for /tmp."""
     base = os.environ.get("TMPDIR")
-    if base and any(re.fullmatch(r"claude-\d+", part) for part in Path(base).parts):
+    if base and _in_session_temp(base):
         return "/tmp" if os.path.isdir("/tmp") else None
     return base or None
 
 
+# Live child processes and call folders, so a SIGTERM can stop and remove them before exiting.
+_live_procs: Set["subprocess.Popen[str]"] = set()
+_live_dirs: Set[Path] = set()
+_live_lock = threading.Lock()
+
+
 def fresh_dir(prefix: str = "gw-call-") -> Path:
-    return Path(tempfile.mkdtemp(prefix=prefix, dir=call_root()))
+    """A new empty folder for one call. Raises OSError when none can be made."""
+    try:
+        folder = Path(tempfile.mkdtemp(prefix=prefix, dir=call_root()))
+    except OSError:
+        # The Bash sandbox can leave /tmp unwritable. scratch_root() follows TMPDIR, so under the
+        # sandbox it may sit inside Claude Code's session temp, where an unisolated probe skips its
+        # rule file; the self-test then comes back inconclusive, which still beats making no call.
+        try:
+            folder = Path(tempfile.mkdtemp(prefix=prefix, dir=paths.scratch_root()))
+        except GWError as e:
+            raise OSError(e.message) from None
+    with _live_lock:
+        _live_dirs.add(folder)
+    return folder
+
+
+def remove_dir(folder: Path) -> None:
+    shutil.rmtree(folder, ignore_errors=True)
+    with _live_lock:
+        _live_dirs.discard(folder)
+
+
+def run_tracked(argv: List[str], stdin: Optional[str], cwd: Path, env: Dict[str, str],
+                timeout: int) -> Tuple[str, str, int]:
+    """subprocess.run with the child in its own process group and registered for SIGTERM cleanup."""
+    proc = subprocess.Popen(argv, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=cwd, env=env,
+                            start_new_session=True)
+    with _live_lock:
+        _live_procs.add(proc)
+    try:
+        try:
+            stdout, stderr = proc.communicate(stdin, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _kill(proc)
+            proc.communicate()
+            raise
+        return stdout, stderr, proc.returncode
+    finally:
+        with _live_lock:
+            _live_procs.discard(proc)
+
+
+def _kill(proc: "subprocess.Popen[str]") -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except OSError:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+
+def stop_all() -> None:
+    """Kill every live call and remove every call folder (the SIGTERM path)."""
+    with _live_lock:
+        procs, dirs = list(_live_procs), list(_live_dirs)
+    for proc in procs:
+        _kill(proc)
+    for folder in dirs:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def run(spec: Spec) -> Outcome:
     """Run one call from its own fresh folder (spec.cwd if the caller made one) and check it."""
     own = spec.cwd is None
-    cwd = fresh_dir() if spec.cwd is None else spec.cwd
+    try:
+        cwd = fresh_dir() if spec.cwd is None else spec.cwd
+    except OSError as e:
+        return Outcome().fail_result("os", f"can't make a folder for the call ({e})")
     try:
         env = spec.env()
         if unset_key(spec, env, cwd):
             env.pop("ANTHROPIC_API_KEY", None)
         try:
-            proc = subprocess.run(spec.argv(), input=spec.prompt, capture_output=True, text=True, cwd=cwd,
-                                  env=env, timeout=spec.timeout)
-        except FileNotFoundError:
-            return Outcome().fail_result("cli", f"can't run {paths.claude_bin()}")
+            stdout, stderr, code = run_tracked(spec.argv(), spec.prompt, cwd, env, spec.timeout)
         except subprocess.TimeoutExpired:
             return Outcome().fail_result("api", f"the call timed out after {spec.timeout} seconds")
-        return check(spec, proc.stdout, proc.stderr, proc.returncode)
+        except OSError as e:
+            return Outcome().fail_result("os", f"can't run {paths.claude_bin()} ({e.strerror or e})")
+        return check(spec, stdout, stderr, code)
     finally:
         if own:
-            shutil.rmtree(cwd, ignore_errors=True)
+            remove_dir(cwd)
 
 
 def run_parallel(specs: Sequence[Spec]) -> List[Outcome]:
@@ -217,7 +290,7 @@ def run_parallel(specs: Sequence[Spec]) -> List[Outcome]:
         try:
             results[i] = run(specs[i])
         except Exception as e:  # a thread must never take the round down with it
-            results[i] = Outcome().fail_result("cli", f"call failed: {e}")
+            results[i] = Outcome().fail_result("cli", f"the call failed ({type(e).__name__})")
 
     threads = [threading.Thread(target=work, args=(i,)) for i in range(len(specs))]
     for t in threads:
@@ -246,27 +319,37 @@ def is_hook_event(event: Dict[str, Any]) -> bool:
     return any("hook" in str(event.get(k, "")).lower() for k in ("type", "subtype"))
 
 
+def _word(value: Any) -> str:
+    """A short, safe rendering of an enum-like field from the stream (subtype, status)."""
+    return re.sub(r"[^A-Za-z0-9_.-]", "", str(value))[:40]
+
+
 def check(spec: Spec, stdout: str, stderr: str, code: int) -> Outcome:
+    """Check one call's stream. `detail` is built only from the result subtype, the exit code and
+    the API error status, never from the call's own text, which can carry model output."""
     out = Outcome()
     events = parse_events(stdout)
     out.init = next((e for e in events if e.get("type") == "system" and e.get("subtype") == "init"), None)
     result = next((e for e in reversed(events) if e.get("type") == "result"), None)
     if result is None:
-        text = (stderr or stdout).strip()[:300]
-        return out.fail_result("api" if _API_ERROR.search(text) else "cli", text or f"claude exited with {code}")
+        if _API_ERROR.search(stderr or stdout):
+            return out.fail_result("api", f"claude exited with code {code} after an API or network error")
+        return out.fail_result("cli", f"claude exited with code {code} without a result")
     if out.init is None:
-        return out.fail_result("cli", "the call printed no init event")
+        return out.fail_result("cli", f"claude exited with code {code} without an init event")
     if spec.isolated:
         check_init(spec, out)
         hooks = [e for e in events if is_hook_event(e)]
         if hooks:
             out.hook = True
-            out.fail("hook", f"a hook ran ({hooks[0].get('subtype') or hooks[0].get('type')})")
+            out.fail("hook", f"a hook ran ({_word(hooks[0].get('subtype') or hooks[0].get('type'))})")
     if result.get("subtype") != "success" or result.get("is_error") is not False:
-        text = str(result.get("result") or result.get("subtype") or "")[:300]
-        if result.get("is_error") and (_API_ERROR.search(text) or result.get("api_error_status")):
-            return out.fail_result("api", text)
-        return out.fail_result("result", f"the call ended with {result.get('subtype')}: {text}".strip())
+        subtype = _word(result.get("subtype")) or "no subtype"
+        status = result.get("api_error_status")
+        if result.get("is_error") and (status or _API_ERROR.search(str(result.get("result") or ""))):
+            shown = f", API error status {_word(status)}" if status else ""
+            return out.fail_result("api", f"the call ended with an API error ({subtype}{shown})")
+        return out.fail_result("result", f"the call ended with {subtype} (exit code {code})")
     output = result.get("structured_output")
     if not isinstance(output, dict):
         return out.fail_result("result", "the call returned no structured_output")
@@ -277,9 +360,9 @@ def check(spec: Spec, stdout: str, stderr: str, code: int) -> Outcome:
 def check_init(spec: Spec, out: Outcome) -> None:
     init = out.init or {}
     tools = [t for t in init.get("tools") or [] if isinstance(t, str)]
-    out.stray_tools = sorted(set(tools) - spec.expected_tools())
+    out.stray_tools = sorted({_name(t) for t in set(tools) - spec.expected_tools()})
     plugins = init.get("plugins") or []
-    out.stray_plugins = sorted({str(p.get("source") or p.get("name")) for p in plugins
+    out.stray_plugins = sorted({_name(p.get("source") or p.get("name")) for p in plugins
                                 if isinstance(p, dict) and p.get("path") != "builtin"})
     if init.get("mcp_servers"):
         out.problems.append("MCP servers loaded")
@@ -288,21 +371,26 @@ def check_init(spec: Spec, out: Outcome) -> None:
     commands = [c for c in init.get("slash_commands") or [] if isinstance(c, str)]
     skill_commands = [c for c in commands if is_skill_command(c)]
     if skill_commands:
-        out.problems.append("skill commands: " + ", ".join(skill_commands))
+        out.problems.append("skill commands: " + ", ".join(_name(c) for c in skill_commands))
     if "memory_paths" in init:
         out.problems.append("memory loaded")
     if spec.model is not None and spec.model.lower() not in str(init.get("model", "")).lower():
-        out.problems.append(f"model {init.get('model')!r} isn't {spec.model}")
+        out.problems.append(f"model {_name(init.get('model'))} isn't {spec.model}")
     if spec.allowed_agents is not None:
         custom = sorted(set(out.agents) - spec.allowed_agents)
         if custom:
-            out.problems.append("custom agents: " + ", ".join(custom))
+            out.problems.append("custom agents: " + ", ".join(_name(a) for a in custom))
     if out.problems:
         out.fail("init", "; ".join(out.problems))
     elif out.stray_tools or out.stray_plugins:
         out.fail("stray", "; ".join(
             [f"tools: {', '.join(out.stray_tools)}"] * bool(out.stray_tools)
             + [f"plugins: {', '.join(out.stray_plugins)}"] * bool(out.stray_plugins)))
+
+
+def _name(value: Any) -> str:
+    """A tool, plugin, agent or model name from the init event, kept to name characters."""
+    return re.sub(r"[^A-Za-z0-9_@./:*-]", "", str(value))[:80]
 
 
 def is_skill_command(name: str) -> bool:

@@ -4,7 +4,10 @@ from typing import Any, Dict
 
 from tests.judge_support import JudgeCase, words
 
+from unittest import mock
+
 from gooder import frontmatter
+from gooder.judge import audit
 
 DRAFT = "The garden added 12 new raised beds in 2025, which doubled its growing space."
 SOURCE = "Newsletter: this spring volunteers built 12 new raised beds, taking the total from 15 to 27."
@@ -76,6 +79,15 @@ class AuditTest(JudgeCase):
         out = self.audit()
         self.assertEqual(out["status"], "unaudited")
         self.assertIn("Bash", out["reason"])
+
+    def test_copy_error_is_unaudited_and_not_counted(self) -> None:
+        with self.in_env(), mock.patch("shutil.copytree", side_effect=OSError(28, "No space left on device")):
+            out = audit.run_audit(self.profile, "p-1", "p-1-v1", None)
+        self.assertEqual(out["status"], "unaudited")
+        self.assertIn("No space left on device", out["reason"])
+        self.assertEqual(self.piece_state()["audit"]["audits"], 0)
+        self.assertEqual(self.model_calls(), [])
+        self.assertEqual(list(self.scratch.glob("gw-audit-*")), [])
 
     def test_bad_claims_file(self) -> None:
         result = self.run_script("judge.sh", "audit", "--piece", "p-1", "--version", "p-1-v1", "--claims",

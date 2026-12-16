@@ -137,6 +137,47 @@ def neutral_phrase(marker: str) -> str:
     return "the details"
 
 
+class Placeholders:
+    """The judge's copy of a draft, with each D4 [placeholder] turned into a neutral generic phrase,
+    and the record of each substitution so phrases from that copy map back to the shown text."""
+
+    def __init__(self, original: str) -> None:
+        self.original = original
+        parts: List[str] = []
+        self.subs: List[Tuple[int, int, int, int]] = []
+        last = 0
+        size = 0
+        for m in _PLACEHOLDER.finditer(original):
+            parts.append(original[last:m.start()])
+            size += m.start() - last
+            neutral = neutral_phrase(m.group(1))
+            self.subs.append((size, size + len(neutral), m.start(), m.end()))
+            parts.append(neutral)
+            size += len(neutral)
+            last = m.end()
+        parts.append(original[last:])
+        self.text = "".join(parts)
+
+    def _to_original(self, pos: int, end: bool) -> int:
+        delta = 0
+        for js, je, os_, oe in self.subs:
+            if pos < js or (end and pos == js):
+                break
+            if pos < je or (end and pos == je):
+                return oe if end else os_
+            delta = oe - je
+        return pos + delta
+
+    def restore(self, phrase: str) -> Optional[str]:
+        """The shown text a phrase of the judge's copy came from, widened to whole placeholders;
+        None when the phrase isn't found verbatim but might hold a substituted phrase."""
+        at = self.text.find(phrase) if phrase else -1
+        if at < 0:
+            touched = any(self.text[js:je] in phrase for js, je, _, _ in self.subs)
+            return None if touched else phrase
+        return self.original[self._to_original(at, False):self._to_original(at + len(phrase), True)]
+
+
 def replace_placeholders(text: str) -> str:
     """The judge's copy of a draft: each D4 [placeholder] becomes a neutral generic phrase."""
-    return _PLACEHOLDER.sub(lambda m: neutral_phrase(m.group(1)), text)
+    return Placeholders(text).text

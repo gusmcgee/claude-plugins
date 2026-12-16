@@ -8,7 +8,7 @@ from typing import Any, NoReturn
 CODES = frozenset({
     "no-profile", "setup-incomplete", "not-found", "pair-not-found", "pair-ambiguous",
     "invalid-file", "outside-profile", "git-failed", "budget-spent", "self-test-failed",
-    "claude-failed", "missing-tool", "not-implemented", "refused",
+    "claude-failed", "missing-tool", "not-implemented", "refused", "interrupted",
 })
 
 

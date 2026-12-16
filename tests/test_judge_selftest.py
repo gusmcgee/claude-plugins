@@ -5,7 +5,7 @@ from unittest import mock
 
 from tests.judge_support import AGENTS, BUILTIN_PLUGINS, JudgeCase, repo_root
 
-from gooder.judge import selftest
+from gooder.judge import runner, selftest
 
 TOKEN = "tokfixed1234"
 STRAY = {"name": "stray", "path": "/Users/person/.claude/plugins/cache/mk/stray/1.0", "source": "stray@mk"}
@@ -154,10 +154,12 @@ class SelfTestTest(JudgeCase):
                          {"gooder-writing@my-market": False})
 
     def test_api_error_does_not_count(self) -> None:
-        overloaded = {"fixture": PLAIN, "result": {"is_error": True, "result": "API Error: 529 overloaded"}}
+        overloaded = {"fixture": PLAIN, "result": {"is_error": True, "api_error_status": 529,
+                                                   "result": "API Error: 529 overloaded RAWTEXT"}}
         out = self.run_selftest([overloaded, PLAIN])
         self.assertEqual(out["result"], "error")
         self.assertIn("529", out["reason"])
+        self.assertNotIn("RAWTEXT", out["reason"])
         state = self.read_judge_json()
         self.assertEqual((state["result"], state["inconclusive_runs"]), (None, 0))
         self.assertIn("529", state["error"])
@@ -195,3 +197,39 @@ class IsolationGateTest(JudgeCase):
         self.assertEqual(out["verdict"], "skipped")
         self.assertIn("error", out["reason"])
         self.assertEqual(json.loads((self.profile / "judge.json").read_text())["cli_version"], "2.1.300")
+
+    def test_folder_error_is_an_uncounted_error(self) -> None:
+        self.judge_json(result="inconclusive", inconclusive_runs=1)
+        with self.in_env(), mock.patch.object(runner, "fresh_dir", side_effect=OSError(28, "No space left on device")):
+            out = selftest.selftest(self.profile, force=True)
+        self.assertEqual(out["result"], "error")
+        self.assertIn("No space left on device", out["reason"])
+        state = self.read_judge_json()
+        self.assertEqual((state["result"], state["inconclusive_runs"]), ("inconclusive", 1))
+        self.assertEqual(self.model_calls(), [])
+
+
+class CallFolderTest(JudgeCase):
+    def test_unwritable_temp_falls_back_to_scratch(self) -> None:
+        with self.in_env(TMPDIR=str(self.root / "missing" / "tmp")):
+            folder = runner.fresh_dir()
+            runner.remove_dir(folder)
+        self.assertEqual(folder.parent.parent, self.scratch)
+        self.assertFalse(folder.exists())
+
+    def test_raw_output_never_reaches_the_reason(self) -> None:
+        self.standard_profile()
+        self.piece(["A short made-up note about the shed key."])
+        self.write("drafts/p-1/sources/a.txt", "The shed key hangs by the door.", base=self.profile)
+        for script in ({"stdout": "RAWSTDOUT crash\n", "stderr": "RAWSTDERR boom\n", "exit": 3},
+                       {"fixture": "audit", "stderr": "RAWSTDERR\n",
+                        "result": {"is_error": True, "subtype": "error_during_execution", "result": "RAWMODEL text"}}):
+            with self.subTest(script=list(script)):
+                self.piece(["A short made-up note about the shed key."], piece_id="p-2")
+                self.write("drafts/p-2/sources/a.txt", "The shed key hangs by the door.", base=self.profile)
+                self.script_responses([script])
+                result = self.run_script("judge.sh", "audit", "--piece", "p-2", "--version", "p-2-v1",
+                                         "--profile", str(self.profile))
+                out = self.assert_ok(result)
+                self.assertEqual(out["status"], "unaudited")
+                self.assertNotRegex(result.stdout, "RAW")

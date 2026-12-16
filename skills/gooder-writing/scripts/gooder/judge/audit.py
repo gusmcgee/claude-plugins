@@ -69,6 +69,22 @@ def merge(old: List[Dict[str, str]], new: List[Dict[str, str]]) -> List[Dict[str
     return merged + [c for c in new if c["claim"] in by_claim]
 
 
+def count(audit: Dict[str, Any], reaudit: bool, version_id: str, revision: bool, step: int) -> None:
+    """Book (or, for a call that never ran, refund) one audit call before it starts, so a killed
+    run still counts what it spent."""
+    if not reaudit:
+        audit["audits"] += step
+        return
+    audit["reaudits"] += step
+    entry = {"version": version_id, "revision": revision}
+    if step > 0:
+        audit["reaudit_log"].append(entry)
+    elif entry in audit["reaudit_log"]:
+        audit["reaudit_log"].reverse()
+        audit["reaudit_log"].remove(entry)
+        audit["reaudit_log"].reverse()
+
+
 def run_audit(profile: Path, piece_id: str, version_id: str, claims_file: Optional[Path],
               revision: bool = False) -> Dict[str, Any]:
     data.require_profile(profile)
@@ -90,25 +106,32 @@ def run_audit(profile: Path, piece_id: str, version_id: str, claims_file: Option
     if state is None:
         return answer("unaudited", [], left, why)
 
-    folder = runner.fresh_dir("gw-audit-")
     try:
-        (folder / "draft.md").write_text(text, encoding="utf-8")
-        shutil.copytree(sources, folder / "sources")
+        folder = runner.fresh_dir("gw-audit-")
+    except OSError as e:
+        return answer("unaudited", [], left, f"can't make the audit folder ({e})")
+    try:
+        try:
+            (folder / "draft.md").write_text(text, encoding="utf-8")
+            shutil.copytree(sources, folder / "sources")
+        except OSError as e:
+            return answer("unaudited", [], left, f"can't copy the draft and sources for the audit ({e})")
         spec = runner.Spec(system_prompt=prompts.AUDIT_SYSTEM, schema=prompts.AUDIT_SCHEMA,
                            prompt=prompts.audit_prompt(claims), model=config.AUDIT_MODEL,
                            tools=",".join(runner.AUDIT_TOOLS), disallowed_tools=state["disallowed_tools"],
                            disabled_plugins=state["disabled_plugins"], allowed_agents=state["isolated_agents"],
                            extra=[("--restricted", None), ("--max-turns", str(config.AUDIT_MAX_TURNS))],
                            timeout=config.AUDIT_TIMEOUT, cwd=folder)
+        count(audit, reaudit, version_id, revision, 1)
+        save_piece(profile, piece)
         out = runner.run(spec)
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        runner.remove_dir(folder)
+    if out.result_failure == "os":
+        count(audit, reaudit, version_id, revision, -1)
+        save_piece(profile, piece)
+        return answer("unaudited", [], reaudits_left(piece, version_id, revision), out.detail)
 
-    if reaudit:
-        audit["reaudits"] += 1
-        audit["reaudit_log"].append({"version": version_id, "revision": revision})
-    else:
-        audit["audits"] += 1
     found = read_claims(out) if out.ok else None
     if found is not None:
         audit["claims"] = merge(audit["claims"], found) if reaudit else found

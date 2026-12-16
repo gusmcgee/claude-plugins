@@ -1,8 +1,13 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import signal
+import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from types import FrameType
+from typing import Any, Dict, List, Optional
 
 from .. import paths
 from ..errors import emit, run_main
@@ -48,8 +53,25 @@ def dispatch(args: argparse.Namespace) -> Dict[str, Any]:
     return selftest(profile, args.force)
 
 
+def on_signal(signum: int, frame: Optional[FrameType]) -> None:
+    """Stop live calls, remove their folders and print the one JSON line before exiting. Calls a
+    round already spent were saved to the piece's ledger before they started."""
+    from .runner import stop_all
+
+    stop_all()
+    body = {"ok": False, "error": {"code": "interrupted",
+                                   "message": f"judge.sh was stopped by {signal.Signals(signum).name}"}}
+    sys.stdout.write(json.dumps(body, separators=(",", ":")) + "\n")
+    sys.stdout.flush()
+    # os._exit, since worker threads blocked on a child must not keep the process alive.
+    os._exit(1)
+
+
 def main(argv: List[str]) -> None:
-    emit(dispatch(build_parser().parse_args(argv)))
+    args = build_parser().parse_args(argv)
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, on_signal)
+    emit(dispatch(args))
 
 
 if __name__ == "__main__":

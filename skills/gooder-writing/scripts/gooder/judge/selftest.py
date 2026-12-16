@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import os
 import secrets
-import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -63,8 +62,8 @@ def _has_token(out: runner.Outcome, token: str) -> bool:
 
 
 def _judge_call_failure(out: runner.Outcome) -> Tuple[str, str]:
-    if out.result_failure == "api":
-        return "error", f"the probe hit an API or network error: {out.detail}"
+    if out.result_failure in ("api", "os"):
+        return "error", f"a probe couldn't run: {out.detail}"
     return "inconclusive", f"the CLI rejected a probe call: {out.detail}"
 
 
@@ -80,11 +79,15 @@ def run_selftest(profile: Path, extra_plugins: Sequence[str] = ()) -> Dict[str, 
     verdict = Verdict()
     folders: List[Tuple[Path, str]] = []
     try:
-        for name in RULE_FILES:
-            folder = runner.fresh_dir("gw-probe-")
-            token = "tok" + secrets.token_hex(5)
-            (folder / name).write_text(prompts.PROBE_RULE.format(token=token) + "\n", encoding="utf-8")
-            folders.append((folder, token))
+        try:
+            for name in RULE_FILES:
+                folder = runner.fresh_dir("gw-probe-")
+                folders.append((folder, "tok" + secrets.token_hex(5)))
+                (folder / name).write_text(prompts.PROBE_RULE.format(token=folders[-1][1]) + "\n",
+                                           encoding="utf-8")
+        except OSError as e:
+            return _record(profile, state, version, "error", f"can't make the probe folders ({e})",
+                           disallowed, sorted(disabled), [])
 
         plain = runner.run_parallel([_probe_spec(f, False, disallowed, sorted(disabled)) for f, _ in folders])
         for out, (_, token) in zip(plain, folders):
@@ -125,7 +128,7 @@ def run_selftest(profile: Path, extra_plugins: Sequence[str] = ()) -> Dict[str, 
                        agents if verdict.result == "pass" else state["isolated_agents"])
     finally:
         for folder, _ in folders:
-            shutil.rmtree(folder, ignore_errors=True)
+            runner.remove_dir(folder)
 
 
 def _record(profile: Path, state: JudgeState, version: Optional[str], result: str, reason: Optional[str],

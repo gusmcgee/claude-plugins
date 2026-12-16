@@ -20,7 +20,7 @@ here first, in the same commit as the code.
 - **Error codes** are short kebab-case strings, stable across versions: `no-profile`,
   `setup-incomplete`, `not-found`, `pair-not-found`, `pair-ambiguous`, `invalid-file`,
   `outside-profile`, `git-failed`, `budget-spent`, `self-test-failed`, `claude-failed`,
-  `missing-tool`, `not-implemented`, `refused`. Add new ones here.
+  `missing-tool`, `not-implemented`, `refused`, `interrupted`. Add new ones here.
 - **Writes.** Every write under the profile goes through `gooder.store` (atomic temp file plus
   `os.replace`, refusing any path that resolves outside the profile). This is what DESIGN.md means by
   "goes through `state.py`". No script writes anywhere under `${CLAUDE_PLUGIN_ROOT}`.
@@ -224,8 +224,10 @@ are built in, so every later isolated call's `agents` must be a subset of this l
 records `{"version", "judges": [{"order": "DHN", "p_ai": {"draft": 40, "human": 22, "negative":
 81}, "valid": true, "fixes": [...], "error": null}], "gap": 18.0, "revision": false}`. `order` names
 the role in A, B and C; a judge whose call failed its checks has `p_ai: {}` and `error` set; a
-revision's round (`judge.sh judge --revision`) has `revision: true` and doesn't count toward the
-judge budget's rounds. `calls` counts the judge budget's calls (replacement included),
+revision's round (`judge.sh judge --revision`) has `revision: true`; once one exists the judge
+budget is closed (`judge` without `--revision` reports `budget-spent`), and `--revision` is refused
+for a version whose parent chain reaches a judged revision. A revision's call returns no fixes (no
+fix round). `calls` counts the judge budget's calls (replacement included),
 `revision_calls` the revisions'. `excerpt` is the span of the last judged version (the whole text
 when it fits). `audit` gains `reaudit_log: [{"version", "revision": bool}]` at the first re-audit.
 
@@ -398,8 +400,15 @@ budgets follow DESIGN.md "Humanize"; fixes come back unmasked and only for the d
 Re-audits allow one per piece plus, with `--revision`, one per revision version. `selftest`
 without `--force` returns the stored result when the self-test isn't due; an `error` result (API
 or network failure) leaves `result`, `cli_version` and `inconclusive_runs` in `judge.json` as they
-were and sets `error`. The judge model, pass gap and judges per round live in
-`gooder/judge/config.py`, the pass rule in `gooder/judge/scoring.py`.
+were and sets `error`; so does a temp folder that can't be made. Calls are booked in the
+piece's ledger and saved before they start; a call that never started (no folder or process) is
+refunded, and `judge` reports `skipped` when none started. Reasons are built from result subtypes,
+exit codes and API error statuses, never from the call's own output. Each call times out after
+`CALL_TIMEOUT` (120 s; audits `AUDIT_TIMEOUT`, 300 s). On SIGTERM or SIGINT, `judge.sh` kills its
+calls, removes their folders and prints one `interrupted` error line. Call folders go under TMPDIR
+(or /tmp when TMPDIR is inside a Claude Code session temp), else under the scratch root. The judge
+model, pass gap and judges per round live in `gooder/judge/config.py`, the pass rule in
+`gooder/judge/scoring.py`.
 
 **Judge prompt and schemas** live in `gooder/judge/prompts.py`. The judge schema is
 `{"samples": [{"sample": "A"|"B"|"C", "p_ai": 0-100, "fixes": [{"phrase", "problem"}] (max 3)}]}`.

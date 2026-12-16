@@ -1,8 +1,16 @@
 """judge.sh judge: lineup, validity, replacement, budgets and best version (DESIGN.md "Humanize")."""
 import json
+import os
+import signal
+import subprocess
+import time
 from typing import Any, Dict
+from unittest import mock
 
 from tests.judge_support import BUILTIN_PLUGINS, JudgeCase, scores, words
+from tests.support.harness import SCRIPTS
+
+from gooder.judge import config, judging, runner
 
 DRAFT = "Hi Sam,\n\n" + words(90, 11, "DRAFTTEXT") + " Write to sam.lee@example.com.\n\nThanks,\nGus"
 
@@ -198,6 +206,56 @@ class JudgeRoundTest(JudgeCase):
         self.assertTrue(judge["rounds"][1]["revision"])
         self.assertEqual(len(self.model_calls()), 2)
 
+    def test_a_judged_revision_closes_the_budget(self) -> None:
+        self.piece([DRAFT, words(95, 21, "REVISED"), words(95, 22, "FIXED"), words(95, 23, "AGAIN")])
+        self.script_responses([VALID_FAIL, VALID_FAIL])
+        self.judge("p-1-v1")
+        out = self.judge("p-1-v2", revision=True)
+        self.assertEqual((out["verdict"], out["fixes"], out["calls_left"]), ("fail", [], 0))
+        fix_round = self.judge("p-1-v3")
+        self.assertEqual(fix_round["verdict"], "budget-spent")
+        self.assertIn("revision", fix_round["reason"])
+        self.assertEqual(fix_round["calls_left"], 0)
+        descendant = self.judge("p-1-v4", revision=True)
+        self.assertEqual(descendant["verdict"], "budget-spent")
+        self.assertEqual(len(self.model_calls()), 2)
+        self.assertEqual(self.piece_state()["judge"]["revision_calls"], 1)
+
+    def test_fix_on_a_placeholder_maps_back_to_the_marker(self) -> None:
+        self.piece(["We meet on [the date] at the porch. " + words(40, 3)])
+        self.script_responses([{"fixture": "judge", "structured_output": scores(70, 20, 80, [
+            {"phrase": "meet on soon at the porch", "problem": "vague"},
+            {"phrase": "meeting soon by the porch", "problem": "paraphrased"},
+            {"phrase": "at the porch", "problem": "plain"}])}])
+        out = self.judge("p-1-v1")
+        self.assertEqual([f["phrase"] for f in out["fixes"]], ["meet on [the date] at the porch", "at the porch"])
+        stored = self.piece_state()["judge"]["rounds"][0]["judges"][0]["fixes"]
+        self.assertEqual(stored, out["fixes"])
+
+    def test_calls_are_booked_before_they_run(self) -> None:
+        self.piece([DRAFT])
+        seen = []
+        real = judging.run_calls
+
+        def spy(*args: Any) -> Any:
+            seen.append(self.piece_state()["judge"]["calls"])
+            return real(*args)
+
+        self.script_responses([VALID_PASS])
+        with mock.patch.object(judging, "run_calls", side_effect=spy):
+            self.judge("p-1-v1")
+        self.assertEqual(seen, [1])
+        self.assertEqual(self.piece_state()["judge"]["calls"], 1)
+
+    def test_folder_error_skips_without_spending(self) -> None:
+        self.piece([DRAFT])
+        with mock.patch.object(runner, "fresh_dir", side_effect=OSError(13, "Permission denied")):
+            out = self.judge("p-1-v1")
+        self.assertEqual(out["verdict"], "skipped")
+        self.assertIn("Permission denied", out["reason"])
+        self.assertEqual(self.piece_state()["judge"]["calls"], 0)
+        self.assertEqual(self.model_calls(), [])
+
     def test_best_version_is_the_lowest_gap(self) -> None:
         self.piece([DRAFT, DRAFT + " Two."])
         self.script_responses([gap_response(30), gap_response(40)])
@@ -268,3 +326,48 @@ class JudgeRoundTest(JudgeCase):
         self.assertEqual(set(out), {"ok", "verdict", "gap", "round", "valid", "calls_left", "fixes",
                                     "best_version", "reason"})
         json.dumps(out)
+
+
+SLEEPER = """#!/bin/sh
+case "$*" in *--version*) echo "2.1.345 (Claude Code)"; exit 0;; esac
+echo "$$ $(pwd)" > {marker}
+exec sleep 60
+"""
+
+
+class InterruptTest(JudgeCase):
+    def test_timeout_is_short(self) -> None:
+        self.assertEqual(config.CALL_TIMEOUT, 120)
+
+    def test_sigterm_stops_calls_cleans_up_and_prints_one_line(self) -> None:
+        self.standard_profile()
+        self.piece([DRAFT])
+        marker = self.root / "sleeper.txt"
+        sleeper = self.root / "bin" / "sleeper"
+        sleeper.write_text(SLEEPER.format(marker=marker))
+        sleeper.chmod(0o755)
+        env = {**self.env, "GOODER_CLAUDE": str(sleeper)}
+        proc = subprocess.Popen([str(SCRIPTS / "judge.sh"), "judge", "--piece", "p-1", "--version", "p-1-v1",
+                                 "--profile", str(self.profile)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, env=env, cwd=self.project)
+        deadline = time.time() + 20
+        while not (marker.exists() and marker.read_text().strip()) and time.time() < deadline:
+            time.sleep(0.05)
+        pid_text, cwd = marker.read_text().split(maxsplit=1)
+        proc.send_signal(signal.SIGTERM)
+        stdout, _ = proc.communicate(timeout=20)
+        self.assertEqual(proc.returncode, 1)
+        lines = stdout.strip().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(json.loads(lines[0])["error"]["code"], "interrupted")
+        self.assertFalse(os.path.exists(cwd.strip()))
+        self.assertEqual(self.piece_state()["judge"]["calls"], 1)
+        deadline = time.time() + 5
+        while time.time() < deadline:
+            try:
+                os.kill(int(pid_text), 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        else:
+            self.fail("the call's process is still running")
