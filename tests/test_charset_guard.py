@@ -210,6 +210,16 @@ class CharsetGuardCliTest(GWTestCase):
         self.assertEqual(data["banned"][0]["codepoint"], "U+2014")
         self.assertEqual(data["warned"], 0)
 
+    def test_each_checks_every_file_in_one_call(self) -> None:
+        a = self.write("a.txt", f"All good{EM}mostly.\n")
+        b = self.write("b.txt", "Plain text.\n")
+        data = self.assert_ok(self.run_script("charset_guard.py", "--profile", str(self.profile), "--each", str(a), str(b)))
+        self.assertEqual([f["path"] for f in data["files"]], [str(a), str(b)])
+        self.assertEqual(data["files"][0]["banned"][0]["codepoint"], "U+2014")
+        self.assertTrue(data["files"][1]["pass"])
+        self.assertEqual(self.run_script("charset_guard.py", "--profile", str(self.profile), "--each", str(a), str(b),
+                                         "--original", str(b)).code, 2)
+
     def test_profile_rules(self) -> None:
         self.write("charset.json", json.dumps({"banned": [ELLIPSIS], "warned": [EM], "exempt_quoted": True}),
                    base=self.profile)

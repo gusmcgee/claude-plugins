@@ -23,6 +23,7 @@ from .textutil import normalize, word_count, words
 # "Contraction habit".
 WINDOW_WORDS = 150
 WINDOW_STEP = 75
+MIN_PARAGRAPH_WORDS = 4
 MIN_WINDOWS = 10
 THIN_BELOW = 3
 STATISTICAL_MIN_WORDS = 150
@@ -186,6 +187,13 @@ class _Doc:
             self.sent_len[s] = self.sent_len.get(s, 0) + 1
             self.para_len[p] = self.para_len.get(p, 0) + 1
 
+    def _body_paragraphs(self, paras: Set[int]) -> List[int]:
+        # A greeting or sign-off line ("Hi Rosa," / "Best, Sam") is a paragraph of a few words; left
+        # in, it pulls every email's paragraph length down and the hint asks for padding.
+        lengths = [self.para_len[p] for p in paras]
+        body = [n for n in lengths if n >= MIN_PARAGRAPH_WORDS]
+        return body or lengths
+
     def windows(self) -> List[Dict[str, Optional[float]]]:
         n = len(self.starts)
         out: List[Dict[str, Optional[float]]] = []
@@ -199,7 +207,7 @@ class _Doc:
                 # A sentence or paragraph the window cuts still counts at its full length, so the
                 # cut doesn't drag every window's measure down.
                 "sentence_length": statistics.mean(self.sent_len[s] for s in sents),
-                "paragraph_length": statistics.mean(self.para_len[p] for p in paras),
+                "paragraph_length": statistics.mean(self._body_paragraphs(paras)),
                 "contraction_rate": contracted / (contracted + expanded) if contracted + expanded else None,
             }
             for name, rx in PUNCT.items():

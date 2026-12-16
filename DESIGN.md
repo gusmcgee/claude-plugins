@@ -122,7 +122,7 @@ Every tunable number lives here; other sections refer to rows by name. Start her
 | Sample excerpt | at most 800 words of any one sample loaded into the main context (the setup subagents read samples whole) |
 | Judge excerpt | at most 800 words of the draft per lineup |
 | Style ranges | 10th-90th percentile over windows |
-| Style windows | 150-word sliding windows, step 75 |
+| Style windows | 150-word sliding windows, step 75; paragraph length leaves out paragraphs under 4 words (greetings, sign-offs) |
 | Statistical style check | drafts ≥ 150 words only |
 | Contraction habit | "dominant" if ≥ 70% one way, over at least 5 places a contraction could go |
 | Refine judging | refine judges only when the skill rewrote at least 15% of the words, or the request asks to make the whole text sound less generated |
@@ -146,7 +146,7 @@ Every tunable number lives here; other sections refer to rows by name. Start her
 | Learn match | after cleaning, the pasted text is at least 20 words and at least 40% of the shorter text's word 3-grams appear in the other (so trimmed and expanded finals both match) |
 | Setup guidance | 3-5 pieces for each kind of writing (genre and register) the person most wants covered; about 500 words each for long-form kinds |
 | Sample queue | 3 kept refine originals: offer to run adding samples instead of keeping more |
-| Setup intake | at most 40 files or 30,000 words per setup or add-samples run, most recent first; step 8 reads at most this much of the corpus too (originals of the presets and registers being rebuilt first, new samples first among them, then the most recent) |
+| Setup intake | at most 100 files or 30,000 words per setup or add-samples run, most recent first; step 8 reads at most this much of the corpus too (originals of the presets and registers being rebuilt first, new samples first among them, then the most recent) |
 
 ## Install and platform
 
@@ -303,14 +303,14 @@ One file per sample, `samples/<id>.md`: YAML front matter with the tags, the tex
 
 Derived at setup: group original samples into **cells** by (`genre`, `register`); a cell below the
 preset merge threshold joins its **nearest preset** (one owning a cell of the same genre, else the
-one sharing the most tags); the person confirms or renames the result. `presets.md` gives each
-preset a stable id, a name, the cells it owns (`email/neutral`, `email/formal`), a sign-off (closing
-plus the name signed, e.g. "Thanks, G"), **structure notes** ("signs off with first name only") and
-any learned length target. Every cell in use belongs to exactly one preset, so every original
-belongs to exactly one; presets overlap only when a request blends them (see D5). A preset is the
-unit of coverage. Audience never splits a preset; D5 prefers same-audience samples inside it.
-Register and audience stay fixed lists because rules depend on them (the fast path, register pools,
-style ranges).
+one sharing the most tags); the person confirms, renames or moves a merged kind of writing to
+another preset. `presets.md` gives each preset a stable id, a name, the cells it owns
+(`email/neutral`, `email/formal`), a sign-off (closing plus the name signed, e.g. "Thanks, G"),
+**structure notes** ("signs off with first name only") and any learned length target. Every cell in
+use belongs to exactly one preset, so every original belongs to exactly one; presets overlap only
+when a request blends them (see D5). A preset is the unit of coverage. Audience never splits a
+preset; D5 prefers same-audience samples inside it. Register and audience stay fixed lists because
+rules depend on them (the fast path, register pools, style ranges).
 
 **Register pools.** Each register's originals, across all presets, also form a pool with its own
 traits and style ranges. A pool supplies voice where a preset can't: for a thin preset, and for a
@@ -438,7 +438,9 @@ asks or hands over writing.
    register) as a grouped summary ("14 emails to your manager, formal, from Gmail"), with only the
    samples the subagent is unsure of, or that conflict with what the person said, listed one by one,
    and corrects it in a single pass; the other tags are computed or inferred silently.
-5. **Derive presets** and have the person confirm them, with each preset's name and sign-off.
+5. **Derive presets** and have the person confirm them, with each preset's name and sign-off, and
+   each kind of writing that joined a bigger preset for having too few samples, with what it takes
+   from it, so they can move it.
 6. **Self-test the judge** (see "Judge isolation").
 7. **Build negative controls.**
 8. **Write voice.md** from a separate subagent read (see the setup intake), recording only where
@@ -627,13 +629,14 @@ Write so the text doesn't read as generated (the tell catalog), then check it wi
 result; the main model never reads raw judge transcripts. It reads and updates the piece's state
 file (see "Pieces"), so caps hold across rounds, revisions and sessions.
 
-**Refusal list.** Reject any fix that invents an account of the person's actions; adds a fact,
-time, number or detail not in the request, the sources or the D4 answers; removes a citation,
-concession or required element; narrows a claim just to dodge a pattern; makes the person hedgier
-or more deferential than they write; is more ornate than the line it replaces; or removes a shared
-tell `voice.md` marks as the person's. A fix whose problem is a missing specific ("vague: 'the
-issue'") isn't applied: the first one becomes a note after the draft naming the detail that would
-help.
+**Refusal list.** Reject any fix that invents an account of the person's actions; adds a fact, time,
+number or detail not in the request, the sources or the D4 answers; removes a citation, concession
+or required element; narrows a claim just to dodge a pattern; makes the person hedgier or more
+deferential than they write; is more ornate than the line it replaces; removes a shared tell
+`voice.md` marks as the person's; or leaves the draft with no use of another trait `voice.md` lists
+for the piece's voice source (counting the round's other kept fixes), since the judge sometimes
+flags the person's own habits. A fix whose problem is a missing specific ("vague: 'the issue'")
+isn't applied: the first one becomes a note after the draft naming the detail that would help.
 
 ### Lineup
 
@@ -1067,9 +1070,10 @@ ways:
   Docs or PDF writing as plain text. The skill reads no links: a link given as a source or as
   material to respond to gets a request to paste its text, or after "just write it" is listed as
   unsourced.
-- **No preset changes after setup.** Step 5 still allows renames and genre relabels; a later request
-  to change presets gets one line saying it isn't available yet. Adding samples adds a preset only
-  for a genre no preset owns; a genre that already joined a preset stays there.
+- **No preset changes after setup.** Step 5 still allows renames, genre relabels and moving a merged
+  genre; a later request to change presets gets one line saying it isn't available yet. Adding
+  samples adds a preset only for a genre no preset owns; a genre that already joined a preset stays
+  there.
 
 **v2.** Learning from finals (observations, promotion, structural keys, length learning,
 consolidation, the charset relaxation prompt, the new-genre note), designed against the finals v1

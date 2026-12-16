@@ -3,6 +3,7 @@ import unittest
 from typing import Any, Dict, List, Optional
 
 from tests.support.harness import GWTestCase
+from tests.support.sample_fixtures import prose
 from gooder import frontmatter, style, textutil
 
 # Made-up text. GARDEN is exactly 75 words, so every 150-word window over repeated GARDEN paragraphs
@@ -379,6 +380,17 @@ class StyleGuardTest(GWTestCase):
         self.assert_error(self.run_script("style_guard.py", "fixes", "--profile", str(self.profile),
                                           "--text", str(path), "--source", "essay", "--fixes", str(bad)),
                           "invalid-file")
+
+
+class ParagraphLengthTest(unittest.TestCase):
+    def test_greeting_and_sign_off_lines_dont_count(self) -> None:
+        body = "\n\n".join(" ".join(prose(60, seed).split()) for seed in range(1, 4))
+        email = f"Hi Rosa,\n\n{body}\n\nBest,\nSam\n"
+        self.assertEqual(style.draft_features(email)["paragraph_length"], 60)
+
+    def test_a_window_of_only_short_paragraphs_still_counts_them(self) -> None:
+        lines = "\n\n".join("Sounds good." if i % 2 else "See you then." for i in range(60))
+        self.assertEqual(style.draft_features(lines)["paragraph_length"], 2.5)
 
 
 class MeasureTest(unittest.TestCase):

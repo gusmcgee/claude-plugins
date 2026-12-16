@@ -386,6 +386,32 @@ class CleanCliTest(GWTestCase):
         self.assertEqual(data["words_before"], word_count(src.read_text(encoding="utf-8")))
         self.assertEqual(data["words_after"], word_count(f"{BODY}\n\n{SIGNOFF}"))
 
+    def test_in_place_refuses_files_outside_staging(self) -> None:
+        mine = self.project / "letter.txt"
+        mine.write_text(f"{BODY}\n\n-- \nRuth\n", encoding="utf-8")
+        self.assert_error(self.run_script("clean_sample.py", "--in-place", str(mine)), "refused")
+        self.assertEqual(mine.read_text(encoding="utf-8"), f"{BODY}\n\n-- \nRuth\n")
+
+    def test_in_place_writes_nothing_when_one_file_fails(self) -> None:
+        good = self.root / ".intake" / "run" / "good.txt"
+        good.parent.mkdir(parents=True)
+        good.write_text(f"{BODY}\n\n-- \nRuth\n", encoding="utf-8")
+        bad = good.parent / "bad.txt"
+        bad.write_bytes(b"\xff\xfe\x00")
+        self.assert_error(self.run_script("clean_sample.py", "--in-place", str(good), str(bad)), "invalid-file")
+        self.assertEqual(good.read_text(encoding="utf-8"), f"{BODY}\n\n-- \nRuth\n")
+
+    def test_in_place_cleans_every_file_in_one_call(self) -> None:
+        staged = self.root / "profile" / ".intake" / "run-1" / "files"
+        a = self.write("a.txt", f"{BODY}\n\n{SIGNOFF}\n\n-- \nRuth Adler\n555-201-3344\n", base=staged)
+        b = self.write("b.txt", f"{BODY}\n", base=staged)
+        data = self.assert_ok(self.run_script("clean_sample.py", "--in-place", str(a), str(b)))
+        self.assertEqual([f["path"] for f in data["files"]], [str(a.absolute()), str(b.absolute())])
+        self.assertEqual(data["files"][0]["removed"], {"quoted": 0, "forwarded": 0, "signature": 1})
+        self.assertEqual(a.read_text(encoding="utf-8"), f"{BODY}\n\n{SIGNOFF}\n")
+        self.assertEqual(b.read_text(encoding="utf-8"), f"{BODY}\n")
+        self.assertEqual(self.run_script("clean_sample.py", "--in-place", str(a), "--out", str(b)).code, 2)
+
     def test_without_out_writes_a_fresh_scratch_file(self) -> None:
         src = self.write("in.txt", f"{BODY}\n\n{SIGNOFF}\n")
         first = self.assert_ok(self.run_script("clean_sample.py", "--in", str(src)))

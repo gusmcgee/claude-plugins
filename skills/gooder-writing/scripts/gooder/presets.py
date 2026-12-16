@@ -89,7 +89,7 @@ def derive(profile: Path, args: argparse.Namespace) -> None:
     presets: Dict[str, Dict[str, Any]] = {}
     for p in load_presets(profile):
         presets[p["id"]] = {"id": p["id"], "name": p["name"], "cells": list(p["cells"]), "new": False,
-                            "new_cells": []}
+                            "new_cells": [], "folded": []}
     owned = {c for p in presets.values() for c in p["cells"]}
     unowned = sorted((g for g in groups if g not in owned), key=lambda g: (-len(groups[g]), g))
     big = [g for g in unowned if len(groups[g]) >= MERGE_BELOW]
@@ -98,19 +98,22 @@ def derive(profile: Path, args: argparse.Namespace) -> None:
     founders = big if (big or presets) else small[:1]
     for g in founders:
         pid = _slug(g, set(presets))
-        presets[pid] = {"id": pid, "name": g[:1].upper() + g[1:], "cells": [g], "new": True, "new_cells": [g]}
+        presets[pid] = {"id": pid, "name": g[:1].upper() + g[1:], "cells": [g], "new": True, "new_cells": [g],
+                         "folded": []}
     for g in small:
         if g in founders:
             continue
         target = _nearest(g, presets, groups)
         presets[target]["cells"].append(g)
         presets[target]["new_cells"].append(g)
+        presets[target]["folded"].append(g)
     out: List[Dict[str, Any]] = []
     for p in presets.values():
         members = _members(p["cells"], groups)
         out.append({"id": p["id"], "name": p["name"], "cells": p["cells"], "originals": len(members),
                     "thin": len(members) < THIN_BELOW, "registers": _registers(members),
-                    "observed_signoffs": _observed_signoffs(members), "new": p["new"], "new_cells": p["new_cells"]})
+                    "observed_signoffs": _observed_signoffs(members), "new": p["new"], "new_cells": p["new_cells"],
+                    "folded": p["folded"]})
     emit({"presets": out})
 
 

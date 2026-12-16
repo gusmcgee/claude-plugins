@@ -197,8 +197,9 @@ imitation, to the person and to the judge.
    already theirs. A hit in text the person wrote stays and is listed after the draft.
 5. **Length.** When the person gave a length (D5 step 4 counts `pick`'s `length`), the last `check`
    must show `words` within about 10% of it; if the text changed since, run `check` again. Fix the
-   length now, with pairs: the judge has to see the length you ship, and nothing changes after the
-   last judgment.
+   length now, with pairs (growing a short draft spends more words on the facts already there and
+   adds no claim of its own): the judge has to see the length you ship, and nothing changes after
+   the last judgment.
 6. **Charset gate** on the working copy (SKILL.md).
 7. **Save:** `state.py version save --piece P`. Read `version` and `path` (the clean copy). The
    first save sets the piece's tier. `state.py version show V` prints a version's text to show.
@@ -276,9 +277,11 @@ stated rule's scope, the keep or full-queue offer (below), a self-test failure.
 - **May still read as generated** only when the shipped version's gap is above 25: the `gap` of the
   result that judged `best_version` (`state.py piece show P` lists every round). A near miss is
   within the checker's noise, so say nothing below that. This 25 is the threshold everywhere the
-  generated note comes up. Say: "Parts of this may still read as machine-written: <where>.
-  Rewording those in your own words would help." <where> names, in plain words, the spots that
-  judgment's `fixes` point to ("the opening line and the last paragraph").
+  generated note comes up. Say: "Parts of this may still read as machine-written: <where>. Rewording
+  those in your own words would help." <where> names, in plain words, the spots that judgment's
+  `fixes` point to ("the opening line and the last paragraph"), leaving out any spot the refusal
+  list would protect (the person's own trait or shared tell), whether or not a round was left to
+  apply its fix; with none left, leave the note out.
 - **Not checked**, with the one-line reason from D7. A refine edit too light to judge needs no note.
 - **The learning note**, off the fast path, once ever: unless `state.py offers check --kind
   learn-note --scope profile` returns `"shown": true`, say that pasting back what they sent, or

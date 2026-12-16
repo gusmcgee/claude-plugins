@@ -184,7 +184,8 @@ lift still wins, as in `voice.md` precedence. Entries that never win for any req
 
 `ranges` maps `sentence_length`, `paragraph_length`, `contraction_rate` and `punct_per_1000.<mark>`
 to `[p10, p90]`, or is `null` when there are fewer than 10 windows; a single feature is null when
-fewer than 10 windows measure it (`contraction_rate` needs a contractible spot). Marks are named:
+fewer than 10 windows measure it (`contraction_rate` needs a contractible spot). `paragraph_length`
+leaves out paragraphs under 4 words (greetings, sign-offs) unless a window has no longer one. Marks are named:
 `period`, `comma`, `semicolon`, `colon`, `question`, `exclamation`, `parenthesis`, `quote`,
 `em_dash`, `en_dash`, `spaced_hyphen`, `ellipsis`, `slash`, `ampersand`. `vocab` has `fillers`,
 `intensifiers`, `hedges` and `punct` (mark names), each a sorted list. `contraction_habit` is
@@ -294,14 +295,14 @@ dropped or skipped (a skipped one's reason says so).
 | `setup checkpoint` | `--step N [--data FILE]` | `{"step": N}`, writes `.setup-state` and commits; N is 0-11 |
 | `setup finish` | | `{}`; deletes `.setup-state` and `.intake/`, and commits |
 | `setup status` | | `{"setup": {"step", "run", "data"}}`, what `.setup-state` holds, or `{"setup": null}` when setup isn't running |
-| `setup collect` | `--folder DIR [--max-files 40 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake"\|"rejected", "reason", "path"}]}`; `path` is the staged text for `ok` files, else null |
+| `setup collect` | `--folder DIR [--max-files 100 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake"\|"rejected", "reason", "path"}]}`; `path` is the staged text for `ok` files, else null |
 | `samples print` | `--run ID \| --ids a,b [--page N]` | *text*: samples in data blocks framed as `pick` frames them (`=== SAMPLE <id or "name"> [<code>] BEGIN: ... ===` to `=== SAMPLE <id or "name"> [<code>] END ===`, a fresh random code per call, a sample too long for one page split into parts), paged under 25,000 characters, last line `[page N of M]` |
 | `samples add` | `--run ID --tags FILE` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after cleaning; label hints are likely-duplicate genre labels |
 | `samples labels` | | `{"genres": [labels]}` from samples, index, voice qualifiers |
 | `samples info ID` | | `{"id", "tags": {...}, "why", "path"}` |
 | `samples list` | | `{"samples": [{"id", ...front matter, "refine_only": bool, "words": n}]}` by id, no bodies |
 | `negatives show` | `[--id shared]` | *text*: first line JSON `{"ok": true, ...front matter, "words": n}`, then the text in one data block framed as `samples print` frames it, described as model-written text; `not-found` when missing |
-| `presets derive` | | `{"presets": [{"id", "name", "cells", "originals": n, "thin", "registers", "observed_signoffs": {register: text}, "new": bool, "new_cells"}]}`; keeps existing presets and adds unowned cells |
+| `presets derive` | | `{"presets": [{"id", "name", "cells", "originals": n, "thin", "registers", "observed_signoffs": {register: text}, "new": bool, "new_cells", "folded"}]}`; keeps existing presets and adds unowned cells; `folded` lists the new cells that joined because they had too few originals for a preset of their own |
 | `presets write` | `--file FILE` (JSON list of `presets.md` entries) | `{"presets": [ids]}`; validates every cell has one owner (`invalid-file`) and refuses a preset under the merge threshold unless it is the only one (`refused`); an omitted `signoffs`, `structure` or `length_target` keeps the current value; sign-offs only for registers the preset has originals in; after setup, existing presets may only gain unowned cells and new presets may be added (`refused` otherwise); no commit |
 | `presets show` | | *text* |
 | `voice show` | `[--preset ID] [--no-derived]` | *text*: base voice plus the preset's section, each derived trait marked with how many samples show it ("seen in N samples"); `--no-derived` leaves out derived entries (stated and learned only) |
@@ -440,9 +441,11 @@ The audit schema is `{"claims": [{"claim", "source", "supported", "note"}]}`. Th
 
 | Script | Usage | Prints |
 |---|---|---|
+| `charset_guard.py` | `--profile DIR --each FILE...` | `{"files": [{"path", ...}]}`, each entry the single-file output below for that file, with no original or quoted sources |
 | `charset_guard.py` | `--profile DIR [--original FILE] [--quoted-source FILE]... TEXT_FILE` | `{"pass": bool, "banned": [{"char", "codepoint", "line", "col", "sentence", "person_authored": bool}], "warned": n}`; uses the template's rules when the profile has no `charset.json` |
 | `scan_injection.py` | `FILE ...` | `{"flags": [{"file", "offset", "length", "level": "high"\|"low", "kind", "excerpt"}]}`; `excerpt` at most 80 characters |
 | `clean_sample.py` | `--in FILE [--out FILE]` | `{"out": path, "removed": {"quoted": n, "forwarded": n, "signature": n}, "words_before": n, "words_after": n}` |
+| `clean_sample.py` | `--in-place FILE...` | `{"files": [{"path", "removed", "words_before", "words_after"}]}`, each file cleaned and rewritten where it is |
 | `style_guard.py compute` | `--profile DIR` | `{"presets": [ids], "windows": {id: n}}`; writes `style.json`, keeping `avoid` |
 | `style_guard.py check` | `--profile DIR --text FILE --source ID [--genre G --audience A --register R] [--preset ID]` | `{"words": n, "hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
 | `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE [--genre G --audience A --register R] [--preset ID] [--piece P]` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |
@@ -477,6 +480,9 @@ whole instruction. Low flags inside a high span are dropped.
 header block on top) or a raw `.eml`, decoded strictly by `gooder.eml` as setup's intake does (an
 undecodable body is `invalid-file`); headers are dropped and `words_before` counts the body. `--out` is written through `gooder.store` (atomic), UTF-8 with `\n` line endings; without `--out`
 the text goes to a fresh private file under `<scratch_root>/clean/`. `out` is the absolute path written.
+`--in-place` decodes each FILE the same way and rewrites it through `gooder.store`; every FILE must be
+under a `.intake/` folder or the scratch root (`refused` otherwise, so the person's own files are
+never rewritten), and nothing is written unless every file decodes.
 
 ## Tests
 

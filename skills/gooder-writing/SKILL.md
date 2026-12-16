@@ -36,8 +36,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/state.py" <command>
 bash "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/judge.sh" <mode> --profile "${user_config.profile_dir}" [options]
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/style_guard.py" <compute|check|fixes> --profile "${user_config.profile_dir}" [options]
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/charset_guard.py" --profile "${user_config.profile_dir}" [--original FILE] [--quoted-source FILE ...] TEXT_FILE
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/charset_guard.py" --profile "${user_config.profile_dir}" --each FILE ...
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/scan_injection.py" FILE ...
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/clean_sample.py" --in FILE [--out FILE]
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/clean_sample.py" --in-place FILE ...
 ```
 
 Elsewhere this file and the references write commands short (`state.py pick ...`) and leave out

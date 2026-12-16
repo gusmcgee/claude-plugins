@@ -40,6 +40,8 @@ class DeriveTest(PresetsTestCase):
         self.assertEqual(email["name"], "Email")
         self.assertTrue(email["new"])
         self.assertEqual(presets["message"]["cells"], ["message", "text"])
+        self.assertEqual((email["folded"], presets["message"]["folded"], presets["essay"]["folded"]),
+                         (["cover letter"], ["text"], []))
         self.assertEqual(presets["message"]["observed_signoffs"], {"casual": "x"})
         self.assertEqual((presets["essay"]["originals"], presets["essay"]["thin"]), (2, True))
 
@@ -49,6 +51,7 @@ class DeriveTest(PresetsTestCase):
         presets = self.derive()
         self.assertEqual(list(presets), ["email"])
         self.assertEqual((presets["email"]["cells"], presets["email"]["originals"]), (["email", "notes"], 2))
+        self.assertEqual(presets["email"]["folded"], ["notes"])
         self.assertTrue(presets["email"]["thin"])
 
     def test_no_originals(self) -> None:
@@ -67,6 +70,7 @@ class DeriveTest(PresetsTestCase):
         self.assertEqual(derived["work"]["name"], "Work email")
         self.assertFalse(derived["work"]["new"])
         self.assertEqual((derived["work"]["cells"], derived["work"]["new_cells"]), (["email", "memo"], ["memo"]))
+        self.assertEqual(derived["work"]["folded"], ["memo"])
         self.assertTrue(derived["post"]["new"])
 
     def test_nearest_counts_shared_tags(self) -> None:

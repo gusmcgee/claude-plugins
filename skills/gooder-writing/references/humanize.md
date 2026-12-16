@@ -37,6 +37,8 @@ Drop a fix that would:
 - make the person hedgier or more deferential than they write;
 - be more ornate than the line it replaces;
 - remove a shared tell (a tell catalog pattern `voice show` lists among the person's traits);
+- leave the draft with no use of another trait `voice show` lists for this piece's voice, counting
+  the round's other kept fixes (the judge sometimes flags the person's own habits as generated);
 - touch a `[placeholder]`.
 
 A fix whose problem is a missing specific (`vague: 'the issue'`) isn't applied. The first one
