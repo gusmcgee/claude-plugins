@@ -41,10 +41,11 @@ def add(profile: Path, entry: IndexEntry) -> Index:
 
 def prune(profile: Path, index: Index) -> List[str]:
     """Keep files for the last KEEP_PIECES pieces and for kept finals; fingerprint the rest."""
-    first_seen: dict[str, str] = {}
-    for e in index["entries"]:
-        first_seen.setdefault(e["piece_id"], e["created"])
-        first_seen[e["piece_id"]] = min(first_seen[e["piece_id"]], e["created"])
+    # Entries are appended in creation order, so position breaks ties between same-second timestamps.
+    first_seen: dict[str, tuple[str, int]] = {}
+    for pos, e in enumerate(index["entries"]):
+        if e["piece_id"] not in first_seen:
+            first_seen[e["piece_id"]] = (e["created"], pos)
     keep = set(sorted(first_seen, key=lambda p: first_seen[p], reverse=True)[:KEEP_PIECES])
     pruned: list[str] = []
     for e in index["entries"]:

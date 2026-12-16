@@ -43,6 +43,18 @@ class IndexTest(unittest.TestCase):
         assert latest is not None
         self.assertFalse(latest["pruned"])
 
+    def test_same_second_pieces_keep_the_newest(self) -> None:
+        for n in range(31):
+            rel = f"p{n}/v1.md"
+            store.write_text(self.profile, f"drafts/{rel}", "one two three four")
+            index.add(self.profile, entry(n, "2026-01-01T00:00:00Z", rel, text_hash("one two three four")))
+        idx = index.load(self.profile)
+        newest = index.find(idx, "p30-v1")
+        oldest = index.find(idx, "p0-v1")
+        assert newest is not None and oldest is not None
+        self.assertFalse(newest["pruned"])
+        self.assertTrue(oldest["pruned"])
+
     def test_final_survives_pruning(self) -> None:
         self.add_piece(0)
         idx = index.load(self.profile)
