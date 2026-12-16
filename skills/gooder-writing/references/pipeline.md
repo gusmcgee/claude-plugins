@@ -30,9 +30,9 @@ check budgets stay as they were.
 ## D1 Fast path
 
 Fast path: any commit message or code comment, at any length; otherwise text of 60 words or fewer
-(judged on the expected length) not addressed to someone senior to the person (`superior`) or the
-public (`public`). A landlord, boss, professor, client or an official counts as `superior`; a
-neighbor or classmate as `peer`.
+(judged on the expected length, estimated by eye: no command counts words here) not addressed to
+someone senior to the person (`superior`) or the public (`public`). A landlord, boss, professor,
+client or an official counts as `superior`; a neighbor or classmate as `peer`.
 
 On the fast path:
 
@@ -40,13 +40,15 @@ On the fast path:
    writing; with none, use a short plain one (`text`, `note`). Run `state.py presets show`. If a
    preset's cells include that genre, run `state.py voice show --preset <id>`; the sign-off is that
    preset's for the request's register (else its most common one), changed by any sign-off rule
-   `voice show` lists. If none does, run plain `state.py voice show`, use a sign-off only when a
-   sign-off rule there gives one, and add the low-confidence note (`pick` isn't run to say so).
+   `voice show` lists. If none does, run plain `state.py voice show` and use only its base voice
+   (preset sections there belong to other kinds of writing), use a sign-off only when a sign-off
+   rule there gives one, and add the low-confidence note (`pick` isn't run to say so).
    Don't run `pick`; load no samples. With no profile, skip this step.
 2. Do D2-D4 (asking only for missing facts), then draft with SKILL.md's always-on rules, the tell
    catalog and the voice notes, used as "Using the voice notes" says.
 3. Run `style_guard.py check --text - --source S --genre G --audience A --register R` with the
-   draft on stdin, where S is the covering preset's id, or `corpus` with no `--preset` when no
+   draft on stdin (register and audience values as D5 step 1 lists them), where S is the covering
+   preset's id, or `corpus` with no `--preset` when no
    preset covers the genre. Rewrite any sentence of yours listed in `avoid_hits`, and when the
    request gave a length, keep `words` within about 10% of it. With no profile or an unfinished
    setup, skip this step. Then the charset gate (SKILL.md).
@@ -88,8 +90,9 @@ the person wants out of it. Ask only what would change the draft.
 - What the samples imply about the person's situation isn't given (SKILL.md, rule 1). If the
   request says "the garden" and the samples are about a rooftop garden, the request still hasn't
   said rooftop. Ask when the missing fact would change the text; otherwise write around it.
-- Length, tone and format default to the preset and the genre's norms. Ask about length only for a
-  hard limit, and about purpose or audience only when two readings would give different drafts.
+- Length, tone and format default to the genre's norms (the preset refines them at D5). Ask about
+  length only for a hard limit, and about purpose or audience only when two readings would give
+  different drafts.
 - Ask conversationally: up to four short questions in one message, as plain prose for one or two
   and a short list for three or four. An answer that raises a new question gets a follow-up. Ask
   for a name only when the text needs it. Ask nothing when nothing is missing. Never ask about how
