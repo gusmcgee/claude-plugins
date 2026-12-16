@@ -39,6 +39,20 @@ no longer match their source. `--mark-stale` records that as a re-capture queue 
 so it shows up in `manifest.py pending` instead of depending on someone remembering. Re-capture
 each, then `manifest.py status ID captured --version NEW_TOKEN` to clear it.
 
+`diff` also lists tracked ids **missing** from the enumeration. Check each at the source:
+- **Renamed or moved** (one missing id plus one new one, same content): record the new id captured
+  with the same `--file` and its `--version` (moving any `--also` docs to it), mark the old one
+  `status OLD skip --no-also --notes "renamed to NEW"`, and update the doc's `id:`/`source:` frontmatter, its `sources/SOURCES.md` row and the
+  original's path in `sources/`.
+- **Edited under `hash` ids** (same symptom, but the content changed): re-convert the doc, record
+  the new id, skip the old one with `--notes "replaced by NEW"`, and re-read the connections
+  citing it yourself.
+- **Withdrawn or deleted:** `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`.
+  Keep the original, add `withdrawn: YYYY-MM-DD` to the doc's frontmatter and a line atop its
+  summary, start its `covers:` with "Withdrawn:", add a Known gaps line, re-read the connections
+  citing it, then `manifest.py reviewed ID`.
+- **Pending and gone** (never captured): `manifest.py status ID skip --notes "gone before capture"`.
+
 ## Step 3 — Resolve each new item to its real content
 TODO: how listings map to actual artifacts for this source (redirects, landing pages, attachment
 URLs, record → file). Note format-specific gotchas as you hit them. Always capture the awkward ones
@@ -54,13 +68,15 @@ TODO: extraction method per format, and the chunking approach for documents that
 - Mark it captured, **with the version token you captured at**:
   `python3 tools/manifest.py status ID captured --file path/to/file.md --version TOKEN`
   (new id also needs `--name --type --category`; one source with several derived docs names the
-  rest with `--also`; non-content gets `status ID skip --notes "why"`).
+  rest with `--also`, and `--no-also` drops ones a re-capture removed; non-content gets
+  `status ID skip --notes "why"`).
 
 Triage **every** id from Step 2. An untriaged id is an invisible gap.
 
 ## Step 6 — Update the indexes (ALWAYS)
 - Write each new document's `covers:` frontmatter, then `python3 tools/kb_index.py --apply` to
-  regenerate the index tables. Never hand-edit a row — edit the document.
+  regenerate the index tables (if it refuses over an `unparsed-row` or `unread-column`, fix that
+  row first). Never hand-edit a row — edit the document.
 - Refresh the known-gaps headline items. Bump the *Last full sweep* date only after a full
   Steps 1–8 sweep, not for a single added item.
 - Reconcile both gap lists (that section and the manifest's `known_upcoming`) against what this
@@ -74,8 +90,8 @@ Scan the new material against what's captured; record each real relationship as
 `connections/<slug>.md` + a row in `connections/CONNECTIONS.md` + a spine line in `CLAUDE.md` once
 three or more connections share a theme. Connections go only in KB-native files.
 
-If this sweep re-captured a changed source, re-read every connection that cites it
-(`grep -l <doc-name> connections/*.md`). Check the claim, not just the links; fix or delete what
+If this sweep re-captured a changed source, re-read every connection that cites it (`grep -l` over
+`connections/` for its filename and the short name the prose uses for it). Check the claim, not just the links; fix or delete what
 no longer holds, then `python3 tools/manifest.py reviewed ID`.
 
 ## Step 8 — Verify & report

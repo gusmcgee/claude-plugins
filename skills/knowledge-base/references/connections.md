@@ -48,7 +48,8 @@ Conventions:
 - Relative Markdown links with `#anchor` to **both endpoints, at section granularity**. Not
   wiki-links, not bare filenames — anchors are what make the link checkable and the citation
   precise.
-- Connector glyph signals the type at a glance: `↔` relates, `→` builds-on/example-of, `✗` contrasts.
+- Connector glyph signals the type at a glance: `↔` relates, `→` builds-on/example-of, `✗` contrasts,
+  `≠` contradicts.
 - Title states the *claim*, not the topic. "Two different sets of four — don't conflate them"
   beats "Fours."
 - After editing, run `python3 tools/kb_audit.py`. It runs the link check and also catches a

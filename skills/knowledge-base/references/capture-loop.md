@@ -136,7 +136,9 @@ still resolve are not evidence the claim still holds: a `contrasts` built on a d
 source has since dropped goes on asserting itself, and nothing mechanical catches it because
 nothing is broken. Re-capturing an already-captured id (a new `--file` or `--version`) stamps it, so `kb_audit.py` reports
 `connection-decay` for every connection citing that doc until `manifest.py reviewed ID` says they
-were re-read. `grep -l <doc-name> connections/*.md` is the whole procedure.
+were re-read. Find them with `grep -l` over `connections/` for the doc's filename *and* the short
+name the prose uses for it (a connection can mention "Reg 12-101(a)" without linking the file),
+and update each one's "why it matters" row in `CONNECTIONS.md` if the claim changed.
 
 ## 8. Verify and report
 
@@ -166,13 +168,24 @@ source before acting:
 
 - **Renamed or moved:** it shows up as one missing id plus one new one. Record the new id as
   captured with the same `--file` and the new `--version`, then mark the old id
-  `status OLD skip --notes "renamed to NEW"`.
+  `status OLD skip --notes "renamed to NEW"` (if it had `--also` docs, give them to the new id and
+  clear the old one's with `--no-also`). Update the derived doc's `id:` and `source:`
+  frontmatter and its `sources/SOURCES.md` row, and move the original in `sources/` to the new
+  path rather than keeping two copies.
+- **Edited, under `hash` ids:** the edit changed the id, so it also shows up as one missing id plus
+  one new one, but the content moved. Re-convert the derived doc, record the new id as captured with
+  its `--file` and `--version`, mark the old id `status OLD skip --notes "replaced by NEW"`, and
+  re-read the connections citing the doc yourself, since nothing stamps a brand-new id.
 - **Withdrawn, repealed or deleted:** keep it `captured` and run
   `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`, which stops `diff` from
   listing it again. Keep the original in `sources/`, add `withdrawn: YYYY-MM-DD` to the derived
-  doc's frontmatter with one line saying so at the top of its summary, add a line to the map's
-  **Known gaps**, and re-read every connection that cites it, since answers built on it are now
-  answers about something that no longer stands.
+  doc's frontmatter with one line saying so at the top of its summary, start its `covers:` with
+  "Withdrawn:" so the index row says so too, add a line to the map's **Known gaps**, and re-read
+  every connection that cites it, since answers built on it are now answers about something that
+  no longer stands. `--withdrawn` stamps it like a re-capture, so `connection-decay` holds you to
+  that until `manifest.py reviewed ID`.
+- **Gone before it was ever captured** (a `pending` id): `manifest.py status ID skip --notes "gone
+  from the source before capture"`.
 
 ## Re-checking for *changed* sources
 

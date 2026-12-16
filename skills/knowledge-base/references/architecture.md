@@ -5,7 +5,7 @@ directory tree, it's that each layer has a different rule about who may edit it.
 
 ```
  sources/      L1  IMMUTABLE     originals, exactly as received + manifest + canonical URLs
- <content>/    L2  REGENERABLE   clean Markdown converted from L1 — one file per source doc
+ <content>/    L2  REGENERABLE   clean Markdown converted from L1 — usually one file per source doc
  connections/  L3  KB-NATIVE     reasoning built across L2 — the part that isn't in any source
  my-work/      L4  THE USER'S    outputs written using L1–L3; never mixed into them
  templates/    --  conventions   the document + connection templates this KB files to
@@ -35,7 +35,8 @@ reproducible from L1 — the irreplaceable material is in L3.
 
 ## L2 — derived content (regenerable)
 
-One clean Markdown file per source document, following a fixed template
+Usually one clean Markdown file per source document (a long source can split into several, all
+claimed in the manifest), following a fixed template
 (`templates/TEMPLATE-document.md`): YAML frontmatter → summary/key-points → terminology → body →
 open questions → references. Subdivide by *kind* of material, not by topic:
 
@@ -117,8 +118,10 @@ map**:
 ```
 
 `map_file` is not the index — it's the file the facts section, the verification log, the spine and
-the sweep date are checked in. Re-pointing it at a folder's `INDEX.md` silently switches those four checks
-off: they look for sections that file doesn't have, find nothing, and pass. A declared `INDEX.md`
+the sweep date are checked in. Re-pointing it at a folder's `INDEX.md` sends those checks to the wrong file:
+the facts and verification-log checks find nothing there and pass, the sweep-date and spine
+checks complain about sections an index never has, and `CLAUDE.md`'s own TODOs stop being
+checked. A declared `INDEX.md`
 lives inside a content folder, but the scripts know it's an index, not a document to capture.
 Create each one with its `## Index` heading and table header before the first `--apply`. Then
 replace `CLAUDE.md`'s old `## Index` section, banner and rows, with a short hand-written

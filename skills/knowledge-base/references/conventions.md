@@ -6,7 +6,9 @@
 - Filenames mirror the source's own ordering scheme (unit numbers, dates, docket numbers). If the
   source has no ordering, use `YYYY-MM-author-topic`.
 - Slugs are stable. Renaming a file breaks every connection pointing at it — if you must rename,
-  re-run `kb_audit.py` and fix the fallout in the same commit.
+  point the manifest at the new path (`manifest.py status ID captured --file NEW`), re-run
+  `kb_audit.py` and fix the fallout in the same commit. The new `--file` stamps a re-capture; once
+  the links are fixed, `manifest.py reviewed ID` clears it, since the content didn't change.
 
 ## Frontmatter
 
@@ -129,7 +131,8 @@ These are the failure modes that actually kill knowledge bases, in order of how 
    parentheses: *(KB-native: user decision)*.
 
 12. **Copied tools rot.** Each KB owns copies of these scripts, which is what makes it portable and
-   what makes it go stale. `python3 tools/kb_sync.py` reports the drift; `--apply` refreshes. Given no
+   what makes it go stale. `python3 tools/kb_sync.py` reports the drift; `--apply` refreshes. Pass
+   `--skill-dir` with the installed skill's folder unless the KB vendors the skill. Given no
    `--skill-dir`, it resolves the skill **vendored-first** — `<kb-root>/.claude/skills/knowledge-base/`, then
    `$KB_SKILL_DIR`, then `~/.claude/skills/`, then the plugin install — so a cloned KB upgrades from the copy that travels with
    it rather than from an install the cloner doesn't have.
@@ -170,7 +173,9 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 | `links` | dead links and anchors, such as a rename's fallout (see Naming) |
 
 Run it at the end of every sweep, and before telling the user the KB is current. Configure it per
-project through `manifest.json`'s `audit` object: `content_dirs`, `ignore` (KB-native files living
+project through `manifest.json`'s `audit` object: `content_dirs` (left out, every top-level folder
+except the layer folders counts, so a folder you add later is picked up; if a KB lists them, add the
+new folder to the list), `ignore` (KB-native files living
 inside a content folder), `map_file`, `indexes`, `max_age` (days before a sweep or gap entry is
 stale, default 30), and `skip_dirs` (folder *names* the link check skips, matched anywhere in the
 path; originals in `sources/` are skipped already, since their links can't be fixed).

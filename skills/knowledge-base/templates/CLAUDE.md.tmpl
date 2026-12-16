@@ -78,7 +78,8 @@ for that one item, and leave the sweep date alone. In short:
 2. Convert to clean Markdown in the right folder, following the document template (frontmatter →
    summary → key points → terminology → body → open questions → references), with a kebab-case
    filename mirroring the source's own ordering, and add its `sources/SOURCES.md` row.
-3. Write its `covers:` frontmatter and mark it captured in the manifest with its version token.
+3. Write its `covers:` frontmatter and mark it captured in the manifest with its version token
+   (a brand-new id also needs `--name`, `--type` and `--category`).
 4. Run `python3 tools/kb_index.py --apply` (never hand-edit a row), reconcile the known gaps and
    project facts, and sweep for connections. If it replaced an earlier capture, re-read the
    connections citing it, then `python3 tools/manifest.py reviewed ID`.

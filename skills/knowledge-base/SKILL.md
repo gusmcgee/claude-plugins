@@ -63,7 +63,7 @@ examples, not a command list.
 | "where did this come from?", "is this still accurate?" | The doc's frontmatter + `sources/SOURCES.md` row: original, canonical URL, capture date, access caveats |
 | "clean this up", "tidy the KB", "fix whatever's broken" | `kb_audit.py --strict`, then **fix the findings**, then re-run to prove it. Report what changed |
 | "that's wrong", "that's not what it says" | Open the file and check before conceding or defending. If the KB is wrong, fix the doc; if a conflation caused it, record a `contrasts` connection |
-| "this source is outdated / superseded" | Re-capture if you can reach it; otherwise note it in the manifest entry and flag every doc derived from it |
+| "this source is outdated / superseded" | Re-capture if you can reach it; if it's been withdrawn, follow *Removed sources* in `capture-loop.md` (`--withdrawn`, a `withdrawn:` line in each derived doc, a connection re-read) |
 | Working in a KB built a while ago | `python3 tools/kb_sync.py` if the KB vendors the skill at `.claude/skills/knowledge-base/`, else `python3 tools/kb_sync.py --skill-dir ${CLAUDE_SKILL_DIR}` so it compares against this skill, not some older install it finds first. Its copied tools drift from the skill silently; it reports the drift, and `--apply` refreshes them before you trust them |
 
 ## You run these, not the user
@@ -81,7 +81,7 @@ Run them **without being asked**, at these moments:
 | You're about to say the KB is current, complete, or clean | `kb_audit.py --strict` and `manifest.py pending` (a stale queue shows only there) — verify it, don't claim it |
 | Finishing any capture, however small | `kb_audit.py --strict`, and fix what it reports in the same pass |
 | After editing connections, indexes, or renaming a file | `kb_audit.py` (folds in the link check) |
-| First substantive turn in a KB you haven't touched this session | `kb_audit.py --quiet`, and `kb_sync.py` (see the row above for `--skill-dir`) if it's been a while |
+| First substantive turn in a KB you haven't touched this session | `kb_audit.py --quiet`, and `kb_sync.py` (see *Working in a KB built a while ago* above for `--skill-dir`) if it's been a while |
 | The user mentions material you haven't captured (without handing it over) | `manifest.py diff` / `import` — record it as pending before anything else |
 | Asked "what's left?" / "how far along are we?" | `manifest.py stats` and `pending` |
 
@@ -158,7 +158,7 @@ python3 tools/manifest.py stats                                          # the s
 
 `CATEGORY` is one of `manifest.json`'s `categories`; `import` doesn't check it, so pick from the
 list. `kb_scan.py` keeps only document-like extensions by default and prints how many it left out by
-extension;
+extension (dotfiles and the KB's own bookkeeping files are skipped quietly);
 re-run with `--all` if any of those are sources (`--ext` replaces the default list rather than
 adding to it).
 
