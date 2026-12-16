@@ -107,8 +107,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/kb_init.py <target-dir> \
 `--layout` is one of research, course, corpus, project, legal, intel, archive or custom. Optional
 flags: `--claim-types "What the vendor claims=vendors/;What we measured=measurements/"`,
 `--source-scheme drive|git|http|file|doi|api`, `--categories`, and `--folders notes,papers,data
---group-label phase` (for custom; on a preset layout it replaces the preset's folders and claim
-types). `--force` scaffolds over an existing `CLAUDE.md`, keeping a `.bak`.
+--group-label phase` (for custom; on a preset layout it replaces the preset's folders, claim
+types and `audit.native`). `--force` scaffolds over an existing `CLAUDE.md`, keeping a `.bak`.
 
 Three things are **elicited, not assumed** — they are what makes a KB about this material rather
 than the last one. Each has a per-layout preset, so the defaults are sane and the questions are

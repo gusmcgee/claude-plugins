@@ -86,15 +86,18 @@ Real piles are uneven. The calls the scripts can't make for you:
 - **HTML and wiki exports:** keep the main content, drop nav, banners, footers and scripts, and
   turn `[[wikilinks]]` and embeds into ordinary Markdown links.
 - **OCR'd or garbled text:** repair it and list each repair in the doc, so a reader can check it
-  against the original. An image-only page with nothing legible, or a binary nothing can read, is
-  skipped with a note and a Known gaps line, not guessed at.
+  against the original. Math extracts silently wrong even from born-digital PDFs (exponents and
+  sums flattened, a not-equals turned into equals), so check formulas against the rendered page
+  (`pdftoppm`). Read a scanned or handwritten page the same way when OCR fails; skip it, with a
+  Known gaps line, only if nothing is legible.
 - **Data, code and notebooks:** capture what they document or conclude (schema, quirks, stated
   findings), not their rows, and re-check a notebook's saved outputs against the data before
   citing them.
 - **A source with its own frontmatter:** keep the KB's fields and rename its clashing keys
   (`wiki_type:`).
-- **One file holding many dated entries** (a feed): one id per entry, versioned by the entry's own
-  date.
+- **One feed of dated entries** on the web: one id per entry, versioned by the entry's own date.
+  A local mbox or chat export stays one id per file, and its doc covers the entries. Resolve
+  user ids to names once, in one doc the others link to.
 
 ## 5. Convert and file
 
@@ -105,7 +108,8 @@ Real piles are uneven. The calls the scripts can't make for you:
   mirroring the source's own scheme. On a re-capture, replace the Body and re-check the sections you
   wrote (Summary, Key Points, `covers:`, misread fixes) against the new text rather than starting
   them over.
-- Add a row to `sources/SOURCES.md`: file, type, id, canonical URL, access caveats.
+- Add a row to `sources/SOURCES.md` for each derived doc: file, type, id, canonical URL, access
+  caveats.
 - Mark it in the manifest:
   ```bash
   python3 tools/manifest.py status ID captured --file path/to/file.md --version TOKEN
@@ -121,7 +125,9 @@ Step 6 doesn't date the sweep until there are none.
 **One source can yield several derived docs** — a long page split by topic, an appendix broken
 out. The manifest must claim all of them (`--file` plus `--also`), or the unclaimed ones become
 orphans that no sweep will ever re-check against their source. If a re-capture drops one,
-re-pass the rest with `--no-also --also ...`.
+re-pass the rest with `--no-also --also ...`. The reverse works too: several ids can claim one
+doc (each day of a chat channel), with the doc's `id:`/`version:` naming one and its Summary the
+rest.
 
 ## 6. Update the indexes — ALWAYS
 
@@ -194,8 +200,8 @@ source before acting:
   and `version:` frontmatter and its `sources/SOURCES.md` row, and move the original in `sources/`
   to the new path rather than keeping two copies.
 - **Renamed or moved, under `hash` ids:** `diff` lists it as MOVED when the item has a stored
-  path (`import` records one), and otherwise shows nothing. Either way, update the doc's `source:`, its `SOURCES.md` row and the original's
-  path in `sources/` by hand.
+  path (`import` or `--path` records one), and otherwise shows nothing. Either way, update the doc's `source:`, its `SOURCES.md` row and the original's
+  path in `sources/` by hand, then pass `--path NEW` so the next diff stops listing it.
 - **Edited, under `hash` ids:** also one missing id plus one new one, but the content changed.
   Re-convert the doc (new `id:`, `version:` and `SOURCES.md` Source id), record the new id as
   captured as above, mark the old one `status OLD skip --notes "replaced by NEW"`, and re-read the

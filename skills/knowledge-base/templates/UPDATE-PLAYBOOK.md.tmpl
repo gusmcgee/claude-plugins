@@ -49,7 +49,7 @@ each, then `manifest.py status ID captured --version NEW_TOKEN` to clear it.
   `sources/`.
 - **Renamed under `hash` ids** shows up as a MOVED line in `diff` (or nothing, for an item with no
   stored path): update the doc's
-  `source:`, its SOURCES.md row and the original's path by hand.
+  `source:`, its SOURCES.md row and the original's path by hand, then pass `--path NEW`.
 - **Edited under `hash` ids** (one missing id plus one new one, content changed): re-convert the
   doc (new `id:`/`version:` and SOURCES.md Source id), record the new id captured as above, skip
   the old one with `--notes "replaced by NEW"`, and re-read the connections citing it yourself.
@@ -72,7 +72,8 @@ TODO: extraction method per format, and the chunking approach for documents that
 - Original → `sources/`, untouched; a new version replaces the old one (for a pile on disk, mirror its relative path with `cp -p`).
   A re-capture replaces the doc's Body and re-checks the written sections rather than redoing them.
 - Clean Markdown → the right content folder, following the document template.
-- Add a row to `sources/SOURCES.md` (file, type, id, canonical URL, access caveats).
+- Add a row to `sources/SOURCES.md` for each derived doc (file, type, id, canonical URL, access
+  caveats).
 - Mark it captured, **with the version token you captured at**:
   `python3 tools/manifest.py status ID captured --file path/to/file.md --version TOKEN`
   (new id also needs `--name --type --category`; one source with several derived docs names the

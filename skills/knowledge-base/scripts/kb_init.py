@@ -18,7 +18,7 @@ after running this.
 
 Three things are elicited rather than baked in, because they are what makes a KB
 about *this* material and not the last one:
-  --layout         the content folders (presets below, or --folders for custom)
+  --layout         the content folders (a preset, or --folders for custom)
   --claim-types    the kinds of claim this corpus mixes, which conflating produces
                    confidently wrong answers; generated into CLAUDE.md as a rule.
                    "none" for a corpus that genuinely has one kind of claim.
@@ -97,6 +97,7 @@ CLAIM_TYPES: dict[str, list[tuple[str, str]]] = {
         ("What the regulation says", "`regulations/` — binding, but subordinate to statute"),
         ("What a court held", "`cases/` — holding vs. dicta, and note which"),
         ("What an agency says informally", "`regulations/` — guidance, persuasive not binding"),
+        ("What commentary argues", "`commentary/` — treatises, law reviews, CRS: persuasive at most"),
         ("What we argued or concluded", "`filings/`, `memos/` — our position, not authority"),
     ],
     "intel": [
@@ -166,10 +167,11 @@ LAYOUTS: dict[str, dict] = {
             "cases": "Decisions and orders, one file per case",
             "filings": "Briefs, motions, and correspondence",
             "memos": "Internal analysis written against the authorities",
+            "commentary": "Secondary sources: treatises, law reviews, CRS reports, explainers",
         },
         "native": ["memos"],
         "group_label": "matter",
-        "categories": ["statute", "regulation", "case", "filing", "internal", "admin"],
+        "categories": ["statute", "regulation", "case", "commentary", "filing", "internal", "admin"],
         "source_scheme": "http",
     },
     "intel": {
@@ -235,7 +237,7 @@ def claim_rule(claims: list[tuple[str, str]], declined: bool = False) -> str:
             "4. TODO: does this corpus mix *kinds* of claim (what an authority requires vs. what a",
             "   commentator argues vs. what you concluded)? If so, name them here and say which one",
             "   an answer is making — conflating two kinds is the failure this rule exists to stop.",
-            "   If it genuinely has one kind, say so and delete this line.",
+            "   If it genuinely has one kind, replace this rule with a line saying so.",
         ])
     lines = [
         "4. **Separate the kinds of claim, and label which one you're making.** This material mixes",
