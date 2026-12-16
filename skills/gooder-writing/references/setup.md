@@ -107,7 +107,9 @@ Then stop for the person, in one message:
   it ("a paragraph in garden-notes.txt is addressed to an AI"), and whether to keep the file;
 - a grouped summary of what only they know better than the text, like "14 emails to your manager,
   formal, from Gmail; 6 texts to friends, casual, from iMessage, no AI help";
-- one by one, only the files marked `unsure`, and any `skipped` with the reason;
+- one by one, only the `unsure` files whose answer would change which preset a file joins, a
+  sign-off or a character rule (keep your best guess for the rest without asking), and any
+  `skipped` with the reason;
 - `label_hints` as likely duplicates ("work email" looks like "email": same kind of writing?).
 
 They correct everything in a single pass. Apply the corrections (a dropped file gets `{"name": ...,
@@ -168,16 +170,18 @@ in all (`words`). Start the voice-notes subagent (see "Subagents") with those id
 > from that default: traits stable across all originals for base voice, and traits of each non-thin
 > preset's originals for that preset (thin presets get none). Add the shared tells: tell catalog
 > entries (from `state.py refs print pipeline`) the originals use at least as often as the negative
-> control, for each non-thin preset and for base voice, with key `tell:<number>` and the number in
-> the trait, like 'Uses "X, not Y" more than once (tell 3)'; record none without a negative control.
-> Each entry is `{"trait", "key", "evidence", "sources"}`: a trait in a few plain words about how
-> they write ("Opens with the ask, no greeting line"), never what they wrote about; `key` null
-> unless a tell; `evidence` the number of samples showing it; `sources` their ids. Character habits
-> don't go here. Run `state.py voice write-derived --file -` with `{"base": [...], "presets":
-> {"<id>": [...]}}` on stdin. Then write structure notes (short one-line notes, like "signs off with
-> first name only") for each preset this run covers, and run `state.py presets write --file -` with
-> every preset you were given on stdin as `{"id", "name", "cells"}` plus `"structure": [...]` where
-> you wrote notes (a field left out keeps its value). Return only the two commands' output.
+> control (per 1,000 words), for each non-thin preset and for base voice, with key `tell:<number>`
+> and the number in the trait, like 'Uses "X, not Y" more than once (tell 3)'; record none without a
+> negative control. Each entry is `{"trait", "key", "evidence", "sources"}`: a trait in a few plain
+> words about how they write ("Opens with the ask, no greeting line"), never what they wrote about
+> or believe, and with no pronoun for the person ("Admits mistakes plainly", not "Admits his");
+> `key` null unless a tell; `evidence` the number of samples showing it; `sources` their ids.
+> Character habits don't go here. Run `state.py voice write-derived --file -` with `{"base": [...],
+> "presets": {"<id>": [...]}}` on stdin. Then write structure notes (short one-line notes, like
+> "signs off with first name only") for each preset this run covers, and run `state.py presets write
+> --file -` with every preset you were given on stdin as `{"id", "name", "cells"}` plus
+> `"structure": [...]` where you wrote notes (a field left out keeps its value). Return only the two
+> commands' output.
 
 Checkpoint step 8.
 
