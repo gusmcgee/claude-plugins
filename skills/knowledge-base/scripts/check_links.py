@@ -32,7 +32,8 @@ from pathlib import Path
 
 # [text](target) — capture the target. Ignore images ![...] by requiring the
 # char before '[' not to be '!'.
-LINK_RE = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)]+)\)")
+# The target may be wrapped in <...> and followed by a "title", as CommonMark allows.
+LINK_RE = re.compile(r'''(?<!\!)\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+"[^"]*")?\s*\)''')
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 # inline code spans (`...`) hold format *examples*, not real links — skip them
 CODE_SPAN_RE = re.compile(r"`[^`]*`")

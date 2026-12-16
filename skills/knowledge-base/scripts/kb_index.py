@@ -241,7 +241,11 @@ def map_header(cells: list[str]) -> dict[str, int]:
                 roles[role] = i
                 break
         else:
-            spare.append(i)
+            # "What it covers", "Short summary": a phrase naming the summary is the summary.
+            if "covers" not in roles and re.search(r"cover|summar", name):
+                roles["covers"] = i
+            else:
+                spare.append(i)
     # `| # | Week | ... |`: the counter loses to a real column for the key role.
     real = [i for i in spare if header_name(cells[i]) not in KEY_HEADERS]
     if real or spare:
@@ -321,7 +325,7 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
             "covers": at("covers"),
             "cells": cells,
             "unread": [(headers[j], cells[j]) for j in unread if j < len(cells) and cells[j]],
-            "index_shaped": bool({"file", "covers"} & set(roles or {})),
+            "has_file": "file" in (roles or {}),
             "key_real": key_real,
             "key_header": headers[roles["key"]] if "key" in roles else "",
         })
@@ -576,7 +580,11 @@ def main() -> int:
             if heading in declared:
                 continue
             old_rows, _ = parse_table(map_text, heading)
-            old_rows = [r for r in old_rows if r["path"] and r.get("index_shaped")]
+            # An old index: a section named as one, or a table with a file column. A gaps
+            # or log table that links a doc from a Notes column is not one.
+            if "index" not in heading.lower() and not any(r.get("has_file") for r in old_rows):
+                continue
+            old_rows = [r for r in old_rows if r["path"]]
             to_root(root, map_name, old_rows)
             pool.update({r["path"]: r for r in old_rows})
     pool.update({r["path"]: r for _, _, ex, _ in parsed for r in ex if r["path"]})
@@ -615,13 +623,15 @@ def main() -> int:
         # hand index adopted from a pile, whose links name pile paths rather than the docs.
         covers = (pool.get(where) or {}).get("covers", "")
         if kind == "dead-row" and covers and not TODO_RE.search(covers) \
-                and not (root / where).is_file():
-            return ("unread-column", where,
+                and not (root / where).is_file() and covers.strip() not in doc_covers:
+            return ("dead-summary", where,
                     f"row points at a file that isn't there but holds the summary {covers[:50]!r}; "
                     "--apply would drop it — point its File cell at the derived doc's path in the "
                     "KB (a hand index kept beside a pile names pile paths), or delete the row")
         return kind, where, why
 
+    # A summary some doc's `covers:` already holds (a renamed or re-split doc) isn't lost.
+    doc_covers = {(frontmatter(p).get("covers") or "").strip() for p in derived_docs(root, cfg)}
     findings = [dead_with_summary(*f) for f in findings]
 
     for fname, section in missing_sections:
@@ -646,7 +656,7 @@ def main() -> int:
         # destroys prose that exists nowhere else, so this refuses rather than
         # warning and then doing it anyway. Reporting a risk and then taking it
         # is not a safeguard.
-        unparsed = [f for f in findings if f[0] in ("unparsed-row", "unread-column")]
+        unparsed = [f for f in findings if f[0] in ("unparsed-row", "unread-column", "dead-summary")]
         if args.force:
             findings = [f for f in findings if f not in unparsed]
         if unparsed and not args.force:
@@ -699,7 +709,7 @@ def main() -> int:
         f"{len(findings)} drift(s) across {len(specs)} section(s)."
     )
     if findings:
-        unparsed = [f for f in findings if f[0] in ("unparsed-row", "unread-column")]
+        unparsed = [f for f in findings if f[0] in ("unparsed-row", "unread-column", "dead-summary")]
         if unparsed:
             print(
                 f"REFUSING to recommend --apply blind: {len(unparsed)} row(s) hold text it would drop, "

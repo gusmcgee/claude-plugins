@@ -67,10 +67,7 @@ TODO_RE = re.compile(r"\bTODO\b")
 CODE_SPAN_RE = re.compile(r"`[^`]*`")
 VERIF_RE = re.compile(r"^#{2,3}\s*Verification log\s*$", re.MULTILINE | re.IGNORECASE)
 INDEX_SECTION_RE = re.compile(r"^##\s+Index\s*$", re.MULTILINE)
-INDEX_HEADER_RE = re.compile(
-    r"\|\s*(file|path|location|link|covers|notes|contents|summary|description|about|topics)\s*\|",
-    re.IGNORECASE,
-)
+INDEX_FILE_RE = re.compile(r"\|\s*(file|path|location|link)\s*\|", re.IGNORECASE)
 # Any "<Something> facts" heading: Project/Key facts, but also a course KB's "Course facts"
 # or a legal KB's "Case facts". The crib sheet gets named after the corpus, not the tool.
 FACTS_RE = re.compile(
@@ -89,7 +86,12 @@ SWEEP_RE = re.compile(r"Last full sweep:\s*(\d{4}-\d{2}-\d{2})")
 FRONTMATTER_RE = re.compile(r"\A---\s*$", re.MULTILINE)
 THEMES_RE = re.compile(r"^themes:\s*\[(.*?)\]", re.MULTILINE)
 TYPE_RE = re.compile(r"^type:\s*(\S+)", re.MULTILINE)
-MD_LINK_RE = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)]+)\)")
+MD_LINK_RE = re.compile(r'''(?<!\!)\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+"[^"]*")?\s*\)''')
+
+
+def md_links(text: str) -> list[str]:
+    """Link targets in text, with any <...> wrapping removed."""
+    return [t.strip("<>") for t in MD_LINK_RE.findall(text)]
 SKIP_FILE_RE = re.compile(r"^TEMPLATE-")
 
 
@@ -366,7 +368,7 @@ def check_connections(root: Path, cfg: dict, f: Findings) -> None:
     map_text = map_path.read_text(encoding="utf-8") if map_path.exists() else ""
     themes: dict[str, list[str]] = {}
 
-    linked = {Path(t.split("#")[0]).name for t in MD_LINK_RE.findall(index_text)}
+    linked = {Path(t.split("#")[0]).name for t in md_links(index_text)}
     cells = {c.strip().strip("`*") for line in index_text.splitlines() if line.startswith("|")
              for c in line.strip("|").split("|")}
     for p in sorted(cdir.glob("*.md")):
@@ -380,7 +382,7 @@ def check_connections(root: Path, cfg: dict, f: Findings) -> None:
         if not TYPE_RE.search(text):
             f.add("W", "connection-form", f"connections/{p.name} has no `type:` in frontmatter")
         endpoints = {
-            t.split("#")[0] for t in MD_LINK_RE.findall(text)
+            t.split("#")[0] for t in md_links(text)
             if t.split("#")[0].endswith(".md")
         }
         if len(endpoints) < 2:
@@ -437,7 +439,7 @@ def check_connection_decay(root: Path, data: dict, cfg: dict, f: Findings) -> No
         # Resolve each link to a KB path: two folders can each hold an 01-intro.md,
         # so a bare filename match flags connections that cite the other one.
         cited = set()
-        for target in MD_LINK_RE.findall(text):
+        for target in md_links(text):
             target = target.split("#")[0].strip()
             if not target or "://" in target:
                 continue
@@ -504,8 +506,10 @@ def check_leftover_index(root: Path, cfg: dict, f: Findings) -> None:
         # An index-shaped table (a file or summary column, as kb_index reads them) with real
         # rows that nothing generates.
         # Links to INDEX.md files or folders are a pointer list, not leftover rows.
-        docs = [x.split("#")[0] for x in MD_LINK_RE.findall(body)]
-        if INDEX_HEADER_RE.search(header) and any(
+        docs = [x.split("#")[0] for x in md_links(body)]
+        # Only a section named as an index, or a table with a file column, is an index;
+        # a gaps table with a Notes column linking a doc is not.
+        if (re.search(r"index", heading, re.IGNORECASE) or INDEX_FILE_RE.search(header)) and any(
                 d.endswith(".md") and not d.endswith("INDEX.md") for d in docs):
             f.add("W", "index-leftover",
                   f"{map_name} still has a '## {heading}' table, but audit.indexes no longer "
@@ -644,7 +648,7 @@ def check_generated_index(root: Path, f: Findings) -> None:
         return
     # A missing section hides every document it should list: the coverage check
     # counts them as covered, and there's no table to report rows against.
-    hard = {"missing-row", "dead-row", "unindexed-doc", "missing-section"}
+    hard = {"missing-row", "dead-row", "dead-summary", "unindexed-doc", "missing-section"}
     for item in data.get("findings", []):
         sev = "E" if item.get("kind") in hard else "W"
         f.add(sev, "index-gen", f"{item.get('path')}: {item.get('kind')} — {item.get('why')}")
