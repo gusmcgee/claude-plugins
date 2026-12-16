@@ -210,7 +210,7 @@ def check_index(root: Path, data: dict, cfg: dict, f: Findings) -> None:
             f.add(
                 "E", "index-stale",
                 f"{rel} is captured but never appears in {where} "
-                f"(id={i.get('id')}) — add an index row with a real 'covers…' summary",
+                f"(id={i.get('id')}) — add its folder to audit.content_dirs, then run kb_index.py --apply",
             )
 
 
@@ -227,7 +227,9 @@ def fm_fields(p: Path) -> dict[str, str]:
             continue
         v = m.group(2).strip()
         q = re.match(r'^"((?:[^"\\]|\\.)*)"|^\'([^\']*)\'', v)
-        out[m.group(1)] = (q.group(1) if q.group(1) is not None else q.group(2)) if q \
+        # A real ETag is quoted, so its YAML double-quoted form escapes the quotes.
+        out[m.group(1)] = (re.sub(r'\\(.)', r'\1', q.group(1)) if q.group(1) is not None
+                           else q.group(2)) if q \
             else re.sub(r"\s+#.*$", "", v)
     return out
 
@@ -537,7 +539,7 @@ def check_map_size(root: Path, cfg: dict, f: Findings) -> None:
     if p.exists() and (n := len(p.read_text(encoding="utf-8"))) > MAP_LIMIT:
         f.add("W", "map-size",
               f"{p.name} is {n:,} characters, loaded on every turn — split the index into "
-              "per-folder INDEX.md files through audit.indexes (see architecture.md)")
+              "per-folder INDEX.md files: one audit.indexes entry per file, each with its dirs")
 
 
 def check_leftover_index(root: Path, cfg: dict, f: Findings) -> None:
@@ -805,6 +807,10 @@ def main() -> int:
             print("No findings.\n")
 
     tally = "  ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "empty"
+    # The stale queue is work, not a defect, so it isn't a finding; still, a clean audit
+    # shouldn't read as "nothing to do" while it waits.
+    if stale := sum(1 for i in data.get("items", []) if i.get("stale")):
+        tally += f"  stale={stale} (manifest.py pending)"
     print(f"{root.name}: {f.errors()} error(s), {f.warnings()} warning(s)  |  manifest: {tally}")
     if f.errors():
         return 1
