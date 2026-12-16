@@ -37,7 +37,7 @@ reproducible from L1 — the irreplaceable material is in L3.
 
 Usually one clean Markdown file per source document (a long source can split into several, all
 claimed in the manifest), following a fixed template
-(`templates/TEMPLATE-document.md`): YAML frontmatter → summary/key-points → terminology → body →
+(the KB's `templates/TEMPLATE-document.md`): YAML frontmatter → summary/key-points → terminology → body →
 open questions → references. Subdivide by *kind* of material, not by topic:
 
 | Project type | Typical L2 folders |

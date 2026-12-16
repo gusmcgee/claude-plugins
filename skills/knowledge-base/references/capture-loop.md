@@ -82,7 +82,7 @@ offset, tracking total length so you know when you're done — not guessing a sl
   (`cp -p` keeps the mtime). Later sweeps still enumerate the source itself, not `sources/`. When a
   re-capture brings a new version, the new original replaces the old one; the manifest's version
   token records which one you hold.
-- Clean Markdown → the right L2 folder, following `templates/TEMPLATE-document.md`. Kebab-case, numbering
+- Clean Markdown → the right L2 folder, following the KB's `templates/TEMPLATE-document.md`. Kebab-case, numbering
   mirroring the source's own scheme.
 - Add a row to `sources/SOURCES.md`: file, type, id, canonical URL, access caveats.
 - Mark it in the manifest:
@@ -138,7 +138,8 @@ nothing is broken. Re-capturing an already-captured id (a new `--file` or `--ver
 `connection-decay` for every connection citing that doc until `manifest.py reviewed ID` says they
 were re-read. Find them with `grep -l` over `connections/` for the doc's filename *and* the short
 name the prose uses for it (a connection can mention "Reg 12-101(a)" without linking the file),
-and update each one's "why it matters" row in `CONNECTIONS.md` if the claim changed.
+and update each one's "why it matters" row in `CONNECTIONS.md` if the claim changed. Grep the
+map's Project facts for the doc too: a fact citing it can go false the same way.
 
 ## 8. Verify and report
 
@@ -178,7 +179,9 @@ source before acting:
   `--file`, `--version`, `--name`, `--type` and `--category`, mark the old id
   `status OLD skip --notes "replaced by NEW"`, and re-read the connections citing the doc yourself,
   since nothing stamps a brand-new id.
-- **Withdrawn, repealed or deleted:** keep it `captured` and run
+- **Withdrawn, repealed, retracted or deleted:** (a retraction that stays listed shows up as
+  version drift rather than a missing id; handle it here all the same, and `--withdrawn` clears its
+  stale mark) keep it `captured` and run
   `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`, which stops `diff` from
   listing it again. Keep the original in `sources/`, add `withdrawn: YYYY-MM-DD` to the derived
   doc's frontmatter with one line saying so at the top of its summary, start its `covers:` with

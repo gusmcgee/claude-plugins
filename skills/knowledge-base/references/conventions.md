@@ -14,7 +14,7 @@
 
 Every derived document opens with YAML recording *provenance*: where it came from, which version,
 who wrote it, what license. The point is being able to answer "is this still accurate?" without
-re-fetching everything. See `templates/TEMPLATE-document.md`.
+re-fetching everything. See the KB's `templates/TEMPLATE-document.md`.
 
 ## The provenance contract
 
@@ -73,8 +73,9 @@ there; don't keep it only in the table. Every derived doc must land in exactly o
 **Adopting this on an existing hand-written index is safe.** Rows are read by their *header*, not
 by column position, so `| Week | File | Notes |` is understood (a `Notes` or `Contents` column is
 recognised as the summary and preserved). A key column like `Week` is only kept if you declare it
-(`"key": "week"`) and the value is in each document's frontmatter; the default index renumbers
-its `#` column. Each declared section needs its `## <section>` heading and a
+(`"key": "week"`); the default index renumbers its `#` column, so an undeclared one blocks
+`--apply` (`unread-column`) unless each value is already in that frontmatter field. A declared
+key comes from frontmatter, falling back to the table's value with a `no-key` warning. Each declared section needs its `## <section>` heading and a
 `| # | Title | Type | File | Covers |` header (the `key_label` in place of `#`) in place, and its
 `INDEX.md` file created, before the first `--apply`; the audit reports a missing one. A row no file path can be read out of is reported as
 `unparsed-row` and `--apply` is withheld rather than silently rewriting prose that exists nowhere
@@ -113,7 +114,8 @@ These are the failure modes that actually kill knowledge bases, in order of how 
 7. **Record preferences the moment they're given.** A formatting or voice correction stated once
    goes into `CLAUDE.md` immediately. Never make the user repeat themselves.
 8. **Date your sweeps.** `*Last full sweep: YYYY-MM-DD.*` at the bottom of the gaps section (a new
-   scaffold says `none yet` until its first full sweep). A KB
+   scaffold says `none yet (scaffolded DATE)` until its first full sweep, and the audit ages that
+   scaffold date the same way). A KB
    that can't say when it was last checked can't be trusted for what's missing.
 9. **A miss without a cause teaches nothing.** The verification log's value is the *cause* column,
    not the anecdote — the cause is what transfers to the next miss and the next corpus, and it's
@@ -171,7 +173,7 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 | `index-leftover` | the map's old `## Index` table left behind after a split into `INDEX.md` files (#5) |
 | `moved-row` | a row filed under a section whose `dirs` don't cover it; `--apply` moves it, summary included; printed under `index-gen` (#5) |
 | `missing-section` | an index section (declared, or the default `## Index`) whose heading or table doesn't exist yet; printed under `index-gen` (#5) |
-| `unread-column` | a hand-written row whose summary sits in a column kb_index doesn't read; `--apply` refuses until it's moved (#5) |
+| `unread-column` | a hand-written row holding text `--apply` would drop: a summary in a column kb_index doesn't read, a real key column that isn't declared (unless the value is already in that frontmatter field), or a row no section's `dirs` cover; `--apply` refuses until it's moved (#5) |
 | `links` | dead links and anchors, such as a rename's fallout (see Naming) |
 
 Run it at the end of every sweep, and before telling the user the KB is current. Configure it per

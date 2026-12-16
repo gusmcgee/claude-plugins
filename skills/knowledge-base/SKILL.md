@@ -31,7 +31,7 @@ Six ideas carry the whole thing:
    audit flags it when the two disagree — a hand-kept index is correct the day it's written and quietly
    wrong after the next half-finished capture. *How many* tables there are and what they're keyed by
    is the corpus's business: declare them in `audit.indexes` (`references/conventions.md` has the
-   format, including a per-folder `INDEX.md` split), key a column on any frontmatter field
+   format; `references/architecture.md` walks through a per-folder `INDEX.md` split), key a column on any frontmatter field
    (`week`, `unit`, `docket`), and if an axis isn't in the documents, put it there rather than
    keeping it only in the table.
 6. **Check the rules mechanically.** Every anti-drift rule worth stating is worth enforcing:
@@ -123,7 +123,7 @@ only worth asking when the preset is wrong:
   own rule. A sponsored build mixes *what the client asked for* with *what a standard requires*
   and *what the team decided*; a legal corpus mixes statute with case with internal memo; intel
   mixes vendor claim with our own measurement. Conflating any two is the failure this rule exists
-  to catch — so where the layout has a preset (`sponsored`, `legal`, `intel` and others; not
+  to catch — so where the layout has a preset (`project`, `legal`, `intel` and others; not
   `archive`, or any layout once `--folders` replaces its folders) the rule ships with the buckets
   filled and the ordering, ✅/❌ pair, and folder-is-a-hint caveat left as TODOs for you to write;
   otherwise it ships as a TODO asking whether the corpus mixes kinds of claim. Pass `none` for a
@@ -149,8 +149,8 @@ After scaffolding, you must:
   project-specific.
 - Fill `sources/SOURCES.md`'s **Access notes** (auth, accounts, rate limits, expiry).
 - Run `python3 tools/kb_audit.py --strict`. TODOs are warnings, so only `--strict` fails on them.
-  Finish until it's clean. (While an adopted backlog is still pending, `sweep-date` stays quiet;
-  it asks for the date once nothing is left pending.)
+  Finish until it's clean. (Until the first full sweep, `sweep-date` ages from the
+  scaffold date, so a new KB passes; it warns once that's older than `max_age` days.)
 
 ## Adopt an existing pile
 
@@ -164,6 +164,8 @@ python3 tools/manifest.py import /tmp/scan.json --category CATEGORY      # park 
 python3 tools/manifest.py stats                                          # the size of the job
 ```
 
+For a source that isn't a folder of files (DOIs, URLs, an API), skip `kb_scan.py` and write the
+same JSON list yourself, as `capture-loop.md` Step 1 describes, then `import` it.
 `CATEGORY` is one of `manifest.json`'s `categories`; `import` doesn't check it, so pick from the
 list. `kb_scan.py` keeps only document-like extensions by default and prints how many it left out by
 extension (dotfiles and the KB's own bookkeeping files are skipped quietly);
@@ -173,7 +175,7 @@ adding to it).
 Now the whole corpus is *recorded* before any of it is converted, so the work is a shrinking
 pending list rather than a vague sense of how far you've got. A mixed pile can be imported with no
 `--category` and given one per item when it's captured. Once every imported id is captured or
-skipped, that was the first full sweep: replace the map's *Last full sweep: none yet* with today's
+skipped, that was the first full sweep: replace the map's *Last full sweep: none yet (...)* with today's
 date. Convert in priority order, marking
 each `captured` as you go; `kb_scan.py` also flags byte-identical duplicates hiding under
 different filenames, which a dumped-for-two-years folder always has.
@@ -243,7 +245,9 @@ own schedule. Only the version token answers the question.
   the user's voice, task playbooks, and the verified-outcome feedback loop.
 - `${CLAUDE_SKILL_DIR}/references/conventions.md` — naming, frontmatter, index tables, anti-drift
   rules, what earns a folder.
-- `${CLAUDE_SKILL_DIR}/templates/` — copy-paste starting points for every file type.
+- `${CLAUDE_SKILL_DIR}/templates/` — what `kb_init.py` renders into a new KB (its `{{...}}`
+  placeholders are filled there); the document template lands in the KB as
+  `templates/TEMPLATE-document.md`.
 
 ## Scripts
 
