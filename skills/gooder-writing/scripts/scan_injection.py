@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Flags instruction-like text in untrusted input. Contract: docs/contracts.md "Guard scripts"."""
+from __future__ import annotations
+
 import argparse
 import os
 import sys
-from typing import List
+from pathlib import Path
+from typing import Any, Dict, List
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from gooder.errors import GWError, run_main  # noqa: E402
+from gooder import scan  # noqa: E402
+from gooder.errors import emit, run_main  # noqa: E402
+from gooder.inputs import read_text_file  # noqa: E402
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -17,8 +22,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: List[str]) -> None:
-    build_parser().parse_args(argv)
-    raise GWError("not-implemented", "scan_injection.py isn't built yet")
+    args = build_parser().parse_args(argv)
+    texts = [(name, read_text_file(Path(name))) for name in args.files]
+    flags: List[Dict[str, Any]] = []
+    for name, text in texts:
+        flags.extend({"file": name, **flag} for flag in scan.scan_text(text))
+    emit({"flags": flags})
 
 
 if __name__ == "__main__":

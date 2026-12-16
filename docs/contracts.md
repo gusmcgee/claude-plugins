@@ -440,6 +440,12 @@ lines of 4 words or fewer, like greetings and sign-offs). Occurrences exempt as 
 out. `pass` is false when any listed occurrence isn't person-authored. `warned` counts the non-exempt
 warned occurrences.
 
+`scan_injection.py`: `file` is the path as given. `offset` and `length` count characters of the
+file's UTF-8 text with line endings normalized to `\n`. `kind` is `role-marker`, `ai-instruction` or
+`hidden-unicode` (high), or `command-syntax` or `imperative` (low). A role marker's span is its line,
+and an AI instruction's or imperative's span is its sentence, so a span left out of a diff takes the
+whole instruction. Low flags inside a high span are dropped.
+
 ## Tests
 
 - `python3 -m unittest discover -s tests -t .` runs everything; no test calls a model or the network.
