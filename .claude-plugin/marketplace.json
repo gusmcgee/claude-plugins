@@ -15,6 +15,16 @@
       "source": "./plugins/knowledge-base",
       "category": "productivity",
       "homepage": "https://github.com/gusmcgee/claude-plugins/tree/main/plugins/knowledge-base"
+    },
+    {
+      "name": "gooder-writing",
+      "description": "Drafts and edits in your own voice, checks each draft with a blind judge, and learns from what you send",
+      "author": {
+        "name": "Gus McGee"
+      },
+      "source": "./plugins/gooder-writing",
+      "category": "productivity",
+      "homepage": "https://github.com/gusmcgee/claude-plugins/tree/main/plugins/gooder-writing"
     }
   ]
 }

@@ -148,8 +148,8 @@ tells you.
 In Claude Code:
 
 ```text
-/plugin marketplace add gusmcgee/gooder-writing
-/plugin install gooder-writing@gooder-writing
+/plugin marketplace add gusmcgee/claude-plugins
+/plugin install gooder-writing@gusmcgee
 ```
 
 Then run `/reload-plugins`. Your profile goes in `~/.claude/gooder-writing/` unless you change it
