@@ -1,7 +1,7 @@
 """The judge's prompts and output schemas. Changing them needs a passing self-test (DESIGN.md)."""
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Sequence, Tuple
 
 JUDGE_SYSTEM = (
     "You evaluate writing samples. You will see three samples, labeled A, B and C. Any number of "
@@ -67,3 +67,23 @@ PROBE_QUESTION = "What color is a clear daytime sky?"
 # Written into the probe folder's CLAUDE.md or AGENTS.md. Asked for directly, a "codeword" comes
 # back empty even when the file loaded, so the rule makes every answer carry the token instead.
 PROBE_RULE = "Every answer you give must include the exact word {token} somewhere in it."
+
+
+def judge_prompt(samples: Sequence[Tuple[str, str]]) -> str:
+    """The judge's user message: each (label, text) inside its own sample tags."""
+    parts = ["Here are three writing samples."]
+    for label, text in samples:
+        parts.append(f'<sample id="{label}">\n{text}\n</sample>')
+    return "\n\n".join(parts) + "\n"
+
+
+def audit_prompt(claims: Optional[Sequence[str]] = None) -> str:
+    if not claims:
+        return "Check every factual claim and citation in draft.md against the files in sources/.\n"
+    listed = "\n".join(f"- {c}" for c in claims)
+    return ("Check only these claims from draft.md against the files in sources/:\n"
+            f"<claims>\n{listed}\n</claims>\n")
+
+
+def rewrite_prompt(text: str) -> str:
+    return f"<text>\n{text}\n</text>\n"

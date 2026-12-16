@@ -5,10 +5,11 @@ from pathlib import Path
 from typing import Optional
 
 from .. import paths
+from . import config
 from ..formats import load_judge_state
 from ..settings import agents_md_config_hash
 
-SELF_TEST_RETRIES = 2
+SELF_TEST_RETRIES = config.SELF_TEST_RETRIES
 
 
 def cli_version() -> Optional[str]:
