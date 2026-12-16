@@ -605,6 +605,20 @@ def main() -> int:
 
     findings = [stranded(*f) for f in findings]
 
+    def dead_with_summary(kind: str, where: str, why: str) -> tuple[str, str, str]:
+        # A row pointing at no file still holds the only copy of its summary — typically a
+        # hand index adopted from a pile, whose links name pile paths rather than the docs.
+        covers = (pool.get(where) or {}).get("covers", "")
+        if kind == "dead-row" and covers and not TODO_RE.search(covers) \
+                and not (root / where).is_file():
+            return ("unread-column", where,
+                    f"row points at a file that isn't there but holds the summary {covers[:50]!r}; "
+                    "--apply would drop it — point its File cell at the derived doc's path in the "
+                    "KB (a hand index kept beside a pile names pile paths), or delete the row")
+        return kind, where, why
+
+    findings = [dead_with_summary(*f) for f in findings]
+
     for fname, section in missing_sections:
         why = (f"no '## {section}' heading with a table under it — add the heading and a "
                "`| # | Title | Type | File | Covers |` header (key_label replaces #) first")
