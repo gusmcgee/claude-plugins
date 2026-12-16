@@ -351,6 +351,19 @@ class FactsTests(Base):
         self.assertIn("cites docs/spec.md, re-captured", self.audit())
 
 
+class IndexTests(Base):
+    def test_a_summary_mentioning_todo_is_not_a_placeholder(self) -> None:
+        self.make_kb()
+        self.write("docs/plan.md", '---\nid: "p"\ntitle: Plan\ntype: doc\ncovers: "her TODO list '
+                   'for chapter 4"\n---\n# Plan\n', base=self.kb)
+        self.write("docs/blank.md", '---\nid: "b"\ntitle: Blank\ntype: doc\ncovers: "TODO"\n'
+                   '---\n# Blank\n', base=self.kb)
+        out = run("kb_index.py", cwd=self.kb)
+        self.assertIn("docs/blank.md", out)
+        self.assertNotIn("docs/plan.md: no", out.replace("  ", " "))
+        self.assertEqual(out.count("no 'covers"), 1)
+
+
 class SyncTests(Base):
     def test_template_change_without_a_version_bump_is_reported(self) -> None:
         self.make_kb()

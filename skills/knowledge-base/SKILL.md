@@ -4,7 +4,7 @@ description: Build and maintain a durable, indexed, cited knowledge base for any
 license: MIT
 argument-hint: "[init <dir> | update | add <source> | connect | audit | draft]"
 metadata:
-  version: "1.9.3"
+  version: "1.9.4"
 ---
 
 # Knowledge Base
@@ -130,6 +130,8 @@ After scaffolding, you must:
 - Fill `UPDATE-PLAYBOOK.md`'s **Prerequisites** and **Steps 1–4** with how *this* material actually arrives
   (a website to scrape, a Zotero folder, an inbox, a shared drive, an API). This is the part
   that makes the KB self-driving later; a vague playbook means every future update is improvised.
+- Add a folder, and a manifest category, for any kind of material the preset lacks (the user's
+  own drafts or correspondence, say); `conventions.md` covers `audit.content_dirs`.
 - Check the **id scheme and version token** the layout guessed (`manifest.json`'s `id_scheme`,
   `source_scheme`, `version_token`) against the real source. IDs must be stable; titles are not.
 - Write rule 4's claim taxonomy out properly (or answer its TODO, if the layout had no preset) — the labels are generated, the *ordering* (what
@@ -162,7 +164,7 @@ sources.
 Now the whole corpus is *recorded* before any of it is converted, so the work is a shrinking
 pending list rather than a vague sense of how far you've got. A mixed pile can be imported with no
 `--category` and given one per item when it's captured. Once every imported id is captured or
-skipped (or pending only on something the user must supply, with a Known gaps line) and a fresh `kb_scan.py` + `manifest.py diff` finds nothing new, the first full sweep is
+skipped (or pending on purpose, with a reason and a Known gaps line) and a fresh `kb_scan.py` + `manifest.py diff` finds nothing new, the first full sweep is
 done: replace the map's *Last full sweep: none yet (...)* with today's date. Convert in priority order, marking
 each `captured` as you go. For a pile too big to read in full (hundreds of PDFs), extract the text
 mechanically where a tool like `pdftotext`, `pandoc` or macOS `textutil` is installed, write the frontmatter and

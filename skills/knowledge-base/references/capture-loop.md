@@ -110,8 +110,8 @@ Real piles are uneven. The calls the scripts can't make for you:
   ```
 
 Triage every id from Step 2 to `captured` or `skip`. A pending id left over is a recorded gap, and
-Step 6 doesn't date the sweep until there are none (one waiting only on something the user must
-supply, like a transcript, doesn't count).
+Step 6 doesn't date the sweep until there are none (one left pending on purpose, with a reason and
+a Known gaps line, doesn't count: a recording awaiting a transcript, a book deferred until needed).
 
 **One source can yield several derived docs** — a long page split by topic, an appendix broken
 out. The manifest must claim all of them (`--file` plus `--also`), or the unclaimed ones become
@@ -129,7 +129,7 @@ This is the step that gets skipped under time pressure, and skipping it is what 
   generated from the file, so the summary is written once, in the file, and cannot drift from it.
 - Refresh `CLAUDE.md`'s **known gaps** section (headline items only; the manifest holds the full
   list). Bump its *Last full sweep* date only after a full sweep (enumerate, diff, and triage every
-  id; one pending only on something the user must supply, like a transcript, counts), never for a
+  id; one left pending on purpose, with a reason and a Known gaps line, counts), never for a
   single added item.
 - **Reconcile both gap lists against what this sweep just captured**: the map's section *and* the
   manifest's `known_upcoming`. Remove what you

@@ -108,7 +108,8 @@ NON_CONTENT = {
     ".git", ".claude", ".github", "node_modules", "__pycache__", ".venv",
 }
 SKIP_FILE_RE = re.compile(r"^TEMPLATE-")
-TODO_RE = re.compile(r"\bTODO\b")
+# A scaffold placeholder ("TODO", "TODO: ..."), not a summary that mentions someone's TODO list.
+TODO_RE = re.compile(r"^\s*TODO\s*(?:$|[:\u2014-])")
 NEXT_H2_RE = re.compile(r"^##\s", re.MULTILINE)
 # A row's File cell is either a bare path or a [text](path) link.
 # The target may be wrapped in <...>, hold balanced (parens), and be followed by a "title",
