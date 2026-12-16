@@ -44,9 +44,9 @@ rewrote; the person's own sentences stay as they wrote them.
 
 ## Re-audits
 
-A piece gets one audit and one batched re-audit, plus one batched re-audit per revision that
-touches a cited sentence. Pass the claims to check, as they now read, on stdin as a JSON list of
-strings (`["The garden fed 40 families last summer [2]", ...]`):
+A piece gets one audit and one batched re-audit, plus one batched re-audit per revision that touches
+a cited sentence. Pass the claims to check, as they now read, on stdin as a list of strings (`["The
+garden fed 40 families last summer [2]", ...]`):
 
 - inside the fix loop (humanize.md): `judge.sh audit --piece P --version V --claims -`; revert each
   fix whose claim regressed (`yes` to `partial` or `no`, or `partial` to `no`), and every fix it

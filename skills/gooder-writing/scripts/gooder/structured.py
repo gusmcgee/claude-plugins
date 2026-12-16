@@ -37,7 +37,9 @@ def loads(text: str) -> Any:
     return value
 
 
-Line = Tuple[int, str, int]
+# (indent, text, line number, is a comment); a blank line has indent -1. A `#` line is only a
+# comment outside a `|` block, so it keeps its indent for the block reader to judge.
+Line = Tuple[int, str, int, bool]
 
 
 def _lines(text: str) -> List[Line]:
@@ -46,17 +48,17 @@ def _lines(text: str) -> List[Line]:
         if "\t" in raw[:len(raw) - len(raw.lstrip())]:
             raise StructuredError(f"line {n}: indent with spaces, not tabs")
         body = raw.strip()
-        if not body or body.startswith("#"):
-            out.append((-1, raw, n))
+        if not body:
+            out.append((-1, raw, n, False))
             continue
-        out.append((len(raw) - len(raw.lstrip(" ")), raw.rstrip(), n))
+        out.append((len(raw) - len(raw.lstrip(" ")), raw.rstrip(), n, body.startswith("#")))
     while out and out[-1][0] < 0:
         out.pop()
     return out
 
 
 def _skip(lines: List[Line], i: int) -> int:
-    while i < len(lines) and lines[i][0] < 0:
+    while i < len(lines) and (lines[i][0] < 0 or lines[i][3]):
         i += 1
     return i
 
@@ -92,10 +94,10 @@ def _sequence(lines: List[Line], i: int, indent: int) -> Tuple[List[Any], int]:
         col = indent + len(content) - len(rest)
         if _split_key(rest) is not None:
             # The item's first key sits on the dash line; its siblings line up under it.
-            lines[i] = (col, " " * col + rest, lines[i][2])
+            lines[i] = (col, " " * col + rest, lines[i][2], False)
             value, i = _mapping(lines, i, col)
         else:
-            value, i = _value(rest, lines, i, col)
+            value, i = _value(rest, lines, i, indent)
         out.append(value)
     return out, i
 
@@ -135,7 +137,7 @@ def _value(rest: str, lines: List[Line], i: int, indent: int) -> Tuple[Any, int]
 def _literal(lines: List[Line], i: int, indent: int, keep: bool) -> Tuple[str, int]:
     body: List[Tuple[int, str]] = []
     while i < len(lines):
-        ind, raw, _ = lines[i]
+        ind, raw, _, _ = lines[i]
         if ind >= 0 and ind <= indent:
             break
         body.append((ind, raw))
@@ -196,6 +198,7 @@ def _scalar(s: str, n: int) -> Any:
         return [_scalar(part, n) for part in _flow_items(s[1:-1], n)]
     if s.startswith("{"):
         raise StructuredError(f"line {n}: write mappings one key per line, not in braces")
+    s = re.split(r"\s#", s, maxsplit=1)[0].rstrip()
     if s in ("null", "~"):
         return None
     if s == "true":
@@ -236,6 +239,6 @@ def _flow_items(inner: str, n: int) -> List[str]:
         i += 1
     if quote:
         raise StructuredError(f"line {n}: unclosed quote in a list")
-    if cur.strip() or items:
+    if cur.strip():
         items.append(cur)
-    return [item for item in (it.strip() for it in items)]
+    return [it.strip() for it in items]

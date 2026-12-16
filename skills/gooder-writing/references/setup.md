@@ -143,7 +143,7 @@ relabel a kind of writing, move one to another preset (move its label to that pr
 the list for `presets write`) or change a character rule. A relabel changes the samples' `genre`:
 rerun `samples add` with the new labels and run `presets derive` again.
 
-Run `state.py presets write --file -` with the confirmed presets on stdin as a JSON list of `{"id",
+Run `state.py presets write --file -` with the confirmed presets on stdin as a list of `{"id",
 "name", "cells", "signoffs", "structure": [], "length_target": null}` (`signoffs` maps a register to
 a sign-off, only for registers the preset has originals in and a sign-off is confirmed for; `{}`
 when none is). On `invalid-file` or `refused`, fix what the message names: every genre needs exactly

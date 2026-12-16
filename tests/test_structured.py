@@ -65,6 +65,24 @@ class StructuredTest(unittest.TestCase):
             {"old": "one line", "new": "first\n  indented\n\nafter a blank\n"},
             {"old": "x", "new": "no trailing newline"}])
 
+    def test_hash_lines_inside_a_block_are_text(self) -> None:
+        doc = ('# a comment\n'
+               '- old: |-\n'
+               '    # Heading\n'
+               '    body\n'
+               '  new: |-\n'
+               '    ## New\n'
+               '    #tag at start\n'
+               '# trailing comment\n')
+        self.assertEqual(structured.loads(doc), [{"old": "# Heading\nbody", "new": "## New\n#tag at start"}])
+
+    def test_block_as_a_list_item(self) -> None:
+        self.assertEqual(structured.loads("- |-\n  first claim\n- \"second\"\n"), ["first claim", "second"])
+
+    def test_comment_after_a_plain_value_and_trailing_comma(self) -> None:
+        self.assertEqual(structured.loads("genre: email # the label\ncells: [\"x\",]\n"),
+                         {"genre": "email", "cells": ["x"]})
+
     def test_single_quotes_and_quoted_keys(self) -> None:
         self.assertEqual(structured.loads("\"cover letter\": 'it''s fine'\n"), {"cover letter": "it's fine"})
 
