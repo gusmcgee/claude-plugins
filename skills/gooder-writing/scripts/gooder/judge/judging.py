@@ -201,10 +201,8 @@ def run_judge(profile: Path, piece_id: str, version_id: str, revision: bool) -> 
         return result("skipped", piece, reason=f"a {tier} piece isn't judged", revision=revision)
     rounds = [cast(Dict[str, Any], r) for r in ledger["rounds"]]
     if revision:
-        judged = {r["version"] for r in rounds if r.get("revision")}
-        if any(v in judged for v in lineage(piece, version_id)):
-            return result("budget-spent", piece, revision=True,
-                          reason="this revision has had its judge call, and a revision gets no fix round")
+        if any(r.get("revision") and r["version"] == version_id for r in rounds):
+            return result("budget-spent", piece, revision=True, reason="this revision has had its judge call")
         want = config.REVISION_CALLS
     else:
         want = min(config.JUDGES_PER_ROUND[tier], calls_left(piece, False))
@@ -310,12 +308,3 @@ def book(piece: PieceState, revision: bool, n: int) -> None:
     else:
         ledger["calls"] += n
 
-
-def lineage(piece: PieceState, version_id: str) -> List[str]:
-    """The version and its parents back to the first draft."""
-    chain: List[str] = []
-    current: Optional[str] = version_id
-    while current is not None and current not in chain:
-        chain.append(current)
-        current = data.version_parent(piece, current)
-    return chain

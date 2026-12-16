@@ -208,7 +208,7 @@ class JudgeRoundTest(JudgeCase):
 
     def test_a_judged_revision_closes_the_budget(self) -> None:
         self.piece([DRAFT, words(95, 21, "REVISED"), words(95, 22, "FIXED"), words(95, 23, "AGAIN")])
-        self.script_responses([VALID_FAIL, VALID_FAIL])
+        self.script_responses([VALID_FAIL, VALID_FAIL, VALID_FAIL])
         self.judge("p-1-v1")
         out = self.judge("p-1-v2", revision=True)
         self.assertEqual((out["verdict"], out["fixes"], out["calls_left"]), ("fail", [], 0))
@@ -216,10 +216,11 @@ class JudgeRoundTest(JudgeCase):
         self.assertEqual(fix_round["verdict"], "budget-spent")
         self.assertIn("revision", fix_round["reason"])
         self.assertEqual(fix_round["calls_left"], 0)
-        descendant = self.judge("p-1-v4", revision=True)
-        self.assertEqual(descendant["verdict"], "budget-spent")
-        self.assertEqual(len(self.model_calls()), 2)
-        self.assertEqual(self.piece_state()["judge"]["revision_calls"], 1)
+        second = self.judge("p-1-v4", revision=True)
+        self.assertEqual((second["verdict"], second["fixes"]), ("fail", []))
+        self.assertEqual(self.judge("p-1-v4", revision=True)["verdict"], "budget-spent")
+        self.assertEqual(len(self.model_calls()), 3)
+        self.assertEqual(self.piece_state()["judge"]["revision_calls"], 2)
 
     def test_fix_on_a_placeholder_maps_back_to_the_marker(self) -> None:
         self.piece(["We meet on [the date] at the porch. " + words(40, 3)])

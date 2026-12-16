@@ -225,9 +225,8 @@ records `{"version", "judges": [{"order": "DHN", "p_ai": {"draft": 40, "human": 
 81}, "valid": true, "fixes": [...], "error": null}], "gap": 18.0, "revision": false}`. `order` names
 the role in A, B and C; a judge whose call failed its checks has `p_ai: {}` and `error` set; a
 revision's round (`judge.sh judge --revision`) has `revision: true`; once one exists the judge
-budget is closed (`judge` without `--revision` reports `budget-spent`), and `--revision` is refused
-for a version whose parent chain reaches a judged revision. A revision's call returns no fixes (no
-fix round). `calls` counts the judge budget's calls (replacement included),
+budget is closed (`judge` without `--revision` reports `budget-spent`). Each revision version gets
+one call, and it returns no fixes (no fix round). `calls` counts the judge budget's calls (replacement included),
 `revision_calls` the revisions'. `excerpt` is the span of the last judged version (the whole text
 when it fits). `audit` gains `reaudit_log: [{"version", "revision": bool}]` at the first re-audit.
 
