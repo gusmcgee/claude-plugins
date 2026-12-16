@@ -3,7 +3,7 @@ import unittest
 from typing import Any, Dict, List, Optional
 
 from tests.support.harness import GWTestCase
-from gooder import frontmatter, style
+from gooder import frontmatter, style, textutil
 
 # Made-up text. GARDEN is exactly 75 words, so every 150-word window over repeated GARDEN paragraphs
 # measures the same, which makes the ranges predictable.
@@ -157,7 +157,7 @@ class StyleGuardTest(GWTestCase):
     def test_short_drafts_skip_ranges(self) -> None:
         self.compute()
         draft = ("We walked to the market and back, " * 15).strip() + "."
-        self.assertLess(style.word_count(draft), 150)
+        self.assertLess(textutil.word_count(draft), 150)
         self.assertEqual(self.check(draft, "essay")["hints"], [])
 
     def test_thin_preset_takes_corpus_ranges(self) -> None:
@@ -174,11 +174,10 @@ class StyleGuardTest(GWTestCase):
         self.assertEqual([h["phrase"] for h in hits], ["circle back", "per my last email"])
         self.assertEqual(hits[1]["sentence"], "Per my last email, the room is booked.")
 
-    def test_check_unknown_source(self) -> None:
+    def test_preset_missing_from_style_json_uses_corpus(self) -> None:
         self.compute()
-        path = self.write("draft.md", "Hello there.")
-        self.assert_error(self.run_script("style_guard.py", "check", "--profile", str(self.profile),
-                                          "--text", str(path), "--source", "poems"), "not-found")
+        self.assertIsNone(self.one(GARDEN, "poems", "Maybe the", "Perhaps the"))
+        self.assertEqual(self.one(GARDEN, "poems", "I'm actually not", "I'm basically not"), "filler")
 
     def test_check_without_style_json(self) -> None:
         (self.profile / "style.json").unlink()

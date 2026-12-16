@@ -17,7 +17,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 from . import frontmatter, paths, presets_md, store
 from .errors import GWError
 from .formats import load_json_or
-from .textutil import normalize
+from .textutil import normalize, word_count, words
 
 # Thresholds rows "Style windows", "Style ranges", "Statistical style check", "Thin preset" and
 # "Contraction habit".
@@ -76,7 +76,6 @@ PUNCT: Dict[str, "re.Pattern[str]"] = {
 }
 
 _APOS = "['\u2018\u2019]"
-_WORD = re.compile(r"[^\W_]+(?:['\u2019][^\W_]+)*")
 _SENT_END = re.compile("[.!?\u2026]+[\"')\\]\u201d\u2019]*(?=\\s|$)")
 _PARA = re.compile(r"\n[ \t]*\n")
 
@@ -127,10 +126,6 @@ def count_phrase(text: str, phrase: str) -> int:
     return len(phrase_pattern(phrase).findall(text))
 
 
-def word_count(text: str) -> int:
-    return len(_WORD.findall(text))
-
-
 def contraction_counts(text: str) -> Tuple[int, int]:
     contracted = sum(len(p.findall(text)) for p in _CONTRACTED)
     expanded = sum(len(p.findall(text)) for p in _EXPANDED)
@@ -163,12 +158,24 @@ def percentile(values: Sequence[float], q: float) -> float:
     return s[lo] + (s[hi] - s[lo]) * (k - lo)
 
 
+def _word_starts(text: str) -> List[int]:
+    # Each word begins with a letter or digit and the text between words has none, so searching on
+    # from the previous word's end finds the word itself, never an earlier copy.
+    starts: List[int] = []
+    pos = 0
+    for word in words(text):
+        start = text.index(word, pos)
+        starts.append(start)
+        pos = start + len(word)
+    return starts
+
+
 class _Doc:
     """Word positions with each word's sentence and paragraph, for windowed measures."""
 
     def __init__(self, text: str) -> None:
         self.text = text
-        self.starts = [m.start() for m in _WORD.finditer(text)]
+        self.starts = _word_starts(text)
         para_ends = [m.start() for m in _PARA.finditer(text)]
         sent_ends = sorted({m.end() for m in _SENT_END.finditer(text)} | set(para_ends))
         self.sent_of = [bisect.bisect_right(sent_ends, s) for s in self.starts]
@@ -337,9 +344,8 @@ def resolve_source(style: Dict[str, Any], source_id: str, request: Optional[Requ
     entry = corpus
     if source_id != "corpus":
         presets: Dict[str, Any] = style.get("presets") or {}
-        if source_id not in presets:
-            raise GWError("not-found", f"style.json has no preset {source_id!r}; rerun style_guard.py compute")
-        if not presets[source_id].get("thin"):
+        # A preset missing from style.json (step 9 interrupted after a preset change) uses the corpus.
+        if source_id in presets and not presets[source_id].get("thin"):
             entry = presets[source_id]
     avoid = resolve_avoid(style.get("avoid") or {}, source_id, request or {})
     return Source(vocab=entry.get("vocab") or {}, habit=entry.get("contraction_habit"),
