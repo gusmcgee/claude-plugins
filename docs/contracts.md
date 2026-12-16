@@ -285,11 +285,14 @@ dropped or skipped (a skipped one's reason says so).
 | `setup init` | | `{"profile": path}` (step 0; refuses a non-empty folder with `refused`; `charset.json` is left to step 10) |
 | `setup checkpoint` | `--step N [--data FILE]` | `{"step": N}`, writes `.setup-state` and commits; N is 0-11 |
 | `setup finish` | | `{}`; deletes `.setup-state` and `.intake/`, and commits |
+| `setup status` | | `{"setup": {"step", "run", "data"}}`, what `.setup-state` holds, or `{"setup": null}` when setup isn't running |
 | `setup collect` | `--folder DIR [--max-files 40 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake"\|"rejected", "reason", "path"}]}`; `path` is the staged text for `ok` files, else null |
 | `samples print` | `--run ID \| --ids a,b [--page N]` | *text*: samples in data blocks framed as `pick` frames them (`=== SAMPLE <id or "name"> [<code>] BEGIN: ... ===` to `=== SAMPLE <id or "name"> [<code>] END ===`, a fresh random code per call, a sample too long for one page split into parts), paged under 25,000 characters, last line `[page N of M]` |
 | `samples add` | `--run ID --tags FILE` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after cleaning; label hints are likely-duplicate genre labels |
 | `samples labels` | | `{"genres": [labels]}` from samples, index, voice qualifiers |
 | `samples info ID` | | `{"id", "tags": {...}, "why", "path"}` |
+| `samples list` | | `{"samples": [{"id", ...front matter, "refine_only": bool, "words": n}]}` by id, no bodies |
+| `negatives show` | `[--id shared]` | *text*: first line JSON `{"ok": true, ...front matter, "words": n}`, then the text in one data block framed as `samples print` frames it, described as model-written text; `not-found` when missing |
 | `presets derive` | | `{"presets": [{"id", "name", "cells", "originals": n, "thin", "registers", "observed_signoffs": {register: text}, "new": bool, "new_cells"}]}`; keeps existing presets and adds unowned cells |
 | `presets write` | `--file FILE` (JSON list of `presets.md` entries) | `{"presets": [ids]}`; validates every cell has one owner (`invalid-file`) and refuses a preset under the merge threshold unless it is the only one (`refused`); an omitted `signoffs`, `structure` or `length_target` keeps the current value; sign-offs only for registers the preset has originals in; after setup, existing presets may only gain unowned cells and new presets may be added (`refused` otherwise); no commit |
 | `presets show` | | *text* |
@@ -299,6 +302,8 @@ dropped or skipped (a skipped one's reason says so).
 | `voice forget` | `--key K \| --trait TEXT` | `{"removed": n, "not_entry": bool}`, commits; `not-found` when nothing matches |
 | `voice dump` | | `{"entries": [{"section", "preset", "trait", "kind", "key", "evidence", "sources", ...}]}` |
 | `charset write` | `--file FILE` | `{}`, commits |
+| `charset show` | | `{"source": "profile"\|"template", "charset": {...}}`; the template's rules until step 10 writes `charset.json` |
+| `profile commit` | `--message TEXT` | `{"committed": bool, "commit": short sha\|null}`; stages everything `.gitignore` doesn't exclude and commits through `gooder.store.commit`; a message that isn't one non-empty line exits 2 |
 | `pick` | `--genre G --register R --audience A --words N` | *text*: first line JSON `{"ok": true, "genre", "new_label", "primary_preset", "voice_source", "low_confidence", "ids", "signoff": {"text", "from", "closing", "name"}, "length", "avoid": [phrases]}`, then the samples in data blocks within the sample excerpt cap |
 | `piece new` | `--posture P --genre G --register R --audience A --context-key K [--named-file F] [--input FILE [--pasted]] [--primary-preset ID --voice-source KIND:ID --low-confidence BOOL --d5-ids a,b]` | `{"piece": id}` |
 | `piece show` | `ID` | the piece state as JSON |
@@ -373,6 +378,13 @@ are sanitized, get `.txt` unless they end `.txt`, `.md` or `.eml`, and get `-2`,
 (`preset:<id>`, `genre:<label>`), kept for good in `drafts/offers.json`. `session` matches
 `CLAUDE_CODE_SESSION_ID` (or `CLAUDE_SESSION_ID`), which Claude Code 2.1.345 sets for the Bash tool;
 without one, a session record holds for 4 hours. `record` always prints `{"shown": true}`.
+
+**Commands for the skill.** SKILL.md's `allowed-tools` can pre-approve the plugin's scripts but not
+git or Read inside the profile, whose path comes from user config, so the skill commits with
+`profile commit` and looks at samples, the negative control, the character rules and setup progress
+through `samples list`, `negatives show`, `charset show` and `setup status`. `negatives show` frames
+the text as data because the negative is model output: a fresh random code per call, never split
+into parts.
 
 `detect` also deletes a leftover `<profile>.tmp/` and reports `cleaned_tmp`. `self_test_due` comes
 from `gooder.judge.selftest_due`, which compares `judge.json` with `claude --version` and the

@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, NoReturn, Optional, Set, Tuple
 
-from . import eml, frontmatter, paths, store
+from . import eml, formats, frontmatter, paths, store
 from . import index as draft_index
 from .errors import GWError, emit
 from .textutil import fingerprint, normalize, now, overlap, text_hash, word_count
@@ -137,6 +137,12 @@ def checkpoint(profile: Path, args: argparse.Namespace) -> None:
     emit({"step": step})
 
 
+def status(profile: Path, args: argparse.Namespace) -> None:
+    if not profile.is_dir():
+        raise GWError("no-profile", f"no profile at {profile}")
+    emit({"setup": load_setup_state(profile) if (profile / paths.SETUP_STATE).exists() else None})
+
+
 def finish(profile: Path, args: argparse.Namespace) -> None:
     load_setup_state(profile)
     store.remove(profile, paths.SETUP_STATE)
@@ -164,6 +170,12 @@ def charset_write(profile: Path, args: argparse.Namespace) -> None:
     store.write_json(profile, paths.CHARSET, rules)
     store.commit(profile, "Write character rules")
     emit({})
+
+
+def charset_show(profile: Path, args: argparse.Namespace) -> None:
+    require_profile(profile)
+    source = "profile" if (profile / paths.CHARSET).exists() else "template"
+    emit({"source": source, "charset": formats.load_charset(profile)})
 
 
 

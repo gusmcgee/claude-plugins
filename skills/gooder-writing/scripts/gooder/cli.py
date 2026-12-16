@@ -43,6 +43,7 @@ COMMANDS: Dict[Tuple[str, ...], Tuple[str, List[Arg]]] = {
     ("setup", "init"): ("setup:init", []),
     ("setup", "checkpoint"): ("setup:checkpoint", [_a("--step", type=int, required=True), _a("--data", **FILE)]),
     ("setup", "finish"): ("setup:finish", []),
+    ("setup", "status"): ("setup:status", []),
     ("setup", "collect"): ("setup:collect", [
         _a("--folder", type=Path, required=True), _a("--max-files", type=int, default=40),
         _a("--max-words", type=int, default=30000)]),
@@ -51,6 +52,8 @@ COMMANDS: Dict[Tuple[str, ...], Tuple[str, List[Arg]]] = {
     ("samples", "add"): ("samples:add", [_a("--run", required=True), _a("--tags", required=True, **FILE)]),
     ("samples", "labels"): ("samples:labels", []),
     ("samples", "info"): ("samples:info", [_a("id")]),
+    ("samples", "list"): ("samples:list_samples", []),
+    ("negatives", "show"): ("samples:show_negative", [_a("--id", default="shared")]),
     ("presets", "derive"): ("presets:derive", []),
     ("presets", "write"): ("presets:write", [_a("--file", required=True, **FILE)]),
     ("presets", "show"): ("presets:show", []),
@@ -60,6 +63,8 @@ COMMANDS: Dict[Tuple[str, ...], Tuple[str, List[Arg]]] = {
     ("voice", "forget"): ("voice:forget", [_a("--key"), _a("--trait")]),
     ("voice", "dump"): ("voice:dump", []),
     ("charset", "write"): ("setup:charset_write", [_a("--file", required=True, **FILE)]),
+    ("charset", "show"): ("setup:charset_show", []),
+    ("profile", "commit"): ("profile_cmd:commit", [_a("--message", required=True)]),
     ("pick",): ("pick:run", [
         _a("--genre", required=True), _a("--register", required=True, **REGISTER),
         _a("--audience", required=True, **AUDIENCE), _a("--words", type=int, required=True)]),
