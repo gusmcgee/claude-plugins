@@ -73,7 +73,7 @@ except ImportError:  # pragma: no cover - Windows has no fcntl; runs unlocked th
 VALID_STATUS = {"captured", "pending", "skip"}
 
 FIELDS = ("name", "type", "group", "category", "status", "file", "url", "version", "notes",
-          "withdrawn")
+          "withdrawn", "path")
 
 
 def files_of(item: dict) -> list[str]:
@@ -202,6 +202,8 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
     new_items: list[dict] = []
     changed: list[tuple[dict, str]] = []
     reverted = False
+    by_path = {str(i["path"]): i for i in data["items"] if i.get("path")}
+    moved: list[tuple[dict, str]] = []
     for s in read_scrape(args):
         sid = str(s.get("id") or "")
         if not sid or sid in seen:
@@ -211,6 +213,10 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
         if item is None:
             new_items.append(s)
             continue
+        live_path = str(s.get("path") or "")
+        if item.get("path") and live_path and live_path != item["path"] \
+                and item.get("status") == "captured":
+            moved.append((item, live_path))
         # Version drift: the source has moved since we captured it. Only meaningful
         # for items we actually captured, and only when both tokens are present —
         # a missing token is a gap in the capture, not evidence of a change.
@@ -240,6 +246,13 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
               "'...'`, and a pending one that's gone gets `status ID skip --notes '...'` (see the "
               "playbook's Step 2, or the skill's capture-loop.md).\n")
 
+    if moved:
+        print(f"{len(moved)} captured id(s) MOVED in the pile (same content, new path):")
+        for item, live_path in moved:
+            print(f"  id={str(item['id']):<12} {item['path']}  ->  {live_path}")
+        print("Update each doc's `source:`, its SOURCES.md row and the original's path in "
+              "sources/, then `manifest.py status ID captured --path NEW`.\n")
+
     if not new_items and not changed:
         print("No new ids and no version drift." if gone
               else "No new ids, no version drift — nothing to triage.")
@@ -249,6 +262,10 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
         print(f"{len(new_items)} NEW id(s) not in {path.name}:")
         for s in new_items:
             print(f"  id={str(s['id']):<12} type={str(s.get('type', '')):<10} name={s.get('name', '')}")
+            was = by_path.get(str(s.get("path") or ""))
+            if was is not None and was.get("status") == "captured" and str(was["id"]) != str(s["id"]):
+                print(f"      at {s['path']}, where captured id={was['id']} was: edited under "
+                      "hash ids? (Removed sources)")
         print(
             "\nFor each: capture it and run"
             "\n`manifest.py status ID captured --file PATH --version TOKEN` (an id that"
@@ -311,6 +328,8 @@ def cmd_import(data: dict, path: Path, args: argparse.Namespace) -> int:
         entry["status"] = args.status
         entry["version"] = s_.get("version") or ""
         entry["notes"] = args.notes or ""
+        # Under hash ids the path is the only thing tying an id to where the file sits.
+        entry["path"] = s_.get("path") if s_.get("path") not in (None, sid) else ""
         data["items"].append(entry)
         added.append(entry)
 
@@ -676,6 +695,7 @@ def main() -> int:
     st.add_argument("id")
     st.add_argument("status", choices=sorted(VALID_STATUS))
     st.add_argument("--file", help="the primary derived doc for this source")
+    st.add_argument("--path", help="where the source sits in the pile (hash ids: lets diff spot moves)")
     st.add_argument(
         "--also", action="append",
         help="an additional derived doc from the same source (repeatable)",

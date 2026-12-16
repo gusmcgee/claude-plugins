@@ -47,7 +47,8 @@ each, then `manifest.py status ID captured --version NEW_TOKEN` to clear it.
   mark the old one `status OLD skip --no-also --notes "renamed to NEW"`, and update the doc's
   `id:`/`source:`/`version:` frontmatter, its `sources/SOURCES.md` row and the original's path in
   `sources/`.
-- **Renamed under `hash` ids** shows up as nothing: when you know a file moved, update the doc's
+- **Renamed under `hash` ids** shows up as a MOVED line in `diff` (or nothing, for an item with no
+  stored path): update the doc's
   `source:`, its SOURCES.md row and the original's path by hand.
 - **Edited under `hash` ids** (one missing id plus one new one, content changed): re-convert the
   doc (new `id:`/`version:` and SOURCES.md Source id), record the new id captured as above, skip

@@ -37,6 +37,7 @@ import hashlib
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 # extension -> the "type" recorded in the manifest
@@ -105,10 +106,14 @@ def main() -> int:
         exts = DEFAULT_EXTS
 
     items, collisions, left_out = [], {}, {}
+    unreadable: list[str] = []
     for p in sorted(root.rglob("*")):
         if not p.is_file() or SKIP_DIRS & set(p.relative_to(root).parts) or p.name in SKIP_NAMES:
             continue
-        if p.name.startswith("."):
+        # Dot-folders (.ipynb_checkpoints, .Trash) hold autosaves, not sources; ~$ files are
+        # Office lock files.
+        if any(part.startswith(".") for part in p.relative_to(root).parts) \
+                or p.name.startswith("~$"):
             continue
         if (p.name in KB_FILES or p.name.startswith(SKIP_PREFIXES)) and in_kb(p):
             continue
@@ -116,8 +121,14 @@ def main() -> int:
         if exts is not None and ext not in exts:
             left_out[ext or "(none)"] = left_out.get(ext or "(none)", 0) + 1
             continue
-        rel = str(p.relative_to(root))
-        digest = sha12(p)
+        # A folder copied from a Mac or a zip may spell "México" decomposed (NFD); without
+        # normalizing, the same file gets two ids and a sweep shows a phantom rename.
+        rel = unicodedata.normalize("NFC", str(p.relative_to(root)))
+        try:
+            digest = sha12(p)
+        except OSError as e:
+            unreadable.append(f"{rel} ({e.strerror})")
+            continue
         sid = rel if args.id_mode == "path" else digest
         # Duplicates are found by CONTENT, never by id collision. Keying this on the
         # id made the check structurally dead in `--id path` mode -- where every id is
@@ -155,6 +166,9 @@ def main() -> int:
             + "  ".join(f"{k}={v}" for k, v in sorted(by_type.items())),
             file=sys.stderr,
         )
+        if unreadable:
+            print(f"\n  Couldn't read {len(unreadable)} file(s), so they aren't listed: "
+                  + ", ".join(unreadable[:10]), file=sys.stderr)
         if left_out:
             print(
                 f"\n  Left out {sum(left_out.values())} file(s) by extension: "
