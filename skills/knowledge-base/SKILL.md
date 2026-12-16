@@ -131,7 +131,8 @@ only worth asking when the preset is wrong:
 
 This writes the layer folders, `CLAUDE.md`, `UPDATE-PLAYBOOK.md`, `sources/manifest.json`,
 `sources/SOURCES.md`, `connections/CONNECTIONS.md`, `templates/`, `my-work/README.md`, a
-`.gitignore`, and copies the six maintenance
+`.gitignore`, a `.claude/settings.json` that lets `python3 tools/*` run without permission prompts,
+runs `git init` if the folder isn't in a repo yet (it commits nothing), and copies the six maintenance
 scripts into `tools/` (they live *in* the KB so it stays self-contained and portable).
 
 After scaffolding, you must:

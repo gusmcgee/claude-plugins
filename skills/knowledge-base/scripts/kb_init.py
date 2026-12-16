@@ -38,6 +38,7 @@ import argparse
 import json
 import re
 import shutil
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -425,6 +426,24 @@ def main() -> int:
             encoding="utf-8",
         )
 
+    # Connections can't be rebuilt from the sources, so a new KB starts under version
+    # control. No commit: that's the user's call.
+    setup_notes = []
+    if shutil.which("git"):
+        inside = subprocess.run(["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
+                                capture_output=True).returncode == 0
+        if not inside and subprocess.run(["git", "init", "-q", str(root)]).returncode == 0:
+            setup_notes.append("Ran git init (nothing committed yet).")
+    settings = root / ".claude" / "settings.json"
+    if not settings.exists():
+        settings.parent.mkdir(exist_ok=True)
+        settings.write_text(
+            json.dumps({"permissions": {"allow": ["Bash(python3 tools/*)"]}}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        setup_notes.append("Wrote .claude/settings.json so `python3 tools/*` runs without "
+                           "permission prompts in this KB.")
+
     # --- manifest ---
     manifest = {
         "_comment": (
@@ -480,6 +499,8 @@ def main() -> int:
 
     print(f"Scaffolded {args.name} at {root}\n")
     print("  " + "\n  ".join(sorted(p.name + "/" for p in root.iterdir() if p.is_dir())))
+    for note in setup_notes:
+        print(note)
     print("\nNext (do these now, don't leave the skeleton):")
     print("  1. Fill CLAUDE.md's mandate, framing, project facts, and directory map — no TODOs left.")
     if claims:
