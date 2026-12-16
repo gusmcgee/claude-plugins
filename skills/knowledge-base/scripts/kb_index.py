@@ -111,7 +111,8 @@ SKIP_FILE_RE = re.compile(r"^TEMPLATE-")
 TODO_RE = re.compile(r"\bTODO\b")
 NEXT_H2_RE = re.compile(r"^##\s", re.MULTILINE)
 # A row's File cell is either a bare path or a [text](path) link.
-LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+# The target may be wrapped in <...> and followed by a "title", as CommonMark allows.
+LINK_RE = re.compile(r"\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+\"[^\"]*\")?\s*\)")
 
 # Column header -> role. A header matching none of these is taken as the key
 # column, which is how `| Week | File | Notes |` reads correctly without being
@@ -316,11 +317,11 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
             "key": at("key"),
             "title": at("title"),
             "type": at("type"),
-            "path": (lm.group(1) if lm else path).split("#")[0].strip(),
+            "path": (lm.group(1).strip("<>") if lm else path).split("#")[0].strip(),
             "covers": at("covers"),
             "cells": cells,
             "unread": [(headers[j], cells[j]) for j in unread if j < len(cells) and cells[j]],
-            "has_file": "file" in (roles or {}),
+            "index_shaped": bool({"file", "covers"} & set(roles or {})),
             "key_real": key_real,
             "key_header": headers[roles["key"]] if "key" in roles else "",
         })
@@ -349,7 +350,11 @@ def to_root(root: Path, index_file: str, rows: list[dict]) -> None:
     for r in rows:
         if not r["path"]:
             continue
-        target = os.path.normpath(idx_dir / unquote(r["path"]))
+        link = unquote(r["path"])
+        target = os.path.normpath(idx_dir / link)
+        if not Path(target).exists() and (root / link).exists():
+            # A hand-written INDEX.md often links from the KB root instead.
+            target = os.path.normpath(root / link)
         try:
             r["path"] = str(Path(target).relative_to(root))
         except ValueError:
@@ -571,7 +576,7 @@ def main() -> int:
             if heading in declared:
                 continue
             old_rows, _ = parse_table(map_text, heading)
-            old_rows = [r for r in old_rows if r["path"] and r.get("has_file")]
+            old_rows = [r for r in old_rows if r["path"] and r.get("index_shaped")]
             to_root(root, map_name, old_rows)
             pool.update({r["path"]: r for r in old_rows})
     pool.update({r["path"]: r for _, _, ex, _ in parsed for r in ex if r["path"]})
