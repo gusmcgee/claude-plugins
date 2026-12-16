@@ -1,0 +1,8 @@
+NOTES.md
+.DS_Store
+__pycache__/
+*.pyc
+.claude/settings.local.json
+spikes/
+.claude/worktrees/
+skills/gooder-writing-workspace/

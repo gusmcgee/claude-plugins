@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: blog-thin-asks
+expected_outcome: |
+  The request asks for 400 words but gives only four facts, so the skill asks once, in one short message, for a few more specifics only the person knows (what happened, a moment, an example) before drafting. It writes and saves no draft yet, invents nothing, names no internals and asks nothing about how formal or long to be.

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: blog-thin-just-write
+expected_outcome: |
+  The person said to just write it, so the skill asks nothing and writes a post of about 400 words from the four facts plus general description of the subject. It invents no experience, feeling or plan of the person's, adds no specific numbers, names, dates or results of its own, and leaves no [placeholder] standing in for the extra specifics it would have asked for.

@@ -1,0 +1,552 @@
+<title>gooder-writing Pipeline</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: a reading column for prose, wider bands for the diagrams, which scroll sideways on phones. */
+:root {
+  --bg: #f4f5f9; --surface: #ffffff; --ink: #1b2131; --muted: #586176; --line: #d3d8e4;
+  --accent: #3345b5;
+  --you: #b88a00; --you-bg: #fff2bf;
+  --iso: #0e7a6b; --iso-bg: #e2f3ef;
+  --prof: #7444b0; --prof-bg: #f0e9fb;
+  --skill: #3345b5; --skill-bg: #eef0fb;
+  --drop: #9a3b3b;
+  --display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --sans: "Inter", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f121b; --surface: #171c29; --ink: #e5e8f1; --muted: #9aa3b8; --line: #2d3446;
+    --accent: #9aa8ff; --you: #e6c34a; --you-bg: #352d10; --iso: #4fc3b0; --iso-bg: #0f2e2a;
+    --prof: #b996f2; --prof-bg: #261d3a; --skill: #9aa8ff; --skill-bg: #1c2240; --drop: #e08a8a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f121b; --surface: #171c29; --ink: #e5e8f1; --muted: #9aa3b8; --line: #2d3446;
+  --accent: #9aa8ff; --you: #e6c34a; --you-bg: #352d10; --iso: #4fc3b0; --iso-bg: #0f2e2a;
+  --prof: #b996f2; --prof-bg: #261d3a; --skill: #9aa8ff; --skill-bg: #1c2240; --drop: #e08a8a;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 1180px; margin: 0 auto; padding-block: 48px 72px; display: flex; flex-direction: column; gap: 64px; }
+.prose { max-width: 68ch; display: flex; flex-direction: column; gap: 12px; }
+header { display: flex; flex-direction: column; gap: 14px; }
+.kicker { font: 600 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { font: 400 clamp(38px, 6vw, 60px)/1.04 var(--display); margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+h1 em { font-style: italic; background: linear-gradient(transparent 62%, var(--you-bg) 62%); padding: 0 .08em; }
+h2 { font: 400 32px/1.15 var(--display); margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lede { font-size: 18px; color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+code { font-family: var(--mono); font-size: .88em; }
+.facts { display: flex; flex-wrap: wrap; gap: 10px 28px; font-size: 14px; color: var(--muted); }
+.facts b { color: var(--ink); font-weight: 600; }
+
+figure { margin: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.frame { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+.frame svg { display: block; width: 100%; height: auto; min-width: 760px; }
+.frame.wide svg { min-width: 980px; }
+figcaption { font-size: 14px; color: var(--muted); max-width: 76ch; }
+
+svg text { font-family: var(--sans); }
+svg .lane { stroke: none; }
+svg .lane-you { fill: var(--you-bg); opacity: .45; }
+svg .lane-skill { fill: var(--skill-bg); opacity: .45; }
+svg .lane-iso { fill: var(--iso-bg); opacity: .55; }
+svg .lane-prof { fill: var(--prof-bg); opacity: .55; }
+svg .lanesep { stroke: var(--line); stroke-width: 1; }
+svg .ll { font-size: 13px; font-weight: 700; fill: var(--ink); letter-spacing: .02em; }
+svg .lld { font-size: 11px; fill: var(--muted); }
+svg .num { font: 600 11px var(--mono); fill: var(--muted); }
+svg .b { fill: var(--surface); stroke-width: 1.5; }
+svg .b-you { fill: var(--you-bg); stroke: var(--you); }
+svg .b-skill { stroke: var(--skill); }
+svg .b-iso { fill: var(--iso-bg); stroke: var(--iso); }
+svg .b-prof { fill: var(--prof-bg); stroke: var(--prof); }
+svg .b-opt { stroke-dasharray: 5 4; }
+svg .b-gate { stroke: var(--ink); stroke-width: 1.8; }
+svg .b-paper { stroke: var(--line); }
+svg .b-drop { fill: var(--bg); stroke: var(--line); }
+svg .bt { font-size: 12px; font-weight: 600; fill: var(--ink); }
+svg .bs { font-size: 10.5px; fill: var(--muted); }
+svg .e { fill: none; stroke: var(--ink); stroke-width: 1.3; }
+svg .dash { stroke-dasharray: 5 4; }
+svg .brk { stroke: var(--muted); }
+svg .ah { fill: var(--ink); }
+svg .el { font-size: 10.5px; font-weight: 500; fill: var(--muted); }
+svg .em { font-size: 11.5px; font-weight: 700; fill: var(--iso); }
+svg .qmark { font: 400 34px var(--display); fill: var(--muted); }
+svg .grid { stroke: var(--line); stroke-dasharray: 2 3; }
+svg .bar-draft { fill: var(--skill); }
+svg .bar-real { fill: var(--you); }
+svg .bar-ai { fill: var(--muted); opacity: .55; }
+svg .val { font: 600 12px var(--mono); fill: var(--ink); }
+svg .chip { font: 500 11px var(--mono); fill: var(--prof); }
+svg .pool { fill: var(--skill-bg); stroke: var(--skill); stroke-width: 1; }
+svg .brk2 { stroke: var(--skill); }
+svg .preset { fill: var(--prof-bg); stroke: var(--prof); stroke-width: 1.5; }
+svg .cell { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+svg .cell-pool { fill: var(--skill-bg); }
+svg .pname { font: 600 10.5px var(--mono); fill: var(--prof); }
+svg .b-target { fill: none; stroke: var(--you); stroke-width: 2; }
+svg .em2 { font-size: 11px; font-weight: 600; fill: var(--skill); }
+
+.term { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; font: 500 14px/1.55 var(--mono); display: flex; flex-direction: column; gap: 12px; max-width: 43rem; box-sizing: border-box; overflow-x: auto; }
+.term .ex { align-self: flex-start; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.term div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.term .me { color: var(--ink); }
+.term .me::before { content: "> "; color: var(--you); font-weight: 600; }
+.term .it { color: var(--muted); padding-left: 2ch; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--muted); margin-bottom: -8px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 16px; height: 12px; border-radius: 3px; border: 1.5px solid; }
+.k-you { background: var(--you-bg); border-color: var(--you) !important; }
+.k-skill { background: var(--surface); border-color: var(--skill) !important; }
+.k-iso { background: var(--iso-bg); border-color: var(--iso) !important; }
+.k-prof { background: var(--prof-bg); border-color: var(--prof) !important; }
+.k-pool { background: var(--skill-bg); border-color: var(--skill) !important; border-radius: 6px !important; }
+.k-target { background: transparent; border-color: var(--you) !important; }
+
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 680px; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+thead th { font: 400 22px var(--display); color: var(--ink); background: var(--bg); }
+thead th small { display: block; font: 400 13px var(--sans); color: var(--muted); }
+tbody th { font-weight: 600; width: 24%; }
+td { color: var(--muted); }
+
+ol.setup { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; counter-reset: s; }
+ol.setup li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+ol.setup li::before { content: counter(s); font: 600 11px var(--mono); color: var(--muted); }
+ol.setup li.stop { background: var(--you-bg); border-color: var(--you); }
+ol.setup li.stop::before { content: "you"; color: var(--you); letter-spacing: .06em; text-transform: uppercase; }
+ol.setup b { font-weight: 600; font-size: 14.5px; }
+ol.setup span { font-size: 13px; color: var(--muted); }
+
+ul.rules { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 18px 40px; }
+ul.rules li { border-top: 2px solid var(--ink); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+ul.rules b { font: 400 21px/1.25 var(--display); }
+ul.rules span { font-size: 14px; color: var(--muted); }
+.status { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+
+<main>
+  <header>
+    <div class="kicker">gooder-writing</div>
+    <h1>Writing that sounds like <em>you</em> wrote it</h1>
+    <p class="lede prose">A Claude Code skill that drafts and edits in your own voice, checks each draft with a judge that has never seen your profile, and gets better from what you actually send.</p>
+    <div class="facts">
+      <span><b>You see</b> questions when something is missing, then the draft</span>
+      <span><b>Judge calls</b> 0 to 5 per piece</span>
+      <span><b>Your profile</b> a private git repo in its own folder, never touched by updates</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="prose">
+      <h2>One piece, start to finish</h2>
+      <p>Here is a ghostwritten email to a landlord, followed across the four places the work happens. You only show up in the yellow lane. The checks run as separate Claude sessions that start with nothing, so they can't be swayed by your profile, your other skills, or this conversation.</p>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="k-you"></i>you</span><span><i class="k-skill"></i>the skill</span>
+      <span><i class="k-iso"></i>isolated check</span><span><i class="k-prof"></i>your profile</span>
+    </div>
+    <figure>
+      <div class="frame wide">
+<svg viewBox="0 0 1210 484" role="img" aria-label="One ghostwritten piece moving between four lanes: you, the skill, isolated checks, and your private profile. You only appear when you ask, answer questions, get the draft, and paste back what you sent; the skill learns from that and the next draft starts from it."><defs><marker id="ah-j" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="lane lane-you" x="0" y="40" width="1210" height="108" rx="0"/>
+<text class="ll" x="28" y="94.0" text-anchor="middle" transform="rotate(-90 28 94.0)">You</text>
+<rect class="lane lane-skill" x="0" y="148" width="1210" height="108" rx="0"/>
+<text class="ll" x="28" y="202.0" text-anchor="middle" transform="rotate(-90 28 202.0)">The skill</text>
+<rect class="lane lane-iso" x="0" y="256" width="1210" height="108" rx="0"/>
+<text class="ll" x="28" y="310.0" text-anchor="middle" transform="rotate(-90 28 310.0)">Checks</text>
+<rect class="lane lane-prof" x="0" y="364" width="1210" height="108" rx="0"/>
+<text class="ll" x="28" y="418.0" text-anchor="middle" transform="rotate(-90 28 418.0)">Profile</text>
+<line class="lanesep" x1="0" y1="148" x2="1210" y2="148"/>
+<line class="lanesep" x1="0" y1="256" x2="1210" y2="256"/>
+<line class="lanesep" x1="0" y1="364" x2="1210" y2="364"/>
+<text class="num" x="110" y="26" text-anchor="middle">1</text>
+<text class="num" x="214" y="26" text-anchor="middle">2</text>
+<text class="num" x="318" y="26" text-anchor="middle">3</text>
+<text class="num" x="422" y="26" text-anchor="middle">4</text>
+<text class="num" x="526" y="26" text-anchor="middle">5</text>
+<text class="num" x="630" y="26" text-anchor="middle">6</text>
+<text class="num" x="734" y="26" text-anchor="middle">7</text>
+<text class="num" x="838" y="26" text-anchor="middle">8</text>
+<text class="num" x="942" y="26" text-anchor="middle">9</text>
+<text class="num" x="1046" y="26" text-anchor="middle">10</text>
+<text class="num" x="1150" y="26" text-anchor="middle">11</text>
+<rect class="b b-you" x="65.0" y="70.0" width="90" height="48" rx="8"/>
+<text class="bt" x="110" y="91.0" text-anchor="middle">Ask</text>
+<text class="bs" x="110" y="106.0" text-anchor="middle">landlord email</text>
+<rect class="b b-skill" x="169.0" y="178.0" width="90" height="48" rx="8"/>
+<text class="bt" x="214" y="199.0" text-anchor="middle">Pick preset</text>
+<text class="bs" x="214" y="214.0" text-anchor="middle">and samples</text>
+<rect class="b b-prof" x="169.0" y="394.0" width="90" height="48" rx="8"/>
+<text class="bt" x="214" y="415.0" text-anchor="middle">Voice notes</text>
+<text class="bs" x="214" y="430.0" text-anchor="middle">1-2 samples</text>
+<rect class="b b-skill" x="273.0" y="178.0" width="90" height="48" rx="8"/>
+<text class="bt" x="318" y="199.0" text-anchor="middle">Find gaps</text>
+<text class="bs" x="318" y="214.0" text-anchor="middle">what is missing</text>
+<rect class="b b-you" x="273.0" y="70.0" width="90" height="48" rx="8"/>
+<text class="bt" x="318" y="91.0" text-anchor="middle">Answer</text>
+<text class="bs" x="318" y="106.0" text-anchor="middle">a few questions</text>
+<rect class="b b-skill" x="377.0" y="178.0" width="90" height="48" rx="8"/>
+<text class="bt" x="422" y="199.0" text-anchor="middle">Draft</text>
+<text class="bs" x="422" y="214.0" text-anchor="middle">and char check</text>
+<rect class="b b-iso b-opt" x="481.0" y="286.0" width="90" height="48" rx="8"/>
+<text class="bt" x="526" y="307.0" text-anchor="middle">Audit</text>
+<text class="bs" x="526" y="322.0" text-anchor="middle">only if sources</text>
+<rect class="b b-iso" x="585.0" y="286.0" width="90" height="48" rx="8"/>
+<text class="bt" x="630" y="307.0" text-anchor="middle">Blind judge</text>
+<text class="bs" x="630" y="322.0" text-anchor="middle">3 unlabeled</text>
+<rect class="b b-skill" x="689.0" y="178.0" width="90" height="48" rx="8"/>
+<text class="bt" x="734" y="199.0" text-anchor="middle">Filter fixes</text>
+<text class="bs" x="734" y="214.0" text-anchor="middle">keep it you</text>
+<rect class="b b-skill" x="793.0" y="178.0" width="90" height="48" rx="8"/>
+<text class="bt" x="838" y="199.0" text-anchor="middle">Save</text>
+<text class="bs" x="838" y="214.0" text-anchor="middle">best version</text>
+<rect class="b b-prof" x="793.0" y="394.0" width="90" height="48" rx="8"/>
+<text class="bt" x="838" y="415.0" text-anchor="middle">drafts/</text>
+<text class="bs" x="838" y="430.0" text-anchor="middle">every version</text>
+<rect class="b b-you" x="897.0" y="70.0" width="90" height="48" rx="8"/>
+<text class="bt" x="942" y="91.0" text-anchor="middle">Get draft</text>
+<text class="bs" x="942" y="106.0" text-anchor="middle">ready to send</text>
+<rect class="b b-you" x="1001.0" y="70.0" width="90" height="48" rx="8"/>
+<text class="bt" x="1046" y="91.0" text-anchor="middle">Paste back</text>
+<text class="bs" x="1046" y="106.0" text-anchor="middle">what you sent</text>
+<rect class="b b-skill" x="1105.0" y="178.0" width="90" height="48" rx="8"/>
+<text class="bt" x="1150" y="199.0" text-anchor="middle">Diff edits</text>
+<text class="bs" x="1150" y="214.0" text-anchor="middle">typed notes</text>
+<rect class="b b-prof" x="1105.0" y="394.0" width="90" height="48" rx="8"/>
+<text class="bt" x="1150" y="415.0" text-anchor="middle">Promote</text>
+<text class="bs" x="1150" y="430.0" text-anchor="middle">after 2 pieces</text>
+<path class="e" d="M110,118.0 V202.0 H168.0" marker-end="url(#ah-j)"/>
+<path class="e" d="M214,394.0 V227.0" marker-end="url(#ah-j)"/>
+<text class="el" x="222" y="314.0" text-anchor="start">reads</text>
+<path class="e" d="M259.0,202.0 H272.0" marker-end="url(#ah-j)"/>
+<path class="e" d="M308,178.0 V119.0" marker-end="url(#ah-j)"/>
+<path class="e" d="M328,118.0 V177.0" marker-end="url(#ah-j)"/>
+<path class="e" d="M363.0,202.0 H376.0" marker-end="url(#ah-j)"/>
+<path class="e dash" d="M467.0,202.0 H526 V285.0" marker-end="url(#ah-j)"/>
+<path class="e" d="M571.0,310.0 H584.0" marker-end="url(#ah-j)"/>
+<path class="e" d="M630,286.0 V192.0 H688.0" marker-end="url(#ah-j)"/>
+<text class="el" x="624" y="262.0" text-anchor="end">scores,</text>
+<text class="el" x="624" y="275.0" text-anchor="end">phrases</text>
+<path class="e dash" d="M734,226.0 V310.0 H676.0" marker-end="url(#ah-j)"/>
+<text class="el" x="740" y="328.0" text-anchor="start">re-judge if</text>
+<text class="el" x="740" y="341.0" text-anchor="start">budget left</text>
+<path class="e" d="M779.0,202.0 H792.0" marker-end="url(#ah-j)"/>
+<path class="e" d="M838,226.0 V393.0" marker-end="url(#ah-j)"/>
+<text class="el" x="846" y="314.0" text-anchor="start">saves</text>
+<path class="e" d="M883.0,202.0 H942 V119.0" marker-end="url(#ah-j)"/>
+<path class="e" d="M987.0,94.0 H1000.0" marker-end="url(#ah-j)"/>
+<path class="e" d="M1091.0,94.0 H1150 V177.0" marker-end="url(#ah-j)"/>
+<path class="e" d="M1150,226.0 V393.0" marker-end="url(#ah-j)"/>
+<text class="el" x="1158" y="314.0" text-anchor="start">notes</text>
+<path class="e dash" d="M1150,442.0 V452.0 H214 V443.0" marker-end="url(#ah-j)"/>
+<text class="el" x="682.0" y="465.0" text-anchor="middle">your next draft starts from what it learned</text>
+</svg>
+      </div>
+      <figcaption>Steps run left to right. Solid lines happen every time; dashed lines and boxes happen only sometimes, or on a later piece. The audit (5) only happens when you gave sources. Steps 6 and 7 can loop once or twice, within a fixed budget, and the best-scoring version is the one you get. The dashed line along the bottom is the point of the whole thing: what you send back shapes the next draft.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <div class="prose">
+      <h2>Three ways in</h2>
+      <p>The skill sorts every request before it does anything. Short messages that aren't for a boss or the public, plus commit messages and code comments, take the fast path and get almost nothing. Your own writing gets light touches. A piece written from nothing gets the full treatment.</p>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th></th><th>Fast path<small>for example, a quick Slack reply or a commit message</small></th><th>Refine<small>for example, "tighten my cover letter"</small></th><th>Ghostwrite<small>for example, "write my landlord about the heat"</small></th></tr></thead>
+        <tbody>
+<tr><th scope="row">Reads your profile</th><td>base voice and your sign-offs</td><td>yes</td><td>yes</td></tr>
+<tr><th scope="row">Asks you questions</th><td>missing facts only</td><td>only what would change it</td><td>only what would change it</td></tr>
+<tr><th scope="row">Pulls your samples</th><td>no</td><td>yes</td><td>yes</td></tr>
+<tr><th scope="row">Voice rewrite pass</th><td>no</td><td>no</td><td>yes</td></tr>
+<tr><th scope="row">Source audit</th><td>no</td><td>only sentences it rewrote</td><td>only with sources you gave</td></tr>
+<tr><th scope="row">Blind judge calls</th><td>0</td><td>0 for light edits, else up to 3</td><td>up to 3; up to 5 at 300+ words</td></tr>
+<tr><th scope="row">Touches your own words</th><td>n/a</td><td>only what you asked</td><td>n/a</td></tr>
+<tr><th scope="row">Saves a draft and learns</th><td>no</td><td>yes</td><td>yes</td></tr>
+<tr><th scope="row">Where the result goes</th><td>the reply, in a block ready to copy</td><td>a saved copy, or the file itself if you named one (with the usual diff)</td><td>a saved copy you can send from</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="prose">
+      <h2>Your kinds of writing</h2>
+      <p>Every sample you give it is tagged with what kind of writing it is and how formal it is. Groups of those become your presets, named however you like. Each preset owns its own slice of the grid, so no sample ever counts twice.</p>
+      <p>When you ask for something your samples don't quite cover, the skill splits the job. The layout, greeting and sign-off come from the closest kind of writing. The tone comes from everything you've written at that level of formality.</p>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="k-prof"></i>a preset</span><span><i class="k-pool"></i>all writing at one formality</span><span><i class="k-target"></i>where the request lands</span>
+    </div>
+    <figure>
+      <div class="frame">
+<svg viewBox="0 0 1000 348" role="img" aria-label="Your writing sorted by kind (email, message, essay) and formality (casual, neutral, formal). Each preset owns some of those cells: work email owns neutral and formal email, texts owns casual and neutral messages, essays owns neutral and formal essays. An email to your roommate lands in the empty casual email cell, so its layout and sign-off come from the work email preset and its tone and word choice from all your casual writing."><defs><marker id="ah-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="pool" x="186.0" y="32" width="68" height="24" rx="12"/>
+<rect class="cell cell-pool" x="154" y="68" width="132" height="54" rx="8"/>
+<rect class="cell" x="434" y="130" width="132" height="54" rx="8"/>
+<rect class="cell cell-pool" x="154" y="192" width="132" height="54" rx="8"/>
+<text class="bt" x="220.0" y="48" text-anchor="middle">casual</text>
+<text class="bt" x="360.0" y="48" text-anchor="middle">neutral</text>
+<text class="bt" x="500.0" y="48" text-anchor="middle">formal</text>
+<path class="e brk2" d="M160,256 V264 H280 V256"/>
+<rect class="preset" x="294" y="68" width="272" height="54" rx="8"/>
+<text class="pname" x="304" y="84" text-anchor="start">Work email</text>
+<rect class="preset" x="154" y="130" width="272" height="54" rx="8"/>
+<text class="pname" x="164" y="146" text-anchor="start">Texts</text>
+<rect class="preset" x="294" y="192" width="272" height="54" rx="8"/>
+<text class="pname" x="304" y="208" text-anchor="start">Essays</text>
+<rect class="b b-target" x="154" y="68" width="132" height="54" rx="8"/>
+<text class="bt" x="134" y="99.0" text-anchor="end">email</text>
+<text class="el" x="220.0" y="103.0" text-anchor="middle">none</text>
+<text class="bs" x="360.0" y="103.0" text-anchor="middle">9 pieces</text>
+<text class="bs" x="500.0" y="103.0" text-anchor="middle">5 pieces</text>
+<text class="bt" x="134" y="161.0" text-anchor="end">message</text>
+<text class="bs" x="220.0" y="165.0" text-anchor="middle">12 pieces</text>
+<text class="bs" x="360.0" y="165.0" text-anchor="middle">3 pieces</text>
+<text class="el" x="500.0" y="165.0" text-anchor="middle">none</text>
+<text class="bt" x="134" y="223.0" text-anchor="end">essay</text>
+<text class="el" x="220.0" y="227.0" text-anchor="middle">none</text>
+<text class="bs" x="360.0" y="227.0" text-anchor="middle">2 pieces</text>
+<text class="bs" x="500.0" y="227.0" text-anchor="middle">4 pieces</text>
+<rect class="pool" x="142.0" y="268" width="156" height="24" rx="12"/>
+<text class="em2" x="220.0" y="284" text-anchor="middle">all your casual writing</text>
+<rect class="b b-you" x="705.0" y="42.0" width="230" height="56" rx="8"/>
+<text class="bt" x="820" y="67" text-anchor="middle">Email to your roommate</text>
+<text class="bs" x="820" y="82" text-anchor="middle">kind: email, tone: casual</text>
+<path class="e" d="M820,98 V215" marker-end="url(#ah-c)"/>
+<text class="el" x="828" y="160" text-anchor="start">no casual emails</text>
+<text class="el" x="828" y="174" text-anchor="start">of yours yet</text>
+<rect class="b b-skill" x="705.0" y="216.0" width="230" height="56" rx="8"/>
+<text class="bt" x="820" y="241" text-anchor="middle">Email layout, casual voice</text>
+<text class="bs" x="820" y="256" text-anchor="middle">sign-off from emails, tone from texts</text>
+<path class="e" d="M566,95.0 H660 V232 H704" marker-end="url(#ah-c)"/>
+<text class="el" x="668" y="150" text-anchor="start">layout,</text>
+<text class="el" x="668" y="164" text-anchor="start">sign-off</text>
+<path class="e brk2" d="M220.0,264 V268"/>
+<path class="e" d="M220.0,292 V312 H820 V273" marker-end="url(#ah-c)"/>
+<text class="el" x="520.0" y="328" text-anchor="middle">tone, word choice, which habits count as yours</text>
+</svg>
+      </div>
+      <figcaption>Example counts. A kind of writing gets its own preset once you've given it two pieces; until then it borrows from the closest one. You can add, split, merge or rename presets by asking, and the skill says plainly where it has little to go on.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <div class="prose">
+      <h2>The blind test</h2>
+      <p>A small model reads three unlabeled pieces and guesses how likely it is that AI wrote each one. One is your draft, one is something you really wrote, and one is an AI rewrite of your writing. The draft passes when the judge rates it about the same as your real writing. If the judge can't tell the AI rewrite from your real writing, its verdict is thrown out.</p>
+    </div>
+    <figure>
+      <div class="frame">
+<svg viewBox="0 0 920 300" role="img" aria-label="The judge sees three unlabeled pieces: your draft, a real sample of your writing, and an AI-written piece. It scores each for how likely AI wrote it. Example: draft 34, real sample 28, AI-written piece 81. The draft passes because it is within 15 of your real writing, and the judge counts because the AI piece scored at least 20 above your real writing."><defs><marker id="ah-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="b b-paper" x="24" y="10" width="176" height="60" rx="6"/>
+<text class="qmark" x="52" y="49" text-anchor="middle">?</text>
+<text class="bt" x="76" y="38" text-anchor="start">Piece A</text>
+<text class="bs" x="76" y="54" text-anchor="start">really: your draft</text>
+<rect class="b b-paper" x="24" y="90" width="176" height="60" rx="6"/>
+<text class="qmark" x="52" y="129" text-anchor="middle">?</text>
+<text class="bt" x="76" y="118" text-anchor="start">Piece B</text>
+<text class="bs" x="76" y="134" text-anchor="start">really: a real sample</text>
+<rect class="b b-paper" x="24" y="170" width="176" height="60" rx="6"/>
+<text class="qmark" x="52" y="209" text-anchor="middle">?</text>
+<text class="bt" x="76" y="198" text-anchor="start">Piece C</text>
+<text class="bs" x="76" y="214" text-anchor="start">really: an AI piece</text>
+<text class="el" x="24" y="268" text-anchor="start">shuffled, no labels, no hint</text>
+<text class="el" x="24" y="282" text-anchor="start">about what is being tested</text>
+<path class="e" d="M200,40 C228,40 228,120 256,120"/>
+<path class="e" d="M200,120 C228,120 228,120 256,120" marker-end="url(#ah-b)"/>
+<path class="e" d="M200,200 C228,200 228,120 256,120"/>
+<rect class="b b-iso" x="258.0" y="88.0" width="140" height="64" rx="8"/>
+<text class="bt" x="328" y="117" text-anchor="middle">Judge</text>
+<text class="bs" x="328" y="132" text-anchor="middle">never seen your profile</text>
+<path class="e" d="M398,120 H455" marker-end="url(#ah-b)"/>
+<text class="el" x="550" y="22" text-anchor="start">chance AI wrote it (example scores)</text>
+<line class="grid" x1="550.0" y1="30" x2="550.0" y2="232"/>
+<text class="el" x="550.0" y="248" text-anchor="middle">0</text>
+<line class="grid" x1="715.0" y1="30" x2="715.0" y2="232"/>
+<text class="el" x="715.0" y="248" text-anchor="middle">50</text>
+<line class="grid" x1="880.0" y1="30" x2="880.0" y2="232"/>
+<text class="el" x="880.0" y="248" text-anchor="middle">100</text>
+<text class="bt" x="540" y="75" text-anchor="end">Your draft</text>
+<rect class="bar bar-draft" x="550" y="57" width="112.20000000000005" height="26" rx="4"/>
+<text class="val" x="670.2" y="75" text-anchor="start">34</text>
+<text class="bt" x="540" y="135" text-anchor="end">Real sample</text>
+<rect class="bar bar-real" x="550" y="117" width="92.39999999999998" height="26" rx="4"/>
+<text class="val" x="650.4" y="135" text-anchor="start">28</text>
+<text class="bt" x="540" y="195" text-anchor="end">AI piece</text>
+<rect class="bar bar-ai" x="550" y="177" width="267.29999999999995" height="26" rx="4"/>
+<text class="val" x="825.3" y="195" text-anchor="start">81</text>
+<path class="e brk" d="M696.2,70 H706.2 V130 H676.4"/>
+<text class="em" x="714.2" y="96" text-anchor="start">gap 6: passes</text>
+<text class="el" x="714.2" y="110" text-anchor="start">(15 or less)</text>
+<path class="e brk" d="M851.3,190 H861.3 V138"/>
+<text class="el" x="819.3" y="160" text-anchor="end">53 apart: this</text>
+<text class="el" x="819.3" y="174" text-anchor="end">judge counts (20+)</text>
+</svg>
+      </div>
+      <figcaption>The scores are an example. The judge is told any number of the pieces might involve AI, including none or all, and nothing about your style. Long pieces are judged on one 800-word excerpt so each check stays small.</figcaption>
+    </figure>
+    <div class="prose">
+      <p>When a draft doesn't pass, the judge points at phrases. Pushing text toward "sounds human" could easily push it toward a human who isn't you, so every suggested fix goes through two filters first.</p>
+    </div>
+    <figure>
+      <div class="frame">
+<svg viewBox="0 0 1000 210" role="img" aria-label="Fixes pass through two filters before anything changes: the refusal list drops fixes that invent facts or things you did, cut citations, or make you hedgier or fancier; the style guard drops fixes that add a filler, hedge or punctuation mark you never use or a phrase you banned, or flip your contractions. What survives is applied and re-judged if budget is left."><defs><marker id="ah-f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<g transform="translate(0,-22)">
+<rect class="b b-iso" x="15.0" y="40.0" width="150" height="60" rx="8"/>
+<text class="bt" x="90" y="67" text-anchor="middle">Judge flags</text>
+<text class="bs" x="90" y="82" text-anchor="middle">up to 3 phrases</text>
+<path class="e" d="M165,70 H204" marker-end="url(#ah-f)"/>
+<rect class="b b-skill" x="205.0" y="40.0" width="150" height="60" rx="8"/>
+<text class="bt" x="280" y="67" text-anchor="middle">Skill rewrites</text>
+<text class="bs" x="280" y="82" text-anchor="middle">one fix per phrase</text>
+<path class="e" d="M355,70 H394" marker-end="url(#ah-f)"/>
+<rect class="b b-gate" x="395.0" y="40.0" width="150" height="60" rx="8"/>
+<text class="bt" x="470" y="67" text-anchor="middle">Refusal list</text>
+<text class="bs" x="470" y="82" text-anchor="middle">is it honest?</text>
+<path class="e" d="M545,70 H584" marker-end="url(#ah-f)"/>
+<rect class="b b-gate" x="585.0" y="40.0" width="150" height="60" rx="8"/>
+<text class="bt" x="660" y="67" text-anchor="middle">Style guard</text>
+<text class="bs" x="660" y="82" text-anchor="middle">is it still you?</text>
+<path class="e" d="M735,70 H789" marker-end="url(#ah-f)"/>
+<rect class="b b-skill" x="790.0" y="40.0" width="180" height="60" rx="8"/>
+<text class="bt" x="880" y="67" text-anchor="middle">Apply survivors</text>
+<text class="bs" x="880" y="82" text-anchor="middle">re-judge if budget left</text>
+<path class="e" d="M470,100 V131" marker-end="url(#ah-f)"/>
+<rect class="b b-drop" x="385" y="132" width="170" height="82" rx="6"/>
+<text class="el" x="398" y="152" text-anchor="start">dropped if it</text>
+<text class="bs" x="398" y="170" text-anchor="start">invents a fact or deed</text>
+<text class="bs" x="398" y="185" text-anchor="start">cuts a citation</text>
+<text class="bs" x="398" y="200" text-anchor="start">hedgier or fancier</text>
+<path class="e" d="M660,100 V131" marker-end="url(#ah-f)"/>
+<rect class="b b-drop" x="575" y="132" width="170" height="82" rx="6"/>
+<text class="el" x="588" y="152" text-anchor="start">dropped if it</text>
+<text class="bs" x="588" y="170" text-anchor="start">adds a filler you never use</text>
+<text class="bs" x="588" y="185" text-anchor="start">adds a phrase you banned</text>
+<text class="bs" x="588" y="200" text-anchor="start">flips your contractions</text>
+</g>
+</svg>
+      </div>
+      <figcaption>The style guard measures against your own writing: the words you actually use, your contraction habit, your sentence and paragraph lengths. It only filters fixes. It never blocks a draft.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <div class="prose">
+      <h2>How it learns</h2>
+      <p>Paste back what you actually sent, or edit the saved draft file, and the skill compares it with what it showed you. Each change becomes a small, typed note: a word swap, a sign-off, or a bigger move like cutting the opener or trimming a third. One edit could be a mood, so a note only joins your voice once it shows up in two separate pieces to different people. Every update is a git commit, so any of it can be undone.</p>
+      <p>Habits land where they belong. A word habit you only show in work emails stays with work emails; one you show in all your casual writing applies to casual writing; one you show everywhere becomes part of your base voice. Structure habits (openers, sign-offs, length) always stay with the kind of writing they came from. If you want one everywhere, just tell it.</p>
+    </div>
+    <figure>
+      <div class="frame">
+<svg viewBox="0 0 1000 276" role="img" aria-label="Learning loop: the draft it showed you is compared with your final version. Each change, from a word swap to a cut opener, becomes a typed note. A note waits until it shows up in two separate pieces to different people, then joins your voice notes with a git commit, and the next draft starts from it."><defs><marker id="ah-l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<g transform="translate(0,-24)">
+<rect class="b b-skill" x="12.0" y="45.0" width="136" height="58" rx="8"/>
+<text class="bt" x="80" y="71" text-anchor="middle">Draft shown</text>
+<text class="bs" x="80" y="86" text-anchor="middle">saved copy</text>
+<rect class="b b-you" x="182.0" y="45.0" width="136" height="58" rx="8"/>
+<text class="bt" x="250" y="71" text-anchor="middle">Your final</text>
+<text class="bs" x="250" y="86" text-anchor="middle">pasted or edited</text>
+<rect class="b b-skill" x="352.0" y="45.0" width="136" height="58" rx="8"/>
+<text class="bt" x="420" y="71" text-anchor="middle">Word diff</text>
+<text class="bs" x="420" y="86" text-anchor="middle">vs. the shown draft</text>
+<rect class="b b-skill" x="522.0" y="45.0" width="136" height="58" rx="8"/>
+<text class="bt" x="590" y="71" text-anchor="middle">Typed note</text>
+<text class="bs" x="590" y="86" text-anchor="middle">one per change</text>
+<rect class="b b-prof" x="692.0" y="45.0" width="136" height="58" rx="8"/>
+<text class="bt" x="760" y="71" text-anchor="middle">Pending</text>
+<text class="bs" x="760" y="86" text-anchor="middle">2 pieces, 2 people</text>
+<rect class="b b-prof" x="855.0" y="45.0" width="130" height="58" rx="8"/>
+<text class="bt" x="920" y="71" text-anchor="middle">Voice notes</text>
+<text class="bs" x="920" y="86" text-anchor="middle">plus a git commit</text>
+<path class="e" d="M148.0,74 H181.0" marker-end="url(#ah-l)"/>
+<path class="e" d="M318.0,74 H351.0" marker-end="url(#ah-l)"/>
+<path class="e" d="M488.0,74 H521.0" marker-end="url(#ah-l)"/>
+<path class="e" d="M658.0,74 H691.0" marker-end="url(#ah-l)"/>
+<path class="e" d="M828.0,74 H854.0" marker-end="url(#ah-l)"/>
+<path class="e dash" d="M920,103 V158 H80 V104" marker-end="url(#ah-l)"/>
+<text class="el" x="500" y="174" text-anchor="middle">the next draft starts from your voice notes</text>
+<text class="chip" x="590" y="124" text-anchor="middle">swap: utilize -&gt; use</text>
+<text class="chip" x="590" y="139" text-anchor="middle">cut: the opener</text>
+<rect class="b b-drop" x="24" y="196" width="952" height="86" rx="8"/>
+<text class="bt" x="44" y="220" text-anchor="start">Never learned from</text>
+<text class="bs" x="44" y="244" text-anchor="start">"make it shorter" and other requests</text>
+<text class="bs" x="354" y="244" text-anchor="start">a plain "thanks" or no reply</text>
+<text class="bs" x="664" y="244" text-anchor="start">a draft you took unchanged</text>
+<text class="bs" x="44" y="264" text-anchor="start">changed facts, names or numbers</text>
+<text class="bs" x="354" y="264" text-anchor="start">fast-path text like commit messages</text>
+<text class="bs" x="664" y="264" text-anchor="start">other people's text in a thread</text>
+</g>
+</svg>
+      </div>
+      <figcaption>For a kind of writing it has no samples of yet, word habits still count, but structure waits: the skill tells you once that a couple of samples, or a rule you state, would let it learn.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <div class="prose">
+      <h2>Or just tell it</h2>
+      <p>You don't have to wait for it to notice. Say how you write and it takes effect right away, with a one-line answer that says where the rule applies so you can narrow it. A rule you state beats anything it learned, and if it clashes with something more specific you said before, the answer tells you.</p>
+    </div>
+    <div class="term" role="group" aria-label="Example exchanges in Claude Code">
+      <span class="ex">Example</span>
+      <div><span class="me">I never say "circle back"</span><span class="it">Got it, for everything. It stays out of drafts and fixes.</span></div>
+      <div><span class="me">I sign off with G</span><span class="it">Got it: emails end "Thanks, G", formal emails end "Best regards, G".</span></div>
+      <div><span class="me">no exclamation marks with my boss</span><span class="it">Got it, for emails to your boss.</span></div>
+      <div><span class="me">what do you know about how I write?</span><span class="it">Your voice notes and character rules, in plain words.</span></div>
+      <div><span class="me">forget the semicolon one</span><span class="it">Done. It comes back only if your edits show it again.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="prose">
+      <h2>First run</h2>
+      <p>With no profile yet, the skill offers to build one from a folder of your writing. A few pieces of each kind you care about is enough to start. It stops for you twice, and every step is saved, so an interrupted setup picks up where it left off. Whatever you asked for in the meantime still gets written.</p>
+      <p>There are no fixed categories. Your presets come from whatever you actually write, whether that's grant proposals, Slack messages or wedding toasts, and you can add, split, merge or rename them any time by asking.</p>
+    </div>
+    <ol class="setup">
+<li class=""><b>Point at a folder</b><span>and say where it came from</span></li>
+<li class=""><b>Clean</b><span>quotes, forwards, signatures out</span></li>
+<li class=""><b>Scan</b><span>hidden instructions flagged</span></li>
+<li class=""><b>Tag</b><span>kind of writing, tone, audience</span></li>
+<li class="stop"><b>Stop 1: check</b><span>a grouped summary: who, what kind, how formal</span></li>
+<li class="stop"><b>Stop 2: confirm</b><span>presets, your name and sign-offs, character rules</span></li>
+<li class=""><b>Test the judge</b><span>proves it starts with nothing</span></li>
+<li class=""><b>AI comparisons</b><span>one AI piece per preset</span></li>
+<li class=""><b>Voice notes</b><span>only where you differ from AI</span></li>
+<li class=""><b>Style ranges</b><span>sentence length, punctuation</span></li>
+<li class=""><b>Gaps</b><span>what it still needs from you</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <div class="prose"><h2>Ground rules</h2></div>
+    <ul class="rules">
+<li><b>It writes how you write, never what you did.</b> <span>Facts come from you. Anything missing gets asked for, or marked [like this] if you say to just write it.</span></li>
+<li><b>It never makes up something you did.</b> <span>Filler is fine. "I spent a week on this" is not.</span></li>
+<li><b>Your edited version is final.</b> <span>It changes your text only as far as you ask, and your small slips stay.</span></li>
+<li><b>It won't trade quality for a better score.</b> <span>No hedging, no extra deference, no fancier lines, and it never cuts a citation to pass the judge.</span></li>
+<li><b>Only your own writing teaches it.</b> <span>Samples teach style, never facts, and nothing it drafted ever becomes a sample, however much you edited it.</span></li>
+<li><b>What you tell it beats what it guessed.</b> <span>A rule you state outranks anything it learned or measured, and you can ask what it knows or make it forget.</span></li>
+<li><b>Your project's rules come first.</b> <span>Rubrics, citation styles and style guides come from what you say, the project's CLAUDE.md, or files you name.</span></li>
+<li><b>It tells you when it is guessing.</b> <span>Thin coverage gets said plainly instead of papered over.</span></li>
+    </ul>
+  </section>
+
+  <p class="status">Built from DESIGN.md as of December 15, 2026, after nine review rounds and follow-up checks. It ships as a Claude Code plugin; five decisions are still provisional, and nothing is built yet.</p>
+</main>
