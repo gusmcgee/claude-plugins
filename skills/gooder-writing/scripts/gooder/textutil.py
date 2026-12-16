@@ -4,7 +4,7 @@ import hashlib
 import re
 from datetime import datetime, timezone
 
-_WORD = re.compile(r"[A-Za-z0-9À-￿]+(?:['’][A-Za-z]+)*")
+_WORD = re.compile(r"[^\W_]+(?:['\u2019][^\W_]+)*")
 
 
 def normalize(text: str) -> str:

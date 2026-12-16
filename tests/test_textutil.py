@@ -8,6 +8,10 @@ class TextUtilTest(unittest.TestCase):
     def test_words_keep_contractions(self) -> None:
         self.assertEqual(textutil.words("I don't know, it's fine."), ["I", "don't", "know", "it's", "fine"])
 
+    def test_dashes_and_curly_quotes_split_words(self) -> None:
+        self.assertEqual(textutil.words("word\u2014word \u201cquoted\u201d it\u2019s caf\u00e9"),
+                         ["word", "word", "quoted", "it\u2019s", "caf\u00e9"])
+
     def test_hash_ignores_line_endings(self) -> None:
         self.assertEqual(textutil.text_hash("a\r\nb"), textutil.text_hash("a\nb"))
 

@@ -75,7 +75,7 @@ class VoiceTest(unittest.TestCase):
 class JsonFilesTest(unittest.TestCase):
     def test_template_charset(self) -> None:
         charset = formats.load_charset(None)
-        self.assertIn("—", charset["banned"])
+        self.assertIn("\u2014", charset["banned"])
         self.assertTrue(charset["exempt_quoted"])
 
     def test_judge_state_defaults(self) -> None:
