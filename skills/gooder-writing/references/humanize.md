@@ -13,8 +13,6 @@ working copy still holds.
 
 1. For each fix, write a replacement for `phrase` in the person's voice, as they would write it
    (the D5 samples and `voice show` traits), fixing the `problem`. Keep the rest of the sentence.
-   A flagged quip or flourish usually reads better cut or said plainly than swapped for a new one:
-   a replacement that is another tell catalog pattern just moves the flag.
 2. Drop every fix the refusal list rules out. In refine, also drop any fix outside the spans you
    rewrote, unless the request asked to make the whole text sound less generated; list flagged
    phrases in the person's untouched text after the draft instead.
