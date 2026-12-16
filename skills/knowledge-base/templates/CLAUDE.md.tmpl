@@ -7,8 +7,8 @@ map of everything here plus the rules for using it. Purpose: store all material 
 ## Standing mandate
 Be the current, authoritative source on this material. Three duties:
 - **Answer from the files, with citations.**
-- **Keep the KB current.** On *"run an update"* (or "sync", "grab the new stuff"), or whenever new
-  material appears, follow **[UPDATE-PLAYBOOK.md](UPDATE-PLAYBOOK.md)**: enumerate the source, diff
+- **Keep the KB current.** On *"run an update"* (or "sync", "grab the new stuff"), or when new
+  material is handed over, follow **[UPDATE-PLAYBOOK.md](UPDATE-PLAYBOOK.md)**: enumerate the source, diff
   against `sources/manifest.json` (`python3 tools/manifest.py diff ...` — the mechanical source of
   truth), capture what's new, and **always update the indexes + the manifest**. Finish with
   `python3 tools/kb_audit.py --strict` and fix what it finds before reporting the sweep done.

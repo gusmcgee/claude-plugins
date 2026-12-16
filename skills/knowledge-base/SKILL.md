@@ -30,7 +30,8 @@ Six ideas carry the whole thing:
    in a table across the repo from it. `scripts/kb_index.py` builds the rows from the files and the
    audit flags it when the two disagree — a hand-kept index is correct the day it's written and quietly
    wrong after the next half-finished capture. *How many* tables there are and what they're keyed by
-   is the corpus's business: declare them in `audit.indexes`, key a column on any frontmatter field
+   is the corpus's business: declare them in `audit.indexes` (`references/conventions.md` has the
+   format, including a per-folder `INDEX.md` split), key a column on any frontmatter field
    (`week`, `unit`, `docket`), and if an axis isn't in the documents, put it there rather than
    keeping it only in the table.
 6. **Check the rules mechanically.** Every anti-drift rule worth stating is worth enforcing:
@@ -82,7 +83,7 @@ Run them **without being asked**, at these moments:
 | Finishing any capture, however small | `kb_audit.py --strict`, and fix what it reports in the same pass |
 | After editing connections, indexes, or renaming a file | `kb_audit.py` (folds in the link check) |
 | First substantive turn in a KB you haven't touched this session | `kb_audit.py --quiet`, and `kb_sync.py` (see *Working in a KB built a while ago* above for `--skill-dir`) if it's been a while |
-| The user mentions material you haven't captured (without handing it over) | `manifest.py diff` / `import` — record it as pending before anything else |
+| The user mentions material you haven't captured (without handing it over) | `manifest.py diff` / `import` — record it as pending before anything else (`manifest.py upcoming add "..."` if it has no id yet); run the full loop when they ask or hand it over |
 | Asked "what's left?" / "how far along are we?" | `manifest.py stats` and `pending` |
 
 If a run fails or reports problems, say so plainly with the output. Reporting a clean audit you
@@ -122,9 +123,11 @@ only worth asking when the preset is wrong:
   own rule. A sponsored build mixes *what the client asked for* with *what a standard requires*
   and *what the team decided*; a legal corpus mixes statute with case with internal memo; intel
   mixes vendor claim with our own measurement. Conflating any two is the failure this rule exists
-  to catch — so the rule ships with the buckets filled and the ordering, ✅/❌ pair, and
-  folder-is-a-hint caveat left as TODOs for you to write. Pass `none` for a corpus with one kind
-  of claim.
+  to catch — so where the layout has a preset (`sponsored`, `legal`, `intel` and others; not
+  `archive`, or any layout once `--folders` replaces its folders) the rule ships with the buckets
+  filled and the ordering, ✅/❌ pair, and folder-is-a-hint caveat left as TODOs for you to write;
+  otherwise it ships as a TODO asking whether the corpus mixes kinds of claim. Pass `none` for a
+  corpus with one kind of claim.
 - **`--source-scheme`** — what an id and a **version token** look like here. See *Provenance and
   staleness* below.
 
@@ -146,7 +149,8 @@ After scaffolding, you must:
   project-specific.
 - Fill `sources/SOURCES.md`'s **Access notes** (auth, accounts, rate limits, expiry).
 - Run `python3 tools/kb_audit.py --strict`. TODOs are warnings, so only `--strict` fails on them.
-  Finish until it's clean.
+  Finish until it's clean. (While an adopted backlog is still pending, `sweep-date` stays quiet;
+  it asks for the date once nothing is left pending.)
 
 ## Adopt an existing pile
 
@@ -190,7 +194,7 @@ Two fields per source carry provenance, universal in job and source-specific in 
 | `drive` | `drive:/folder/file` | `modifiedTime` |
 | `git` | `repo@path` | commit SHA touching that path |
 | `http` | canonical URL | `ETag`, else `Last-Modified`, else body sha256 |
-| `file` | path from the pile root (sha256 if names churn) | `mtime`+size+sha256, as `kb_scan.py` writes it |
+| `file` | path from the pile root (or the first 12 hex of its sha256 if names churn) | `mtime`+size+sha256, as `kb_scan.py` writes it |
 | `doi` | DOI | publisher version / preprint `vN` |
 | `api` | record id | the API's own `updated_at` / revision |
 
@@ -250,7 +254,7 @@ All but `kb_init.py` are copied into a KB's `tools/` at init, so a KB works with
 | `kb_init.py` | Scaffolds the layers, indexes, manifest, templates, and tools. `--layout research\|course\|corpus\|project\|legal\|intel\|archive\|custom`, plus `--claim-types` and `--source-scheme`. |
 | `kb_scan.py` | Enumerates a local pile into the Step-1 JSON, with `--id path\|hash` and duplicate detection. The on-ramp for material that already exists. |
 | `manifest.py` | Capture status per stable id. `diff` a fresh enumeration (new ids **and** captured ids whose version token moved; `--mark-stale` queues them), `import` it as pending, `status` to triage, `pending`/`stats`/`check` to report. Re-capturing an already-captured id (with a new `--file` or `--version`) stamps `recaptured`, which `kb_audit.py` turns into a re-read-the-connections obligation until `reviewed ID`. `upcoming list/add/remove/touch` for items with no id yet. One source, several derived docs: `--file` plus `--also` (`--no-also` resets them). `--withdrawn DATE` records a source removed upstream. |
-| `kb_index.py` | Generates the index tables from the documents' own frontmatter (`title`/`short_title`, `type`, `covers`). One folder-grouped `## Index` by default; `audit.indexes` declares several, each scoped to its own `dirs` and keyed on any frontmatter field. Reads existing rows **by header**, so adopting a hand-written table of any shape preserves its summaries. Default run reports drift and exits non-zero; `--apply` rewrites. Folded into `kb_audit.py`. |
+| `kb_index.py` | Generates the index tables from the documents' own frontmatter (`title`/`short_title`, `type`, `covers`). One `## Index` by default, ordered by folder; `audit.indexes` declares several, each scoped to its own `dirs` and keyed on any frontmatter field. Reads existing rows **by header**, so adopting a hand-written table of any shape preserves its summaries. Default run reports drift and exits non-zero; `--apply` rewrites. Folded into `kb_audit.py`. |
 | `kb_audit.py` | Whole-KB health check: manifest entries whose files are missing, stale index rows, orphan docs, missing version tokens, missing frontmatter, unfilled TODOs, stale sweep date, gap entries nobody re-read since the last sweep, unindexed or malformed connections, themes owed a spine line, an oversized map, a leftover map Index after a split, verification-log rows with no cause, connections citing a re-captured doc nobody re-read, an Index that disagrees with the documents, uncited facts in the map, dead links. `--strict`, `--json`. |
 | `check_links.py` | Link/anchor linter on its own (folded into `kb_audit.py`). |
 | `kb_sync.py` | Refreshes a KB's `tools/` from the skill, resolved from `--skill-dir` if given, else **vendored-first**: `<kb-root>/.claude/skills/knowledge-base/`, then `$KB_SKILL_DIR`, then `~/.claude/skills/`, then the plugin install. The copies are what make a KB portable; this is what stops them rotting. |

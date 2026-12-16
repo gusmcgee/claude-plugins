@@ -94,7 +94,8 @@ offset, tracking total length so you know when you're done — not guessing a sl
   python3 tools/manifest.py status ID skip --name "..." --type ... --category admin --notes "why"
   ```
 
-Triage every id from Step 2 to `captured` or `skip`. An untouched id is an invisible gap.
+Triage every id from Step 2 to `captured` or `skip`. A pending id left over is a recorded gap, and
+Step 6 doesn't date the sweep until there are none.
 
 **One source can yield several derived docs** — a long page split by topic, an appendix broken
 out. The manifest must claim all of them (`--file` plus `--also`), or the unclaimed ones become
@@ -112,8 +113,7 @@ This is the step that gets skipped under time pressure, and skipping it is what 
   list). Bump its *Last full sweep* date only after a full sweep (enumerate, diff, and triage every id), never for a
   single added item.
 - **Reconcile both gap lists against what this sweep just captured** — the map's section *and* the
-  manifest's `known_upcoming`. This is the step that gets skipped even by people who remember Step 6
-  exists, because a gap entry reads as true forever: a sweep once captured four items its own gap
+  manifest's `known_upcoming`. This is the part of Step 6 that gets skipped most, because a gap entry reads as true forever: a sweep once captured four items its own gap
   list went on telling the next sweep to go find, with the audit clean throughout. Remove what you
   resolved (`manifest.py upcoming remove --match "..."`) and re-affirm the rest
   (`manifest.py upcoming touch`); `gap-stale` reports entries nobody re-read.

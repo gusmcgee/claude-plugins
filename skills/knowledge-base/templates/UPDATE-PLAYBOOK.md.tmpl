@@ -6,8 +6,9 @@ enumeration would find it, take its id and version token the way Step 1 would, a
 sweep date alone. Goal: keep this KB the single, current, authoritative source — catch every new item,
 convert it, and update all indexes, without being asked twice.
 
-Be proactive: if the user mentions new material, run a sweep without waiting for the exact
-trigger phrase.
+If the user mentions new material without handing it over, record it at once (`manifest.py
+import` for ids you can enumerate, `manifest.py upcoming add "..."` for ones you can't) and run the
+full sweep when they ask or the material is in hand.
 
 ---
 
@@ -73,14 +74,15 @@ TODO: extraction method per format, and the chunking approach for documents that
   rest with `--also`, and if a re-capture removed one, pass `--no-also` with the `--also` paths that remain; non-content gets
   `status ID skip --notes "why"`).
 
-Triage **every** id from Step 2. An untriaged id is an invisible gap.
+Triage **every** id from Step 2. A pending id is a recorded gap; one you never imported is an
+invisible one.
 
 ## Step 6 — Update the indexes (ALWAYS)
 - Write each new document's `covers:` frontmatter, then `python3 tools/kb_index.py --apply` to
   regenerate the index tables (if it refuses over an `unparsed-row` or `unread-column`, fix that
   row first). Never hand-edit a row — edit the document.
 - Refresh the known-gaps headline items. Bump the *Last full sweep* date only after a full
-  Steps 1–8 sweep, not for a single added item.
+  Steps 1–8 sweep that left every id triaged to `captured` or `skip`, not for a single added item.
 - Reconcile both gap lists (that section and the manifest's `known_upcoming`) against what this
   sweep captured: `manifest.py upcoming remove --match "..."` for what it resolved, then
   `manifest.py upcoming touch` only after re-reading the rest.
@@ -94,7 +96,8 @@ three or more connections share a theme. Connections go only in KB-native files.
 
 If this sweep re-captured a changed source, re-read every connection that cites it (`grep -l` over
 `connections/` for its filename and the short name the prose uses for it). Check the claim, not just the links; fix or delete what
-no longer holds, then `python3 tools/manifest.py reviewed ID`.
+no longer holds, update its "why it matters" row in `CONNECTIONS.md` if the claim changed, then
+`python3 tools/manifest.py reviewed ID`.
 
 ## Step 8 — Verify & report
 ```

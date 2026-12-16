@@ -31,7 +31,7 @@ capture uses the same one. The adapters:
 | `drive` | `drive:/folder/file` | `modifiedTime` |
 | `git` | `repo@path` | commit SHA touching that path |
 | `http` | canonical URL | `ETag`, else `Last-Modified`, else body sha256 |
-| `file` | path from the pile root, or sha256 if names churn | `mtime`+size+sha256, as `kb_scan.py` writes it |
+| `file` | path from the pile root, or the first 12 hex of its sha256 if names churn | `mtime`+size+sha256, as `kb_scan.py` writes it |
 | `doi` | DOI | publisher version / preprint `vN` |
 | `api` | record id | the API's own `updated_at` / revision field |
 
