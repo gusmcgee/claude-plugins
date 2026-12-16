@@ -144,7 +144,7 @@ After scaffolding, you must:
   that makes the KB self-driving later; a vague playbook means every future update is improvised.
 - Check the **id scheme and version token** the layout guessed (`manifest.json`'s `id_scheme`,
   `source_scheme`, `version_token`) against the real source. IDs must be stable; titles are not.
-- Write rule 4's claim taxonomy out properly — the labels are generated, the *ordering* (what
+- Write rule 4's claim taxonomy out properly (or answer its TODO, if the layout had no preset) — the labels are generated, the *ordering* (what
   outranks what, what each kind cannot settle) is the part that makes it usable and it is
   project-specific.
 - Fill `sources/SOURCES.md`'s **Access notes** (auth, accounts, rate limits, expiry).
@@ -175,8 +175,9 @@ adding to it).
 Now the whole corpus is *recorded* before any of it is converted, so the work is a shrinking
 pending list rather than a vague sense of how far you've got. A mixed pile can be imported with no
 `--category` and given one per item when it's captured. Once every imported id is captured or
-skipped, that was the first full sweep: replace the map's *Last full sweep: none yet (...)* with today's
-date. Convert in priority order, marking
+skipped, re-run `kb_scan.py` and `manifest.py diff` against the pile; if that finds nothing new to
+triage, the first full sweep is done: replace the map's *Last full sweep: none yet (...)* with
+today's date. Convert in priority order, marking
 each `captured` as you go; `kb_scan.py` also flags byte-identical duplicates hiding under
 different filenames, which a dumped-for-two-years folder always has.
 
