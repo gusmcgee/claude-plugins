@@ -85,8 +85,9 @@ said about sources and AI help, and the labels in use. Its task:
 > occurrence. Return only JSON, one object per file: `name`; `provenance` (`original`, or `assisted`
 > when the person said it had AI help); `source`; `converts` (from what the person said about the
 > source: true for sources that auto-insert curly quotes or dashes, such as Word, Google Docs,
-> Pages, iOS and most mail clients; never inferred from the characters in the text, and any doubt
-> goes in `unsure`); `register` (`casual`, `neutral`, `formal`); `audience` (`self`, `friend`,
+> Pages, iOS and most mail clients; never inferred from the characters in the text; when the
+> source is unknown, true, since its characters may not be the person's choice, and any doubt goes
+> in `unsure`); `register` (`casual`, `neutral`, `formal`); `audience` (`self`, `friend`,
 > `peer`, `superior`, `public`, `unknown`); `genre` (reuse a label in use when it fits; otherwise a
 > short lowercase one like `email`, `message`, `post`, `essay`, `report`, `application`, `notes`,
 > `speech`, `docs`); `why` (one line on what the sample shows about how they write, never what it's

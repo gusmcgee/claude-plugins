@@ -289,7 +289,7 @@ One file per sample, `samples/<id>.md`: YAML front matter with the tags, the tex
 | `date` | when it was written, if known |
 | `provenance` | `original` (no AI help) or `assisted`. Only `original` counts as evidence. |
 | `source` | where it came from (Gmail, Google Docs, iMessage, PDF, plain text...) |
-| `converts` | `true` if the source auto-inserts curly quotes or dashes (Word, Google Docs, Pages, iOS, most mail clients), else `false` |
+| `converts` | `true` if the source auto-inserts curly quotes or dashes (Word, Google Docs, Pages, iOS, most mail clients) or is unknown, else `false` |
 | `register` | `casual`, `neutral`, `formal` |
 | `audience` | `self`, `friend`, `peer`, `superior`, `public`, `unknown` |
 | `length` | `short` (< 150 words), `medium` (150-600), `long` (> 600) |
