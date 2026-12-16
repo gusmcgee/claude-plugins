@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import json
 import os
 import re
 import secrets
@@ -244,7 +245,16 @@ def new(profile: Path, args: argparse.Namespace) -> None:
 
 def show(profile: Path, args: argparse.Namespace) -> None:
     require_ready(profile)
-    emit(dict(load(profile, args.id)))
+    state: Dict[str, Any] = json.loads(json.dumps(load(profile, args.id)))
+    # The lineup holds sample and negative text, which reaches the model only inside samples
+    # print's data markers (DESIGN.md "Firewall"), so show its ids and lengths instead.
+    lineup = state.get("lineup")
+    if isinstance(lineup, dict):
+        for slot in ("human_control", "negative"):
+            entry = lineup.get(slot)
+            if isinstance(entry, dict) and "text" in entry:
+                entry["words"] = word_count(str(entry.pop("text")))
+    emit(state)
 
 
 def _key_words(key: str) -> Set[str]:

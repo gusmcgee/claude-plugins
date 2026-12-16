@@ -314,7 +314,7 @@ dropped or skipped (a skipped one's reason says so).
 | `profile commit` | `--message TEXT` | `{"committed": bool, "commit": short sha\|null}`; stages everything `.gitignore` doesn't exclude and commits through `gooder.store.commit`; a message that isn't one non-empty line exits 2 |
 | `pick` | `--genre G --register R --audience A --words N` | *text*: first line JSON `{"ok": true, "genre", "new_label", "primary_preset", "voice_source", "thin", "low_confidence", "ids", "signoff": {"text", "from", "closing", "name"}, "length", "avoid": [phrases]}`, then the samples in data blocks within the sample excerpt cap |
 | `piece new` | `--posture P --genre G --register R --audience A --context-key K [--named-file F] [--input FILE [--pasted]] [--primary-preset ID --voice-source KIND:ID --low-confidence BOOL --d5-ids a,b]` | `{"piece": id}` |
-| `piece show` | `ID` | the piece state as JSON |
+| `piece show` | `ID` | the piece state as JSON, with each lineup slot's `text` replaced by its `words` |
 | `piece find` | `[--context-key K] [--text FILE]` | `{"candidates": [{"piece", "context_key", "score": float\|null}]}`, best first |
 | `working new` | `--piece P [--from-version V \| --from-file F]` | `{"path": working copy path}` (outside the profile and project) |
 | `working apply` | `--piece P --pairs FILE` | `{"applied": n, "failed": [{"index", "code"}]}` |

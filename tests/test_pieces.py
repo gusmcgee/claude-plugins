@@ -27,6 +27,21 @@ class PieceNewTest(DraftsCase):
         self.assertEqual(piece["judge"]["calls"], 0)
         self.assertFalse((self.profile / "drafts" / "index.json").exists())
 
+    def test_show_hides_lineup_text(self) -> None:
+        data = self.assert_ok(self.state(
+            "piece", "new", "--posture", "ghostwrite", "--genre", "email", "--register", "neutral",
+            "--audience", "peer", "--context-key", "garden"))
+        state_file = self.profile / "drafts" / data["piece"] / "state.json"
+        state = json.loads(state_file.read_text())
+        state["lineup"] = {"human_control": {"id": "s-01", "text": "the hoses go out on saturday"},
+                           "negative": {"id": "shared", "text": "Hoses will be distributed Saturday."},
+                           "excerpt": None}
+        state_file.write_text(json.dumps(state))
+        shown = self.assert_ok(self.state("piece", "show", data["piece"]))
+        self.assertEqual(shown["lineup"]["human_control"], {"id": "s-01", "words": 6})
+        self.assertEqual(shown["lineup"]["negative"], {"id": "shared", "words": 5})
+        self.assertIn("saturday", state_file.read_text())
+
     def test_refine_needs_input_and_stores_it(self) -> None:
         result = self.state("piece", "new", "--posture", "refine", "--genre", "email", "--register", "casual",
                             "--audience", "friend", "--context-key", "sam")
