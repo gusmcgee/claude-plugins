@@ -309,7 +309,7 @@ dropped or skipped (a skipped one's reason says so).
 | `charset write` | `--file FILE` | `{}`, commits |
 | `charset show` | | `{"source": "profile"\|"template", "charset": {...}}`; the template's rules until step 10 writes `charset.json` |
 | `profile commit` | `--message TEXT` | `{"committed": bool, "commit": short sha\|null}`; stages everything `.gitignore` doesn't exclude and commits through `gooder.store.commit`; a message that isn't one non-empty line exits 2 |
-| `pick` | `--genre G --register R --audience A --words N` | *text*: first line JSON `{"ok": true, "genre", "new_label", "primary_preset", "voice_source", "low_confidence", "ids", "signoff": {"text", "from", "closing", "name"}, "length", "avoid": [phrases]}`, then the samples in data blocks within the sample excerpt cap |
+| `pick` | `--genre G --register R --audience A --words N` | *text*: first line JSON `{"ok": true, "genre", "new_label", "primary_preset", "voice_source", "thin", "low_confidence", "ids", "signoff": {"text", "from", "closing", "name"}, "length", "avoid": [phrases]}`, then the samples in data blocks within the sample excerpt cap |
 | `piece new` | `--posture P --genre G --register R --audience A --context-key K [--named-file F] [--input FILE [--pasted]] [--primary-preset ID --voice-source KIND:ID --low-confidence BOOL --d5-ids a,b]` | `{"piece": id}` |
 | `piece show` | `ID` | the piece state as JSON |
 | `piece find` | `[--context-key K] [--text FILE]` | `{"candidates": [{"piece", "context_key", "score": float\|null}]}`, best first |
@@ -341,7 +341,8 @@ ignored, except `signoff*` and `length:` keys, which must match as written); `--
 and spacing. It removes every match and records a stated `not` entry for each derived one.
 
 `pick` maps `--genre` to a label in use (`genre`, `new_label`). `low_confidence` is true when no
-preset owns the genre or no original anywhere is in the request's register. `signoff.text` is the
+preset owns the genre or no original anywhere is in the request's register. `thin` is true when the
+voice source has fewer than 3 originals (`refine_only` ones count), or there is none. `signoff.text` is the
 D4 winner among stated and learned `signoff:` entries, else the primary preset's for the register
 (else its most common register's), with `from` `stated`, `learned` or `preset`; `closing` and
 `name` are winning part-only entries for the drafter to apply, null when a stated full sign-off

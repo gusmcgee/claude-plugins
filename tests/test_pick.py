@@ -54,6 +54,20 @@ class PickTest(ProfileCase):
         self.add_sample("s-7", date="2026-07-01", refine_only=True)
         self.assertEqual(self.pick()[0]["ids"], ["s-7", "s-6"])
 
+    def test_thin_voice_source(self) -> None:
+        self.make_profile()
+        self.add_sample("s-1", date="2026-01-01")
+        self.add_sample("s-2", date="2026-02-01", refine_only=True)
+        self.add_sample("s-3", date="2026-03-01", provenance="assisted")
+        self.assertTrue(self.pick()[0]["thin"])
+        self.add_sample("s-4", date="2026-04-01")
+        self.assertFalse(self.pick()[0]["thin"])
+        head, _, _ = self.pick(register="casual", audience="friend")
+        self.assertEqual(head["voice_source"], {"kind": "preset", "id": "email"})
+        self.add_sample("t-1", genre="message", register="casual", audience="friend")
+        head, _, _ = self.pick(register="casual", audience="friend")
+        self.assertEqual((head["voice_source"], head["thin"]), ({"kind": "register", "id": "casual"}, True))
+
     def test_last_human_control_is_never_picked(self) -> None:
         self.make_profile()
         self.add_sample("only", date="2026-09-01")

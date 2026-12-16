@@ -20,6 +20,7 @@ EXCERPT_WORDS = 800
 D5_SAMPLES = 2
 D5_SAMPLES_SMALL_SOURCE = 1
 SMALL_SOURCE = 3
+THIN_BELOW = 3
 
 
 def length_bucket_for(words: int) -> str:
@@ -155,7 +156,7 @@ def choose(profile: Path, genre_arg: str, register: str, audience: str, words: i
     return {
         "genre": genre, "new_label": new_label,
         "primary_preset": primary["id"] if primary is not None else None,
-        "voice_source": source, "low_confidence": low, "ids": [s.id for s in picked],
+        "voice_source": source, "thin": len(source_members) < THIN_BELOW, "low_confidence": low, "ids": [s.id for s in picked],
         "signoff": voice.resolve_signoff(sections, req, primary, [s.register for s in own]),
         "length": voice.resolve_length(sections, req),
         "avoid": voice.resolve_avoid(sections, req),
