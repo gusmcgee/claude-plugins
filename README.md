@@ -38,7 +38,7 @@ thesis-kb/
   CLAUDE.md            the map
   UPDATE-PLAYBOOK.md   how an update runs for this KB
   sources/             originals, plus manifest.json and SOURCES.md
-  papers/ notes/ ...   derived docs, one folder per kind of material
+  papers/ notes/ ...   one folder per kind of material (notes/ holds Claude's own reading notes)
   connections/         connection files and their index, CONNECTIONS.md
   my-work/             your drafts
   templates/           what a new doc or connection starts from
@@ -72,10 +72,13 @@ from it, so re-converting a changed source is a non-event. The connections are t
 can't rebuild, which is why they get their own folder, with an index file called `CONNECTIONS.md`,
 instead of notes written inside the derived docs. A re-conversion would wipe those notes. Folders
 are split by kind of material (papers, slides, cases), never by topic, since topics get discovered
-after filing and every document belongs to several. `templates/` in the skill shows what a document
-and a connection look like.
+after filing and every document belongs to several. Some layouts also get a folder for docs Claude
+writes itself, like reading notes or memos. Those get indexed like everything else, but they don't
+come from one source, so like connections they can't be rebuilt. `templates/` in the skill shows
+what a document and a connection look like.
 
-`manifest.json` says what's captured, what's still pending and what's expected but not out yet, and
+`manifest.json` says what's captured, pending or skipped, which captured sources changed upstream,
+and what's expected but not out yet, and
 `SOURCES.md` says where to re-fetch each source. They're separate on purpose. One is a checked list
 you diff against reality and the other is notes a person reads when something needs re-fetching.
 Six of the seven scripts get copied into `tools/`. The seventh, `kb_init.py`, is the one that does
@@ -128,7 +131,7 @@ on what you mean, not the exact words.
 | "is the KB current?" | It runs the audit and checks what's still pending, then reports the drift and fixes what it can |
 | "clean this up" | It runs the strict audit (which fails on warnings too), fixes what it finds and re-runs it to prove it |
 | "that's wrong" | It opens the file and checks before agreeing or pushing back. If the KB was wrong, it fixes the doc, or if two things got conflated, records a contrasts connection (a note that they differ, and how) |
-| "update the tools" | It checks whether the KB's copies of the scripts have drifted from the skill and refreshes them |
+| "update the tools" | It refreshes any of the KB's scripts that have drifted from the skill, and tells you when your map and playbook predate newer templates so the new parts can be merged in |
 | "write the memo" | It drafts in `my-work/` from the corpus, sourced only from what's captured, and saves it with the sources it used |
 | a correction or a preference | It writes it into your KB's `CLAUDE.md` as a rule in the same turn, so you never say it twice |
 
@@ -156,11 +159,12 @@ every source should carry a version token (a Drive modified time, a commit SHA, 
 of a file's contents), recorded at capture, and the manifest compares it on every update. For files
 only the hash counts, so copying your pile to a new laptop doesn't make everything look changed.
 The same check lists anything the KB holds that's gone missing from the source, since a deleted or
-renamed source would otherwise keep getting cited as current.
+renamed source would otherwise keep getting cited as current, and it points out when a missing file
+looks like a rename, a move or a file put back to an older version.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/stale-dark.png">
-  <img alt="manifest.py diff with --mark-stale sees a captured source's version token moved and adds it to the stale queue in manifest.json, while it stays marked captured. Claude re-captures it, and manifest.py status with the new --version takes it off the queue and stamps it recaptured. Claude re-reads every connection citing it and fixes or deletes the ones that no longer hold, and manifest.py reviewed clears the stamp. If the re-read gets skipped, kb_audit flags connection-decay on each citing connection, on every run, until it happens." src="docs/img/stale-light.png">
+  <img alt="manifest.py diff with --mark-stale sees a captured source's version token moved and adds it to the stale queue in manifest.json, while it stays marked captured. Claude re-captures it, and manifest.py status with the new --version takes it off the queue and stamps it recaptured. Claude re-reads every connection, note and project fact citing it and fixes or deletes the ones that no longer hold, and manifest.py reviewed clears the stamp. If the re-read gets skipped, kb_audit flags connection-decay on each one that cites it, on every run, until it happens." src="docs/img/stale-light.png">
 </picture>
 
 The tricky part is the connections. Re-capturing rewrites the derived doc but leaves the connections
@@ -168,8 +172,9 @@ that cite it alone, and their links usually keep working even after the claim th
 being true. Since nothing is broken, nothing complains. So re-capturing a source stamps it as
 needing review, Claude re-reads each citing claim itself, not just the link, and `manifest.py
 reviewed` clears the stamp. (`diff`, `status` and `reviewed` are all subcommands of the one
-`manifest.py` script.) If that step ever gets skipped, the audit keeps flagging those
-connections until it's done (dashed, because it only happens when the re-read was missed).
+`manifest.py` script.) The same goes for Claude's own notes and the project facts in the map, since
+they cite docs too. If that step ever gets skipped, the audit keeps flagging everything that cites
+the doc until it's done (dashed, because it only happens when the re-read was missed).
 
 ## Learning from what got checked
 
@@ -198,7 +203,9 @@ way the setup starts the same, and Claude only asks what it can't figure out on 
 1. **You tell it** what the material is, how it arrives, and what you'll do with the KB (write
    papers, answer questions, study). That last answer decides what the converted docs look like.
 2. It picks a layout (research, course, corpus, project, legal, intel, archive or custom) and
-   scaffolds the folders, the map, the manifest, the templates and the scripts.
+   scaffolds the folders, the map, the manifest, the templates and the scripts. It also puts the
+   folder under git (without committing anything) and lets the KB's own scripts run without
+   permission prompts.
 3. It writes the map for your project: what the KB is for, the project facts and the folder map.
 4. It fills in the update playbook with how your material actually shows up (a website, a Zotero
    folder, an inbox, a shared drive, an API).
@@ -235,7 +242,9 @@ way the setup starts the same, and Claude only asks what it can't figure out on 
   other six into its `tools/` folder. `kb_sync.py` reports where those copies have drifted from
   the skill and, with `--apply`, refreshes them (from an explicit `--skill-dir` if given, else a
   copy vendored inside the KB, then `$KB_SKILL_DIR`, then your personal skills folder, then the
-  plugin), since a KB built last year otherwise keeps running last year's tools.
+  plugin), since a KB built last year otherwise keeps running last year's tools. It also tells you
+  when the KB's map and playbook were made from older templates.
+- `tests/test_scripts.py` has regression tests for the scripts (`python3 -m unittest discover tests`).
 - `skills/knowledge-base/templates/` has starting points for the KB's Markdown files: the map, the
   update playbook, the sources list, the connections index, a document and a connection.
 - `docs/explainer/` builds the diagrams above (`python3 docs/explainer/render.py`, needs Chrome).

@@ -72,9 +72,10 @@ ALT = {
         "manifest.py diff with --mark-stale sees a captured source's version token moved and adds it to "
         'the stale queue in manifest.json, while it stays marked captured. Claude re-captures it, and '
         'manifest.py status with the new --version takes it off the queue and stamps it recaptured. '
-        'Claude re-reads every connection citing it and fixes or deletes the ones that no longer hold, '
-        'and manifest.py reviewed clears the stamp. If the re-read gets skipped, kb_audit flags '
-        'connection-decay on each citing connection, on every run, until it happens.'
+        'Claude re-reads every connection, note and project fact citing it and fixes or deletes the '
+        'ones that no longer hold, and manifest.py reviewed clears the stamp. If the re-read gets '
+        'skipped, kb_audit flags connection-decay on each one that cites it, on every run, until it '
+        'happens.'
     ),
     'feedback': (
         'You report how an answer or draft did. Claude logs the outcome in the verification log and '
@@ -288,7 +289,7 @@ def stale():
     f.label(xs[3] + 8, y + 110, 'gets skipped', 'start')
     f.path(f'M{xs[4]},{ay - 28} V{y + 28}', 'e dash')
     f.label(xs[4] + 8, y + 90, 'flags each citing', 'start')
-    f.label(xs[4] + 8, y + 104, 'connection, every run', 'start')
+    f.label(xs[4] + 8, y + 104, 'doc or fact, every run', 'start')
     return f.svg()
 
 
