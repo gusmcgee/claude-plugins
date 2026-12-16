@@ -441,11 +441,14 @@ The audit schema is `{"claims": [{"claim", "source", "supported", "note"}]}`. Th
 | `scan_injection.py` | `FILE ...` | `{"flags": [{"file", "offset", "length", "level": "high"\|"low", "kind", "excerpt"}]}`; `excerpt` at most 80 characters |
 | `clean_sample.py` | `--in FILE [--out FILE]` | `{"out": path, "removed": {"quoted": n, "forwarded": n, "signature": n}, "words_before": n, "words_after": n}` |
 | `style_guard.py compute` | `--profile DIR` | `{"presets": [ids], "windows": {id: n}}`; writes `style.json`, keeping `avoid` |
-| `style_guard.py check` | `--profile DIR --text FILE --source ID [--genre G --audience A --register R]` | `{"hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
-| `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE [--genre G --audience A --register R] [--piece P]` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |
+| `style_guard.py check` | `--profile DIR --text FILE --source ID [--genre G --audience A --register R] [--preset ID]` | `{"hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
+| `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE [--genre G --audience A --register R] [--preset ID] [--piece P]` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |
 
 `--source ID` is a preset id or `corpus`; a preset missing from `style.json` uses the corpus entry.
-The request flags pick the avoid items that apply; without them only unqualified items do. Fixes files are `[{"phrase", "replacement"}]`. `compute`'s
+The request flags pick the avoid items that apply; without them only unqualified items do.
+`--preset ID` takes the avoid items from that preset's list instead of the source's, so a register
+voice source (`--source corpus`) in a preset's genre keeps the vocabulary and ranges from the corpus
+and the avoid list from the piece's primary preset. Fixes files are `[{"phrase", "replacement"}]`. `compute`'s
 `windows` also has a `corpus` key. A rejected fix's `rule` is `avoid`, `filler`, `intensifier`,
 `hedge`, `punct`, `contraction`, `not-found` or `ambiguous` (its phrase doesn't occur exactly once),
 `overlap` (its span overlaps a fix with a smaller shift) or `together` (dropped when the accepted set

@@ -191,6 +191,19 @@ class StyleGuardTest(GWTestCase):
         self.assertEqual([h["phrase"] for h in hits], ["circle back", "per my last email"])
         self.assertEqual(hits[1]["sentence"], "Per my last email, the room is booked.")
 
+    def test_preset_avoid_items_with_corpus_vocabulary(self) -> None:
+        self.compute()
+        draft = "Per my last email, the room is booked. Basically it is done."
+        hits = self.check(draft, "corpus", "--preset", "email")["avoid_hits"]
+        self.assertEqual([h["phrase"] for h in hits], ["per my last email"])
+        circle = "Let's circle back on Monday."
+        self.assertEqual(self.check(circle, "corpus", "--preset", "email", "--audience", "friend")["avoid_hits"], [])
+        fixes = [{"phrase": "booked", "replacement": "booked, per my last email"},
+                 {"phrase": "done", "replacement": "basically done"}]
+        self.assertEqual(self.fixes(draft, "corpus", fixes)["accepted"], [0])
+        out = self.fixes(draft, "corpus", fixes, "--preset", "email")
+        self.assertEqual(out["rejected"], [{"index": 0, "rule": "avoid"}, {"index": 1, "rule": "filler"}])
+
     def test_preset_missing_from_style_json_uses_corpus(self) -> None:
         self.compute()
         self.assertIsNone(self.one(GARDEN, "poems", "Maybe the", "Perhaps the"))

@@ -32,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_argument("--genre")
         sub.add_argument("--audience", choices=["self", "friend", "peer", "superior", "public", "unknown"])
         sub.add_argument("--register", choices=["casual", "neutral", "formal"])
+        sub.add_argument("--preset", help="the preset whose avoid items apply, when --source isn't it")
     return p
 
 
@@ -58,10 +59,11 @@ def main(argv: List[str]) -> None:
     text = read_text(args.text)
     request = {"genre": args.genre, "audience": args.audience, "register": args.register}
     if args.mode == "check":
-        emit(style.check(data, args.source, text, request))
+        emit(style.check(data, args.source, text, request, args.preset))
     else:
         piece = pieces.load(profile, args.piece) if args.piece is not None else None
-        result = style.check_fixes(data, args.source, text, style.load_fixes(args.fixes), request)
+        result = style.check_fixes(data, args.source, text, style.load_fixes(args.fixes), request,
+                                    args.preset)
         if piece is not None and result["range_log"]:
             piece["range_log"] = list(piece.get("range_log") or []) + result["range_log"]
             formats.save_piece(profile, piece)

@@ -348,8 +348,13 @@ def resolve_avoid(avoid_block: Dict[str, Any], source_id: str, request: Request)
     return [item["phrase"] for _, item in winners.values() if not item.get("lift")]
 
 
-def resolve_source(style: Dict[str, Any], source_id: str, request: Optional[Request] = None) -> Source:
-    """The voice source's sets: a non-thin preset's own, else the corpus's (v1 has no register pools)."""
+def resolve_source(style: Dict[str, Any], source_id: str, request: Optional[Request] = None,
+                   avoid_preset: Optional[str] = None) -> Source:
+    """The voice source's sets: a non-thin preset's own, else the corpus's (v1 has no register pools).
+
+    `avoid_preset` names the preset whose avoid items apply when it isn't the voice source: a
+    register voice source takes the corpus's sets but its piece still has a primary preset.
+    """
     corpus: Dict[str, Any] = style["corpus"]
     entry = corpus
     if source_id != "corpus":
@@ -357,7 +362,7 @@ def resolve_source(style: Dict[str, Any], source_id: str, request: Optional[Requ
         # A preset missing from style.json (step 9 interrupted after a preset change) uses the corpus.
         if source_id in presets and not presets[source_id].get("thin"):
             entry = presets[source_id]
-    avoid = resolve_avoid(style.get("avoid") or {}, source_id, request or {})
+    avoid = resolve_avoid(style.get("avoid") or {}, avoid_preset or source_id, request or {})
     return Source(vocab=entry.get("vocab") or {}, habit=entry.get("contraction_habit"),
                   ranges=entry.get("ranges") or corpus.get("ranges"), avoid=avoid)
 
@@ -377,8 +382,9 @@ def _sentence_at(text: str, offset: int) -> str:
     return " ".join(text[start:end].split())
 
 
-def check(style: Dict[str, Any], source_id: str, text: str, request: Optional[Request] = None) -> Dict[str, Any]:
-    src = resolve_source(style, source_id, request)
+def check(style: Dict[str, Any], source_id: str, text: str, request: Optional[Request] = None,
+          avoid_preset: Optional[str] = None) -> Dict[str, Any]:
+    src = resolve_source(style, source_id, request, avoid_preset)
     hints: List[Dict[str, Any]] = []
     if src.ranges and word_count(text) >= STATISTICAL_MIN_WORDS:
         feats = draft_features(text)
@@ -455,13 +461,13 @@ def _apply(text: str, fixes: Sequence[_Candidate]) -> str:
 
 
 def check_fixes(style: Dict[str, Any], source_id: str, text: str, fixes: Sequence[Dict[str, str]],
-                request: Optional[Request] = None) -> Dict[str, Any]:
+                request: Optional[Request] = None, avoid_preset: Optional[str] = None) -> Dict[str, Any]:
     """Test each fix alone against the base text, then the accepted set together (DESIGN.md "Style guard").
 
     Every fix is located and judged against the untouched base text, so the result doesn't depend
     on the order of the fixes file.
     """
-    src = resolve_source(style, source_id, request)
+    src = resolve_source(style, source_id, request, avoid_preset)
     ranged = bool(src.ranges) and word_count(text) >= STATISTICAL_MIN_WORDS
     before = draft_features(text) if ranged else {}
     rejected: List[Dict[str, Any]] = []
