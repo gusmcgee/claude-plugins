@@ -205,7 +205,10 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
     new_items: list[dict] = []
     changed: list[tuple[dict, str]] = []
     reverted = False
-    by_path = {str(i["path"]): i for i in data["items"] if i.get("path")}
+    # Several items can share a stored path (each edit under hash ids skips the last id);
+    # the captured one is the file's current owner.
+    by_path = {str(i["path"]): i for i in sorted(
+        (i for i in data["items"] if i.get("path")), key=lambda i: i.get("status") == "captured")}
     moved: list[tuple[dict, str]] = []
     scraped = read_scrape(args)
     # Under hash ids duplicates share an id, one record per copy.
@@ -264,6 +267,11 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
             if m and m.group(1) in by_sha:
                 print(f"      same bytes as NEW id={by_sha[m.group(1)]['id']}: a rename")
             back = by_id.get(path_at.get(str(i.get("path") or ""), ""))
+            if back is None:
+                # A replaced file restored under its old name or bytes: the skipped id
+                # that shares this doc is back in the pile.
+                back = next((o for o in data["items"] if o.get("status") == "skip"
+                             and str(o["id"]) in seen and set(files_of(o)) & set(files_of(i))), None)
             if back is not None and back is not i:
                 print(f"      its path now holds tracked id={back['id']} ({back.get('status')}): "
                       "reverted to that version? Capture that id again and skip this one.")
@@ -594,14 +602,34 @@ def cmd_check(data: dict, path: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+def map_facts(data: dict, repo: Path) -> str:
+    """The map's facts sections, which cite docs by title as often as by link."""
+    p = repo / ((data.get("audit") or {}).get("map_file") or "CLAUDE.md")
+    text = p.read_text(encoding="utf-8", errors="replace") if p.is_file() else ""
+    return "\n".join(m.group(0) for m in re.finditer(
+        r"^#{2,3}\s*(?:[A-Za-z][\w-]*\s+){0,3}facts\b.*?(?=^##\s|\Z)", text,
+        re.MULTILINE | re.IGNORECASE | re.DOTALL))
+
+
 def cited_by_connection(data: dict, repo: Path, paths: list[str]) -> bool:
-    """Connections and native docs (person sheets, notes) are what a change can falsify."""
+    """Connections, native docs (person sheets, notes) and the map's facts are what a
+    change can falsify."""
     names = {Path(p).name for p in paths}
-    readers = [c for c in (repo / "connections").glob("*.md") if c.name != "CONNECTIONS.md"]
+    readers = [c.read_text(encoding="utf-8", errors="replace")
+               for c in (repo / "connections").glob("*.md") if c.name != "CONNECTIONS.md"]
     for d in (data.get("audit") or {}).get("native") or []:
-        readers += list((repo / d.strip("/")).rglob("*.md"))
-    return any(n in c.read_text(encoding="utf-8", errors="replace")
-               for c in readers for n in names)
+        readers += [c.read_text(encoding="utf-8", errors="replace")
+                    for c in (repo / d.strip("/")).rglob("*.md")]
+    if any(n in r for r in readers for n in names):
+        return True
+    facts = map_facts(data, repo).lower()
+    for p in paths:
+        doc = repo / p
+        head = doc.read_text(encoding="utf-8", errors="replace")[:2000] if doc.is_file() else ""
+        for m in re.finditer(r'^(?:title|short_title):\s*["\']?(.+?)["\']?\s*$', head, re.MULTILINE):
+            if re.search(r"[*_]\(\s*" + re.escape(m.group(1).lower()) + r"\s*(?:→|->|>)", facts):
+                return True
+    return any(n.lower() in facts for n in names)
 
 
 def joins_doc(data: dict, sid: str, paths: list[str], version: str) -> bool:

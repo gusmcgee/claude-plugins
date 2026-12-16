@@ -52,6 +52,8 @@ NEW_TOKEN` to clear it.
 - **Edited under `hash` ids** (one missing id plus one new one, content changed): re-convert the
   doc (new `id:`/`version:` and SOURCES.md Source id), record the new id captured as above
   (which stamps the connection re-read), and skip the old one with `--notes "replaced by NEW"`.
+- **Restored or reverted** (`diff` names a skipped id that's back): capture that id again and skip
+  the one it replaced.
 - **Withdrawn or deleted** (a retraction still listed shows up as version drift instead):
   `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`.
   Keep the original, add `withdrawn: YYYY-MM-DD` to the doc's frontmatter and a line atop its
