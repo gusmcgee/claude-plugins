@@ -189,7 +189,8 @@ source before acting:
 - **Edited, under `hash` ids:** also one missing id plus one new one, but the content changed.
   Re-convert the doc (new `id:`, `version:` and `SOURCES.md` Source id), record the new id as
   captured as above (which stamps a re-read when a connection cites the doc), and mark the old
-  one `status OLD skip --notes "replaced by NEW"`.
+  one `status OLD skip --notes "replaced by NEW"`. A file edited back to an earlier version
+  brings back an id you skipped: capture that id again and skip the one it replaced.
 - **Withdrawn, repealed, retracted or deleted** (a retraction still listed shows up as version
   drift instead; treat it the same): keep it `captured` and run
   `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`, which stops `diff` from
@@ -204,7 +205,7 @@ source before acting:
 ## Re-checking for *changed* sources
 
 Live sources (web pages, shared docs, wikis) update in place; when something looks off, re-fetch
-and compare against the stored conversion. If it changed, record the new token with
+and compare against the stored conversion. If it changed, re-convert it and record the new token with
 `manifest.py status ID captured --version NEW`, which stamps the Step 7 connection re-read, then
 `manifest.py reviewed ID` once that's done; `kb_audit.py` flags any anchor a renamed heading broke.
 

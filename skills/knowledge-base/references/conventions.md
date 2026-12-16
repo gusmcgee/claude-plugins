@@ -112,7 +112,7 @@ These are the failure modes that actually kill knowledge bases, in order of how 
    parentheses: *(KB-native: user decision)*.
 
 12. **Copied tools rot.** `python3 tools/kb_sync.py` reports drift and `--apply` refreshes (see
-   SKILL.md's Scripts for `--skill-dir` and resolution order). **Never fix a KB's needs by editing
+   SKILL.md's kb_sync rows for `--skill-dir` and resolution order). **Never fix a KB's needs by editing
    its copy**; put the change in the skill, or in `manifest.json` config.
 
 ## Check them, don't just state them
@@ -139,7 +139,7 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 | `index-gen` | the Index and the documents disagree (#5, mechanically); kinds marked `gen` print under it |
 | `facts-cite` | a fact in the map that names no source (#11) — any `## <Something> facts` heading |
 | `gap-stale` | a known-upcoming entry not re-checked since the last sweep (#1) |
-| `connection-decay` | a connection, or a doc in an `audit.native` folder, citing a doc re-captured since anyone read it (#10) |
+| `connection-decay` | a connection, a doc in an `audit.native` folder, or a map fact citing a doc re-captured since anyone read it (#10) |
 | `unindexed-doc` / `double-indexed` | a derived doc no index covers, or two do (#5, `gen`) |
 | `unparsed-row` | an index row `--apply` can't read, so it refuses until fixed (#5, `gen`) |
 | `version-missing` | a captured item with no version token, so `diff` can't see it change |

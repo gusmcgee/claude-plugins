@@ -120,7 +120,7 @@ only worth asking when the preset is wrong:
 - **`--source-scheme`** — what an id and a **version token** look like here. See *Provenance and
   staleness* below.
 
-This also writes `.claude/settings.json` (so `python3 tools/*` runs without prompts), runs
+`kb_init.py` also writes `.claude/settings.json` (so `python3 tools/*` runs without prompts), runs
 `git init` if the folder isn't in a repo (it commits nothing), and copies the maintenance scripts
 into `tools/` so the KB stays self-contained.
 
@@ -183,7 +183,7 @@ Two fields per source carry provenance, universal in job and source-specific in 
 |---|---|---|
 | `drive` | `drive:/folder/file` | `modifiedTime` |
 | `git` | `repo@path` | commit SHA touching that path or any file it includes |
-| `http` | canonical URL | `ETag`, else `Last-Modified`, else body sha256; a revision marker in the page if those churn |
+| `http` | canonical URL | `ETag`, else `Last-Modified`, else body sha256; a revision marker in the page (a wiki revision id, `dateModified`) if those churn |
 | `file` | path from the pile root (or the first 12 hex of its sha256 if names churn) | `mtime`+size+sha256, as `kb_scan.py` writes it |
 | `doi` | DOI | publisher version / preprint `vN` |
 | `api` | record id | the API's own `updated_at` / revision |
@@ -192,8 +192,6 @@ Enumerate `version` alongside `id` at Step 1 and record it at capture
 (`manifest.py status ID captured --file F --version TOKEN`). `manifest.py diff` then reports not
 just what's *new* but what the KB already holds whose **source has moved since capture**, and
 `--mark-stale` parks that as a re-capture queue `manifest.py pending` will show.
-
-
 
 ## Non-negotiables
 
@@ -244,7 +242,7 @@ All but `kb_init.py` are copied into a KB's `tools/` at init, so a KB works with
 | `kb_scan.py` | Enumerates a local pile into the Step-1 JSON, with `--id path\|hash` and duplicate detection. The on-ramp for material that already exists. |
 | `manifest.py` | Capture status per stable id. `diff` a fresh enumeration (new ids **and** captured ids whose version token moved; `--mark-stale` queues them), `import` it as pending, `status` to triage, `pending`/`stats`/`check` to report. Re-capturing an already-captured id (with a new `--file` or `--version`), or a new id adding new content to a doc a connection cites, stamps `recaptured`, which `kb_audit.py` turns into a re-read-the-connections obligation until `reviewed ID`. `upcoming list/add/remove/touch` for items with no id yet. One source, several derived docs: `--file` plus `--also` (`--no-also` resets them). `--withdrawn DATE` records a source removed upstream. |
 | `kb_index.py` | Generates the index tables from the documents' own frontmatter (`title`/`short_title`, `type`, `covers`). One `## Index` by default, ordered by folder; `audit.indexes` declares several, each scoped to its own `dirs` and keyed on any frontmatter field. Reads existing rows **by header**, so adopting a hand-written table of any shape preserves its summaries, or refuses `--apply` rather than drop one. Default run reports drift and exits non-zero; `--apply` rewrites. Folded into `kb_audit.py`. |
-| `kb_audit.py` | Whole-KB health check against the anti-drift rules; every finding it reports is listed in `references/conventions.md`. `--strict`, `--json`. |
+| `kb_audit.py` | Whole-KB health check against the anti-drift rules; every check it runs is listed in `references/conventions.md`. `--strict`, `--json`. |
 | `check_links.py` | Link/anchor linter on its own (folded into `kb_audit.py`). |
 | `kb_sync.py` | Refreshes a KB's `tools/` from the skill, resolved from `--skill-dir` if given, else **vendored-first**: `<kb-root>/.claude/skills/knowledge-base/`, then `$KB_SKILL_DIR`, then `~/.claude/skills/knowledge-base/`, then the plugin install. The copies are what make a KB portable; this is what stops them rotting. |
 

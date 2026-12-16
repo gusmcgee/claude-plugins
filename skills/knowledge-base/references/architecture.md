@@ -25,7 +25,6 @@ an original.** Two indexes live alongside:
 - `SOURCES.md` — canonical *location* per captured file: the URL/DOI/path you'd re-fetch from,
   plus access caveats (auth required, login identity, paywall, expiry).
 
-
 **The rule that makes re-fetching safe:** because L1 is never edited and L2 is fully derived from
 it, re-converting a changed source is a non-event. Nothing of value lives in L2 that isn't
 reproducible from L1 — the irreplaceable material is in L3.
