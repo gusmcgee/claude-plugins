@@ -57,7 +57,7 @@ COMMANDS: Dict[Tuple[str, ...], Tuple[str, List[Arg]]] = {
     ("presets", "derive"): ("presets:derive", []),
     ("presets", "write"): ("presets:write", [_a("--file", required=True, **FILE)]),
     ("presets", "show"): ("presets:show", []),
-    ("voice", "show"): ("voice:show", [_a("--preset")]),
+    ("voice", "show"): ("voice:show", [_a("--preset"), _a("--no-derived", action="store_true")]),
     ("voice", "write-derived"): ("voice:write_derived", [_a("--file", required=True, **FILE)]),
     ("voice", "state"): ("voice:state", [_a("--file", required=True, **FILE)]),
     ("voice", "forget"): ("voice:forget", [_a("--key"), _a("--trait")]),

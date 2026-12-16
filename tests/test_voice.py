@@ -362,6 +362,13 @@ class VoiceCommandTest(ProfileCase):
         self.assertNotIn("under 200", text)
         self.assertIn("Lowercase starts", text)
         self.assert_error(self.state("voice", "show", "--preset", "ghost"), "not-found")
+        text = self.state("voice", "show", "--no-derived").stdout
+        self.assertNotIn("Contractions everywhere", text)
+        self.assertNotIn("Lowercase starts", text)
+        self.assertIn("- Keep it under 50 words\n", text)
+        self.assertIn("Preset: email:\n- Emails can run long", text)
+        store.write_text(self.profile, "voice.md", voice_md.dump({"Base voice": [entry("Short lines", "derived")]}))
+        self.assertEqual(self.state("voice", "show", "--no-derived").stdout, "No stated or learned voice entries yet.\n")
 
     def test_dump(self) -> None:
         self.make_profile()

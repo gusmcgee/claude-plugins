@@ -419,9 +419,10 @@ def show(profile: Path, args: argparse.Namespace) -> None:
     gone = dead(rows(sections))
     live: Sections = {}
     for r in rows(sections):
-        if r.section in names and r.pos not in gone:
+        if r.section in names and r.pos not in gone and not (args.no_derived and r.entry["kind"] == "derived"):
             live.setdefault(r.section, []).append(r.entry)
-    emit_text(voice_md.plain(live, names) or "No voice entries yet.\n")
+    empty = "No stated or learned voice entries yet.\n" if args.no_derived else "No voice entries yet.\n"
+    emit_text(voice_md.plain(live, names) or empty)
 
 
 def write_derived(profile: Path, args: argparse.Namespace) -> None:
