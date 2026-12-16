@@ -113,6 +113,17 @@ NEXT_H2_RE = re.compile(r"^##\s", re.MULTILINE)
 # A row's File cell is either a bare path or a [text](path) link.
 # The target may be wrapped in <...>, hold balanced (parens), and be followed by a "title",
 # as CommonMark allows.
+def cell_path(cell: str) -> str:
+    """The local path a cell names: a link target, or a bare or `backticked` .md path.
+    External URLs name no file in the KB."""
+    m = LINK_RE.search(cell)
+    target = m.group(1).strip("<>") if m else cell.strip().strip("`").strip()
+    base = target.split("#")[0].strip()
+    if not base or re.match(r"[a-z][a-z0-9+.-]*:", base, re.IGNORECASE):
+        return ""
+    return base if m or base.endswith(".md") else ""
+
+
 LINK_TEXT_RE = re.compile(r"\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)")
 LINK_RE = re.compile(r"\[[^\]]*\]\(\s*(<[^>]+>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+\"[^\"]*\")?\s*\)")
 
@@ -311,24 +322,22 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
             return cells[i] if 0 <= i < len(cells) else ""
 
         # The path lives in the File cell, but a foreign table may have no column
-        # we recognise as File at all — so fall back to whichever cell carries a
-        # link, which is what a hand-written index always has somewhere.
-        path = at("file")
-        if not LINK_RE.search(path) and not path.endswith(".md"):
-            # No link anywhere means no path: report the row as unparsed rather than
-            # treating its prose as a filename and dropping it as a dead row.
-            path = next((c for c in cells if LINK_RE.search(c)), "")
-        lm = LINK_RE.search(path)
+        # we recognise as File at all, so fall back to whichever cell names a local
+        # .md file, then to any local link. No path at all reports the row as unparsed
+        # rather than treating its prose as a filename and dropping it as a dead row.
+        path = cell_path(at("file"))
+        if not path:
+            found = [p for p in map(cell_path, cells) if p]
+            path = next((p for p in found if p.endswith(".md")), found[0] if found else "")
         rows.append({
             "key": at("key"),
             # A title cell that is itself a link ([Complaint](x.md)) means its link text.
             "title": LINK_TEXT_RE.sub(r"\1", at("title")),
             "type": at("type"),
-            "path": (lm.group(1).strip("<>") if lm else path).split("#")[0].strip(),
+            "path": path,
             "covers": at("covers"),
             "cells": cells,
             "unread": [(headers[j], cells[j]) for j in unread if j < len(cells) and cells[j]],
-            "index_like": {"file", "covers"} <= set(roles or {}),
             "key_real": key_real,
             "key_header": headers[roles["key"]] if "key" in roles else "",
         })
@@ -583,9 +592,9 @@ def main() -> int:
             if heading in declared:
                 continue
             old_rows, _ = parse_table(map_text, heading)
-            # An old index: a section named as one, or a table with both a file and a summary
-            # column. A gaps or log table that links docs is not one.
-            if "index" not in heading.lower() and not any(r.get("index_like") for r in old_rows):
+            # Only a section named as an index counts; guessing from a table's columns
+            # swept in gaps and log tables that link docs.
+            if "index" not in heading.lower():
                 continue
             old_rows = [r for r in old_rows if r["path"]]
             to_root(root, map_name, old_rows)

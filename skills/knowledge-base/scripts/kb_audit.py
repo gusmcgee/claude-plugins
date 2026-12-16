@@ -7,7 +7,7 @@ true. This script checks them and prints one finding per problem.
 
 Checks (E = error, W = warning):
   E manifest-disk    captured item with no --file, or a claimed file that is missing
-  E index-stale      captured file never mentioned ANYWHERE in CLAUDE.md. Deliberately
+  E index-stale      captured file never mentioned in CLAUDE.md or a declared INDEX.md. Deliberately
                      broad: it also covers docs the index generator skips. For "has a
                      real Index row", see index-gen/missing-row — a file linked from
                      prose elsewhere in the map passes this check but can still be
@@ -67,9 +67,6 @@ TODO_RE = re.compile(r"\bTODO\b")
 CODE_SPAN_RE = re.compile(r"`[^`]*`")
 VERIF_RE = re.compile(r"^#{2,3}\s*Verification log\s*$", re.MULTILINE | re.IGNORECASE)
 INDEX_SECTION_RE = re.compile(r"^##\s+Index\s*$", re.MULTILINE)
-INDEX_FILE_RE = re.compile(r"\|\s*(file|path|location|link)\s*\|", re.IGNORECASE)
-INDEX_COVERS_RE = re.compile(
-    r"\|\s*(covers|notes|contents|summary|description|about|topics)\s*\|", re.IGNORECASE)
 # Any "<Something> facts" heading: Project/Key facts, but also a course KB's "Course facts"
 # or a legal KB's "Case facts". The crib sheet gets named after the corpus, not the tool.
 FACTS_RE = re.compile(
@@ -505,14 +502,12 @@ def check_leftover_index(root: Path, cfg: dict, f: Findings) -> None:
             continue
         body = NEXT_H2_RE.split(text[m.end():], maxsplit=1)[0]
         header = next((ln for ln in body.splitlines() if ln.strip().startswith("|")), "")
-        # An index-shaped table (a file or summary column, as kb_index reads them) with real
-        # rows that nothing generates.
-        # Links to INDEX.md files or folders are a pointer list, not leftover rows.
+        # A section named as an index (the same rule kb_index adopts by) whose table still
+        # names docs, by link or bare path. Links to INDEX.md files are a pointer list.
         docs = [x.split("#")[0] for x in md_links(body)]
-        # Only a section named as an index, or a table with both a file and a summary column,
-        # is an index; a gaps table linking docs is not.
-        index_like = INDEX_FILE_RE.search(header) and INDEX_COVERS_RE.search(header)
-        if (re.search(r"index", heading, re.IGNORECASE) or index_like) and any(
+        if header:
+            docs += re.findall(r"\|\s*`?([^|`\s]+\.md)(?:#[^|`\s]*)?`?\s*(?=\|)", body)
+        if re.search(r"index", heading, re.IGNORECASE) and any(
                 d.endswith(".md") and not d.endswith("INDEX.md") for d in docs):
             f.add("W", "index-leftover",
                   f"{map_name} still has a '## {heading}' table, but audit.indexes no longer "

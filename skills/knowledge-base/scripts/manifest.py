@@ -558,6 +558,7 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
     for i in data["items"]:
         if str(i["id"]) == args.id:
             was_captured = i.get("status") == "captured"
+            old_also = sorted(i.get("also") or [])
             moved = (args.file is not None and args.file != i.get("file")) or (
                 args.version is not None and args.version != i.get("version"))
             i["status"] = args.status
@@ -569,11 +570,13 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
                 i.pop("also", None)
             if args.also:
                 i["also"] = sorted({*(i.get("also") or []), *(a for a in args.also if a)})
+            # A renamed or dropped split-off doc changes what connections link to.
+            moved = moved or sorted(i.get("also") or []) != old_also
             if (args.version or args.withdrawn or args.status == "skip") and i.get("stale"):
                 # Re-captured at the version that made it stale: the queue entry is spent.
                 i.pop("stale", None)
-            # Only a new file or version is a re-capture; adding --notes or --also to a
-            # captured item changes nothing the connections rest on.
+            # Only a new file, version or set of --also docs is a re-capture; --notes alone
+            # changes nothing the connections rest on.
             # A withdrawn source asks the same question of its connections as a new version.
             if was_captured and args.status == "captured" and (moved or args.withdrawn):
                 # A RE-capture: the derived doc just changed under the connections
