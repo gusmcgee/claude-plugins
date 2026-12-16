@@ -259,6 +259,12 @@ def render(tmpl: str, subs: dict[str, str]) -> str:
     return out
 
 
+def keep(dest: Path) -> None:
+    """Save a file --force is about to replace as <name>.bak, so nothing is lost."""
+    if dest.exists():
+        shutil.copy2(dest, dest.with_name(dest.name + ".bak"))
+
+
 def main() -> int:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -278,7 +284,7 @@ def main() -> int:
         "--source-scheme", choices=sorted(SOURCE_SCHEMES),
         help="what a source id and version token look like here (default: the layout's preset)",
     )
-    p.add_argument("--force", action="store_true", help="scaffold into a dir that already has a CLAUDE.md")
+    p.add_argument("--force", action="store_true", help="scaffold into a dir that already has a CLAUDE.md (replaced files are kept as .bak; a KB with captured items is never overwritten)")
     args = p.parse_args()
 
     if args.layout == "custom":
@@ -319,6 +325,21 @@ def main() -> int:
     spelling = SOURCE_SCHEMES.get(scheme or "", {})
 
     root = Path(args.target).expanduser().resolve()
+    existing = root / "sources" / "manifest.json"
+    if existing.exists():
+        try:
+            live = bool(json.loads(existing.read_text(encoding="utf-8")).get("items"))
+        except ValueError:
+            live = True
+        if live:
+            # --force is for a folder that happens to have a CLAUDE.md, never for a KB
+            # with captured work in it: re-scaffolding would reset its manifest.
+            print(
+                f"{root} is already a knowledge base with items in its manifest — kb_init never "
+                "overwrites one, even with --force. Refresh its tools with tools/kb_sync.py.",
+                file=sys.stderr,
+            )
+            return 1
     if (root / "CLAUDE.md").exists() and not args.force:
         print(
             f"{root}/CLAUDE.md already exists — refusing to overwrite. Pass --force if you mean it.",
@@ -363,6 +384,7 @@ def main() -> int:
         ("SOURCES.md.tmpl", root / "sources" / "SOURCES.md"),
         ("CONNECTIONS.md.tmpl", root / "connections" / "CONNECTIONS.md"),
     ]:
+        keep(dest)
         dest.write_text(render((TEMPLATES / tmpl_name).read_text(encoding="utf-8"), subs), encoding="utf-8")
 
     # Templates travel with the KB so the conventions are visible locally. They live in
@@ -388,7 +410,10 @@ def main() -> int:
 
     gitignore = root / ".gitignore"
     if not gitignore.exists():
-        gitignore.write_text(".DS_Store\n__pycache__/\n*.pyc\n.venv/\n*.scratch.json\n", encoding="utf-8")
+        gitignore.write_text(
+            ".DS_Store\n__pycache__/\n*.pyc\n.venv/\n*.scratch.json\nsources/manifest.json.lock\n",
+            encoding="utf-8",
+        )
 
     # --- manifest ---
     manifest = {
@@ -429,6 +454,7 @@ def main() -> int:
         "items": [],
         "known_upcoming": [],
     }
+    keep(root / "sources" / "manifest.json")
     (root / "sources" / "manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
@@ -451,8 +477,9 @@ def main() -> int:
     print("  4. Capture the first sources; `python3 tools/manifest.py pending` shows the gap list.")
     print("  5. `python3 tools/kb_audit.py --strict` — unfilled TODOs are warnings, so")
     print("     --strict is what actually fails on them. Finish until it is clean.")
-    print("\nAlready have the files? `python3 tools/kb_scan.py DIR --out /tmp/scan.json`,")
-    print("then `manifest.py import /tmp/scan.json` to park the whole pile as pending.")
+    print("\nAlready have the files? `python3 tools/kb_scan.py DIR --out /tmp/scan.json --id path`")
+    print("(or --id hash; pick one and never mix), then `manifest.py import /tmp/scan.json")
+    print("--category CATEGORY` to park the whole pile as pending. See SKILL.md's Adopt section.")
     return 0
 
 
