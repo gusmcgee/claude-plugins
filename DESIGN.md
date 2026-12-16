@@ -228,7 +228,8 @@ line for `/permissions`.
     marketplace.json                lists the plugin, source ./
     plugin.json                     name, version, userConfig (profile_dir)
   .claude/                          development only: CLAUDE.md, enabled dev plugins
-  README.md, DESIGN.md, LICENSE, docs/
+  README.md, DESIGN.md, LICENSE, docs/ (including contracts.md, the scripts' interfaces)
+  tests/, pyrightconfig.json       development only: script tests, fake claude, recorded runs
   skills/gooder-writing/
     SKILL.md                        entry point: state, firewall, context loading, setup, write,
                                     learn
@@ -248,6 +249,7 @@ line for `/permissions`.
       charset_guard.py              character rules from profile/charset.json (or the template's)
       scan_injection.py             flags instruction-like text in untrusted input
       clean_sample.py               strips quoted replies, forwards and signature blocks
+      gooder/                       shared package: profile write path, file formats, judge module
     templates/                      profile skeleton used by setup, with a default charset.json
 
 ~/.claude/gooder-writing/           profile/: its own private git repo, outside the plugin
