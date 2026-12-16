@@ -267,11 +267,15 @@ def check_provenance(root: Path, data: dict, f: Findings) -> None:
         if src.startswith("sources/") and not (root / src).exists():
             f.add("W", "provenance", f"{rel} says source: {src!r}, which doesn't exist")
         if listed is not None:
-            names = (Path(rel).name, quote(Path(rel).name))
-            rows = [ln for ln in listed.splitlines() if any(n in ln for n in names)]
+            # Whole names only: meeting-notes.md's row isn't notes.md's.
+            names = {Path(rel).name, quote(Path(rel).name)}
+            rows = [ln for ln in listed.splitlines()
+                    if any(re.search(rf"(?<![\w.-]){re.escape(n)}(?![\w.-])", ln) for n in names)]
             if not rows:
                 f.add("W", "sources-row", f"{rel} has no row in sources/SOURCES.md")
-            elif not any(i in ln or quote(i) in ln for ln in rows for i in ids):
+            # A table cell escapes "|" as "\|", and a path id may hold one.
+            elif not any(v in ln for ln in rows for i in ids
+                         for v in (i, quote(i), i.replace("|", "\\|"))):
                 f.add("W", "sources-row", f"{rel}'s row in sources/SOURCES.md doesn't name its "
                       f"source id ({', '.join(sorted(ids))}) — a rename left it behind?")
 
@@ -681,7 +685,8 @@ def check_facts_citations(root: Path, data: dict, cfg: dict, f: Findings) -> Non
         cited_titles = {c.strip().lower() for c in re.findall(r"[*_]\((.*?)\s*(?:→|->|>)", blob)}
         linked = {str(Path(unquote(t.split("#")[0])).as_posix()) for t in md_links(blob)}
         for rel, stamps in stamped.items():
-            if rel in linked or titles[rel] & cited_titles:
+            if rel in linked or any(c and (c in t or t in c) for t in titles[rel] | {Path(rel).stem}
+                                    for c in cited_titles):
                 label = re.sub(r"^\s*[-*]\s*", "", b[0]).strip()
                 f.add("W", "connection-decay",
                       f"fact \u201c{label[:60]}\u201d cites {rel}, re-captured "

@@ -62,9 +62,10 @@ class Base(unittest.TestCase):
     def m(self, *args: str) -> str:
         return run("manifest.py", *args, cwd=self.kb)
 
-    def capture(self, id_: str, doc: str, version: str, *extra: str, body: str = "") -> str:
+    def capture(self, id_: str, doc: str, version: str, *extra: str, body: str = "",
+                title: str = "") -> str:
         folder = doc.split("/")[0]
-        self.write(doc, f'---\nid: "{id_}"\ntitle: {id_}\ntype: doc\nsource: "sources/x"\n'
+        self.write(doc, f'---\nid: "{id_}"\ntitle: {title or id_}\ntype: doc\nsource: "sources/x"\n'
                         f'version: "{version}"\ncovers: about {id_}\n---\n# {id_}\n{body}',
                    base=self.kb)
         (self.kb / folder).mkdir(exist_ok=True)
@@ -161,6 +162,37 @@ class ManifestTests(Base):
         out = self.m("diff", str(self.tmp / "s3.json"))
         self.assertIn(f"its path now holds tracked id={old} (skip)", out)
 
+    def test_second_edit_keeps_its_hint_and_a_restore_is_named(self) -> None:
+        self.hash_kb("min.txt")
+        ids = [self.manifest()["items"][0]["id"]]
+        for n, text in ((2, "min v2"), (3, "min v3")):
+            self.write("min.txt", text)
+            self.scan("hash", f"s{n}.json")
+            new = json.loads((self.tmp / f"s{n}.json").read_text())[0]
+            out = self.m("diff", str(self.tmp / f"s{n}.json"))
+            self.assertIn("edited under hash ids?", out)
+            self.capture(new["id"], "docs/min.md", new["version"], "--path", "min.txt")
+            self.m("status", ids[-1], "skip", "--notes", "replaced")
+            ids.append(new["id"])
+        self.write("min.txt", "min v2")
+        self.scan("hash", "s4.json")
+        self.assertIn(f"tracked id={ids[1]} (skip)", self.m("diff", str(self.tmp / "s4.json")))
+
+    def test_path_ids_restore_of_a_replaced_file_is_named(self) -> None:
+        self.write("ps2.txt", "v1")
+        self.make_kb()
+        self.scan()
+        self.m("import", str(self.tmp / "scan.json"), "--category", self.cat)
+        self.capture("ps2.txt", "docs/ps2.md", self.item("ps2.txt")["version"])
+        (self.pile / "ps2.txt").unlink()
+        self.write("ps2-corrected.txt", "v2")
+        self.capture("ps2-corrected.txt", "docs/ps2.md", "x+y+sha256:v2")
+        self.m("status", "ps2.txt", "skip", "--notes", "replaced")
+        (self.pile / "ps2-corrected.txt").unlink()
+        self.write("ps2.txt", "v1")
+        self.scan(name="s2.json")
+        self.assertIn("tracked id=ps2.txt (skip)", self.m("diff", str(self.tmp / "s2.json")))
+
     def test_path_ids_pair_a_rename(self) -> None:
         self.write("Eng/RFC.md", "rfc")
         self.make_kb()
@@ -229,13 +261,32 @@ class ManifestTests(Base):
 class FactsTests(Base):
     def test_a_map_fact_citing_a_recaptured_doc_is_flagged(self) -> None:
         self.make_kb()
-        self.capture("a", "docs/a.md", "v1")
+        self.capture("a", "docs/a.md", "v1", title="Billing Spec (2026)")
         cm = self.kb / "CLAUDE.md"
         text = cm.read_text()
         head = next(l for l in text.splitlines() if l.startswith("## ") and "acts" in l)
-        cm.write_text(text.replace(head, head + "\n\n- owner is Marco *(a → Body)*\n", 1))
-        self.capture("a", "docs/a.md", "v2")
+        cm.write_text(text.replace(head, head + "\n\n- owner is Marco *(Billing → Body)*\n", 1))
+        self.capture("a", "docs/a.md", "v2", title="Billing Spec (2026)")
         self.assertIn("cites docs/a.md, re-captured", self.audit())
+
+
+    def test_a_fact_only_doc_edited_under_hash_ids_is_flagged(self) -> None:
+        self.write("spec.txt", "limit 5")
+        self.make_kb()
+        self.scan("hash")
+        self.m("import", str(self.tmp / "scan.json"), "--category", self.cat)
+        old = self.manifest()["items"][0]
+        self.capture(old["id"], "docs/spec.md", old["version"], title="Spec")
+        cm = self.kb / "CLAUDE.md"
+        text = cm.read_text()
+        head = next(l for l in text.splitlines() if l.startswith("## ") and "acts" in l)
+        cm.write_text(text.replace(head, head + "\n\n- limit is 5 *(Spec → Limits)*\n", 1))
+        self.write("spec.txt", "limit 9")
+        self.scan("hash", "s2.json")
+        new = json.loads((self.tmp / "s2.json").read_text())[0]
+        self.capture(new["id"], "docs/spec.md", new["version"], title="Spec")
+        self.m("status", old["id"], "skip", "--notes", "replaced")
+        self.assertIn("cites docs/spec.md, re-captured", self.audit())
 
 
 class SyncTests(Base):
@@ -291,6 +342,9 @@ class AuditTests(Base):
         out = self.audit()
         self.assertNotIn("docs/a.md has no row", out)
         self.assertNotIn("doesn't name its source id", out)
+        self.capture("src-b2", "docs/notes.md", "v1")
+        srcs.write_text(srcs.read_text() + "| [docs/meeting-notes.md](../docs/meeting-notes.md) | doc | m | x | none |\n")
+        self.assertIn("docs/notes.md has no row", self.audit())
 
     def test_summary_counts_the_stale_queue(self) -> None:
         self.make_kb()
