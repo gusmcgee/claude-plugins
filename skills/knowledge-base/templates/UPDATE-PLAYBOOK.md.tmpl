@@ -49,7 +49,7 @@ each, then `manifest.py status ID captured --version NEW_TOKEN` to clear it.
 - **Renamed under `hash` ids** shows up as nothing at all (same id, same version): when you know a
   file moved, update the doc's `source:`, its SOURCES.md row and the original's path by hand.
 - **Edited under `hash` ids** (one missing id plus one new one, but the content changed): re-convert the doc (new
-  `id:`/`version:` frontmatter and SOURCES.md Source id), record the new id, skip the old one with `--notes "replaced by NEW"`, and re-read the connections
+  `id:`/`version:` frontmatter and SOURCES.md Source id), record the new id captured with its `--file`, `--version`, `--name`, `--type` and `--category`, skip the old one with `--notes "replaced by NEW"`, and re-read the connections
   citing it yourself.
 - **Withdrawn or deleted** (or retracted but still listed, which shows up as version drift
   instead): `manifest.py status ID captured --withdrawn YYYY-MM-DD --notes "why"`.

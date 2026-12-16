@@ -121,7 +121,7 @@ This is the step that gets skipped under time pressure, and skipping it is what 
   section is read *instead of* the corpus.
 - Update `UPDATE-PLAYBOOK.md` itself if the source's structure or URL patterns changed.
 
-`kb_audit.py` in Step 8 fails on a captured file that never made it into the map, and warns on an
+`kb_audit.py` in Step 8 fails on a captured file that never made it into an index, and warns on an
 index row that disagrees with the document it points at (`--strict` fails on that too), which is
 what makes this step enforceable rather than aspirational.
 
@@ -168,12 +168,15 @@ added, what needs a manual step, and what's still outstanding (`manifest.py pend
 `manifest.py diff` lists every tracked id missing from a fresh enumeration. Check each at the
 source before acting:
 
-- **Renamed or moved:** it shows up as one missing id plus one new one. Record the new id as
+- **Renamed or moved, under path ids:** it shows up as one missing id plus one new one. Record the new id as
   captured with the same `--file`, the new `--version` and its `--name`/`--type`/`--category`, then mark the old id
   `status OLD skip --notes "renamed to NEW"` (if it had `--also` docs, give them to the new id and
   clear the old one's with `--no-also`). Update the derived doc's `id:`, `source:` and `version:`
   frontmatter and its `sources/SOURCES.md` row, and move the original in `sources/` to the new
   path rather than keeping two copies.
+- **Renamed or moved, under `hash` ids:** shows up as nothing at all, since the id and version
+  stay the same. When you know a file moved, update the derived doc's `source:`, its
+  `sources/SOURCES.md` row and the original's path in `sources/` by hand.
 - **Edited, under `hash` ids:** the edit changed the id, so it also shows up as one missing id plus
   one new one, but the content moved. Re-convert the derived doc (new `id:` and `version:` in its
   frontmatter, new Source id in `sources/SOURCES.md`), record the new id as captured with its
@@ -191,7 +194,7 @@ source before acting:
   no longer stands. `--withdrawn` stamps it like a re-capture, so `connection-decay` holds you to
   that until `manifest.py reviewed ID`.
 - **Gone before it was ever captured** (a `pending` id): `manifest.py status ID skip --notes "gone
-  from the source before capture"`.
+  before capture"`.
 
 ## Re-checking for *changed* sources
 

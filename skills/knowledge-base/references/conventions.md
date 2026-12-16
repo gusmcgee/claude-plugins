@@ -7,8 +7,11 @@
   source has no ordering, use `YYYY-MM-author-topic`.
 - Slugs are stable. Renaming a file breaks every connection pointing at it — if you must rename,
   point the manifest at the new path (`manifest.py status ID captured --file NEW`), re-run
-  `kb_audit.py` and fix the fallout in the same commit. The new `--file` stamps a re-capture; once
-  the links are fixed, `manifest.py reviewed ID` clears it, since the content didn't change.
+  `kb_audit.py` and fix the fallout in the same commit. For a split-off doc, pass `--no-also --also`
+  with the remaining `--also` paths and the new one instead, since `--file` names the main doc. If
+  its summary lives only in an index row, copy it into the doc's `covers:` first. The change stamps
+  a re-capture; once the links are fixed, `manifest.py reviewed ID` clears it, since the content
+  didn't change.
 
 ## Frontmatter
 
@@ -68,13 +71,16 @@ material actually has. Declare them in `manifest.json`:
 `key` is any frontmatter field, so a `Week` column is generated rather than retyped — which is the
 test of whether a column belongs in an index at all. If an axis isn't in the documents, put it
 there; don't keep it only in the table. Every derived doc must land in exactly one index, and
-`unindexed-doc` / `double-indexed` report it when the `dirs` don't add up.
+`unindexed-doc` / `double-indexed` report it when the `dirs` don't add up. Once sections are declared,
+the template's single `## Index` is no longer generated: after the first `--apply` carries its
+summaries over, replace it with a short pointer list, or `index-leftover` warns.
 
 **Adopting this on an existing hand-written index is safe.** Its File cells must name the derived
 docs' paths in the KB; a hand index kept beside a pile names pile paths, so rewrite those first
 (`kb_index.py` refuses `--apply` rather than drop the notes on a row pointing at nothing). After
 `--apply`, each kept summary is reported as `covers-in-table` until it's copied into its doc's
-`covers:`. Rows are read by their *header*, not
+`covers:`. Only a table under a heading with "Index" in it (or a declared section) is adopted, so
+rename the heading of a hand index called anything else first. Rows are read by their *header*, not
 by column position, so `| Week | File | Notes |` is understood (a `Notes`, `Contents` or `Summary` column, or a header naming the summary like `What it
 covers`, is recognised as the summary and preserved). A key column like `Week` is only kept if you declare it
 (`"key": "week"`); the default index renumbers its `#` column, so an undeclared one blocks
@@ -158,7 +164,7 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 
 | Finding | Rule it enforces |
 |---|---|
-| `index-stale` | a captured file that never made it into the map (#5) |
+| `index-stale` | a captured file that never made it into the map or a declared `INDEX.md` (#5) |
 | `orphan-doc` | a derived doc no manifest item claims (#3) |
 | `manifest-disk` | a captured item whose file is gone (#3) |
 | `scaffold-todo` | a skeleton nobody finished (a `TODO` in backticks is prose, not a marker) |
@@ -175,7 +181,7 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 | `unparsed-row` | an existing index row `--apply` can't read, so it refuses to rewrite until you fix it (#5); printed under `index-gen` |
 | `version-missing` | a captured item with no version token, which `diff` can never see change (the provenance contract) |
 | `map-size` | a map past ~40,000 characters, paid for on every turn (#5) |
-| `index-leftover` | the map's old `## Index` table left behind after a split into `INDEX.md` files (#5) |
+| `index-leftover` | an undeclared map section with "Index" in its heading whose table still names docs, such as the old `## Index` after a split into `INDEX.md` files or into other map sections; replace it with a short pointer list (#5) |
 | `moved-row` | a row filed under a section whose `dirs` don't cover it; `--apply` moves it, summary included; printed under `index-gen` (#5) |
 | `dead-summary` | a row pointing at no file whose summary no document's `covers:` holds (often a hand index naming pile paths); `--apply` refuses until its File cell names the doc; printed under `index-gen` (#5) |
 | `covers-in-table` | a summary that lives only in an index row (an adopted table) — copy it into the doc's `covers:`; printed under `index-gen` (#5) |

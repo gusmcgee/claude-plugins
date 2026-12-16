@@ -125,7 +125,8 @@ checks complain about sections an index never has, and `CLAUDE.md`'s own TODOs s
 checked. A declared `INDEX.md`
 lives inside a content folder, but the scripts know it's an index, not a document to capture.
 Create each one with its `## Index` heading and table header before the first `--apply`, which
-reads the map's old `## Index` too, so a summary that lived only there carries over. Then
+reads the map's old `## Index` (and any other map section with "Index" in its heading) too, so
+a summary that lived only there carries over. Then
 replace `CLAUDE.md`'s old `## Index` section, banner and rows, with a short hand-written
 `## Folders` list, one line per folder pointing at its `INDEX.md`. Nothing generates or checks
 that list, so keep it to what doesn't change: what each folder holds and how it's ordered.
