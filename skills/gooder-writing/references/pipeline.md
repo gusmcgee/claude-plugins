@@ -343,6 +343,9 @@ numbering.
 12. Retrieval flexes: the formal full name or precise term the other person never used.
 13. Uniform punctuation texture. When the charset rules ban some marks, routing everything through
     commas creates its own flatness; vary with the marks that are allowed.
+14. A rhetorical question answered at once by the writer ("Did anyone ask the cat? Nobody asked
+    the cat.").
+15. A crafted simile or comparison in nearly every paragraph.
 
 What reads human: redundancy and intensifiers doing no work, a repeated word a reviser would have
 varied, stable punctuation habits including consistent errors, a close that restates rather than
