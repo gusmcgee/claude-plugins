@@ -258,6 +258,10 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
     if reverted and not changed:
         save(path, data)
 
+    skipped_gone = sum(1 for i in data["items"] if i.get("status") == "skip"
+                       and str(i["id"]) not in seen and not str(i["id"]).startswith("http"))
+    if skipped_gone:
+        print(f"({skipped_gone} skipped id(s) are gone from this enumeration too; nothing to do.)\n")
     if gone:
         print(f"{len(gone)} tracked id(s) MISSING from this enumeration (removed, renamed or "
               "withdrawn upstream?):")
@@ -645,10 +649,11 @@ def joins_doc(data: dict, sid: str, paths: list[str], version: str) -> bool:
     """A newly captured id writing into a doc other captured items already claim (a new
     chat day into a channel doc) changes that doc as surely as a re-capture does. The same
     bytes under a new id are a rename, which changes nothing the connections rest on."""
-    return any(str(i["id"]) != sid and i.get("status") == "captured" and set(paths) & {
-        *([i["file"]] if i.get("file") else []), *(i.get("also") or [])}
-        and not (version and same_version(version, str(i.get("version") or "")))
-        for i in data["items"])
+    others = [i for i in data["items"] if str(i["id"]) != sid and i.get("status") == "captured"
+              and set(paths) & {*([i["file"]] if i.get("file") else []), *(i.get("also") or [])}]
+    # A doc fed by several ids: a rename matches one of them, not all.
+    return bool(others) and not any(
+        version and same_version(version, str(i.get("version") or "")) for i in others)
 
 
 JOIN_NOTE = ("New material in a doc that's already captured: re-read the connections citing it, "

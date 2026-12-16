@@ -127,7 +127,8 @@ This is the step that gets skipped under time pressure, and skipping it is what 
   then `python3 tools/kb_index.py --apply` to regenerate the index tables. The row is
   generated from the file, so the summary is written once, in the file, and cannot drift from it.
 - Refresh `CLAUDE.md`'s **known gaps** section (headline items only; the manifest holds the full
-  list). Bump its *Last full sweep* date only after a full sweep (enumerate, diff, and triage every id), never for a
+  list). Bump its *Last full sweep* date only after a full sweep (enumerate, diff, and triage every
+  id; one pending only on something the user must supply, like a transcript, counts), never for a
   single added item.
 - **Reconcile both gap lists against what this sweep just captured**: the map's section *and* the
   manifest's `known_upcoming`. Remove what you

@@ -688,7 +688,8 @@ def main() -> int:
             return ("dead-summary", where,
                     f"row points at a file that isn't there but holds the summary {covers[:50]!r}; "
                     "--apply would drop it — point its File cell at the derived doc's path in the "
-                    "KB (a hand index kept beside a pile names pile paths), or delete the row")
+                    "KB (a hand index kept beside a pile names pile paths), or delete the row "
+                    "(for a doc you renamed, `--force` does that)")
         return kind, where, why
 
     # A summary some doc's `covers:` already holds (a renamed or re-split doc) isn't lost.

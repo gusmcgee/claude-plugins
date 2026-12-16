@@ -225,6 +225,17 @@ class ManifestTests(Base):
         self.scan(name="s2.json")
         self.assertIn("tracked id=ps2.txt (skip)", self.m("diff", str(self.tmp / "s2.json")))
 
+    def test_skipped_ids_gone_from_the_pile_are_counted(self) -> None:
+        self.write("keep.txt", "k")
+        self.write("dup.txt", "d")
+        self.make_kb()
+        self.scan()
+        self.m("import", str(self.tmp / "scan.json"), "--category", self.cat)
+        self.m("status", "dup.txt", "skip", "--notes", "duplicate")
+        (self.pile / "dup.txt").unlink()
+        self.scan(name="s2.json")
+        self.assertIn("1 skipped id(s) are gone", self.m("diff", str(self.tmp / "s2.json")))
+
     def test_path_ids_pair_a_rename(self) -> None:
         self.write("Eng/RFC.md", "rfc")
         self.make_kb()
@@ -288,6 +299,15 @@ class ManifestTests(Base):
         self.cite("docs/a.md")
         self.capture("new/a.md", "docs/a.md", "3+2+sha256:abc")
         self.assertNotIn("recaptured", self.item("new/a.md"))
+
+
+    def test_rename_onto_a_doc_fed_by_two_ids_is_not_new_material(self) -> None:
+        self.make_kb()
+        self.capture("talk.pptx", "docs/talk.md", "1+2+sha256:aaa")
+        self.capture("abstract.txt", "docs/talk.md", "1+2+sha256:bbb")
+        self.cite("docs/talk.md")
+        self.capture("renamed/talk.pptx", "docs/talk.md", "5+2+sha256:aaa")
+        self.assertNotIn("recaptured", self.item("renamed/talk.pptx"))
 
 
 class FactsTests(Base):

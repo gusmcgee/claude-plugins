@@ -89,7 +89,8 @@ invisible one.
   regenerate the index tables (if it refuses, fix or create what it names first). Never hand-edit
   a row — edit the document.
 - Refresh the known-gaps headline items. Bump the *Last full sweep* date only when this sweep ran
-  Steps 1–2 and left every id `captured` or `skip`; never for a single added item.
+  Steps 1–2 and left every id `captured` or `skip` (or pending only on something the user must
+  supply, like a transcript, with a Known gaps line); never for a single added item.
 - Reconcile both gap lists (that section and the manifest's `known_upcoming`) against what this
   sweep captured: `manifest.py upcoming remove --match "..."` for what it resolved, then
   `manifest.py upcoming touch` only after re-reading the rest.

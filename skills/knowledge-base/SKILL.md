@@ -4,7 +4,7 @@ description: Build and maintain a durable, indexed, cited knowledge base for any
 license: MIT
 argument-hint: "[init <dir> | update | add <source> | connect | audit | draft]"
 metadata:
-  version: "1.9.1"
+  version: "1.9.2"
 ---
 
 # Knowledge Base
