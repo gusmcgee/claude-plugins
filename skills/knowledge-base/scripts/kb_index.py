@@ -67,7 +67,7 @@ behavior before indexes existed.
     "audit": {
       "map_file": "CLAUDE.md",
       "indexes": [
-        {"section": "Unit Index",     "dirs": ["units"],  "key": "unit", "key_label": "#"},
+        {"section": "Unit Index",     "dirs": ["units"],  "key": "unit", "key_label": "Unit"},
         {"section": "Lecture Slides", "dirs": ["slides"], "key": "week", "key_label": "Week"},
         {"section": "Quizzes",        "dirs": ["quizzes"],"key": "week", "key_label": "Week"},
         {"file": "papers/INDEX.md", "section": "Index", "dirs": ["papers"]}
@@ -101,7 +101,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 NON_CONTENT = {
     "sources", "connections", "my-work", "tools", "templates",
@@ -230,6 +230,7 @@ def map_header(cells: list[str]) -> dict[str, int]:
     table readable: `| Week | File | Notes |` yields key=0, file=1, covers=2.
     """
     roles: dict[str, int] = {}
+    spare: list[int] = []
     for i, cell in enumerate(cells):
         name = header_name(cell)
         if not name:
@@ -239,8 +240,11 @@ def map_header(cells: list[str]) -> dict[str, int]:
                 roles[role] = i
                 break
         else:
-            if "key" not in roles:
-                roles["key"] = i
+            spare.append(i)
+    # `| # | Week | ... |`: the counter loses to a real column for the key role.
+    real = [i for i in spare if header_name(cells[i]) not in KEY_HEADERS]
+    if real or spare:
+        roles["key"] = (real or spare)[0]
     return roles
 
 
@@ -315,8 +319,8 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
             "path": (lm.group(1) if lm else path).split("#")[0].strip(),
             "covers": at("covers"),
             "cells": cells,
-            "unread": " | ".join(f"{headers[j]}={cells[j]}" for j in unread
-                                 if j < len(cells) and cells[j]),
+            "unread": [(headers[j], cells[j]) for j in unread if j < len(cells) and cells[j]],
+            "has_file": "file" in (roles or {}),
             "key_real": key_real,
             "key_header": headers[roles["key"]] if "key" in roles else "",
         })
@@ -427,7 +431,10 @@ def build_one(
                     "covers-in-table", rel,
                     "summary lives only in the Index — move it into the doc's `covers:`",
                 ))
-        lost = (old or {}).get("unread", "")
+        # A column whose value is already in the doc's frontmatter under the same name
+        # loses nothing when --apply drops it.
+        lost = " | ".join(f"{h}={v}" for h, v in (old or {}).get("unread", [])
+                          if (fm.get(header_name(h)) or "").strip() != v.strip())
         key_in_fm = bool(old) and (fm.get(header_name(old.get("key_header", ""))) or "").strip() \
             == (old or {}).get("key")
         if old and old.get("key_real") and old["key"] and not (key_field and key_match) \
@@ -445,8 +452,10 @@ def build_one(
             findings.append(("no-covers", rel, "no 'covers…' summary — the row can't earn its place"))
 
         link = Path(os.path.relpath(p, idx_dir)).as_posix()
+        # Percent-encoded so a ( ) or space in a filename can't end the link early.
+        href = quote(link)
         lines.append(
-            f"| {escape(key)} | {escape(title)} | {escape(typ)} | [{link}]({link}) | {escape(covers)} |"
+            f"| {escape(key)} | {escape(title)} | {escape(typ)} | [{link}]({href}) | {escape(covers)} |"
         )
 
     for r in existing:
@@ -553,13 +562,18 @@ def main() -> int:
     # summaries of rows that land in a different section than the one they were under.
     pool: dict[str, dict] = {}
     map_name = cfg.get("map_file") or "CLAUDE.md"
-    if not any(s["file"] == map_name and s["section"] == "Index" for s in specs) \
-            and (root / map_name).exists():
-        # The map's old Index after a split into INDEX.md files: its rows may hold the only
-        # copy of a summary, so read them before the section is replaced by hand.
-        old_rows, _ = parse_table((root / map_name).read_text(encoding="utf-8"), "Index")
-        to_root(root, map_name, old_rows)
-        pool.update({r["path"]: r for r in old_rows if r["path"]})
+    if (root / map_name).exists():
+        # The map's old index tables after a split: their rows may hold the only copy of a
+        # summary, so read them before the sections are replaced by hand.
+        map_text = (root / map_name).read_text(encoding="utf-8")
+        declared = {s["section"] for s in specs if s["file"] == map_name}
+        for heading in re.findall(r"^##\s+(.+?)\s*$", map_text, re.MULTILINE):
+            if heading in declared:
+                continue
+            old_rows, _ = parse_table(map_text, heading)
+            old_rows = [r for r in old_rows if r["path"] and r.get("has_file")]
+            to_root(root, map_name, old_rows)
+            pool.update({r["path"]: r for r in old_rows})
     pool.update({r["path"]: r for _, _, ex, _ in parsed for r in ex if r["path"]})
     for spec, path, existing, span in parsed:
         lines, found = build_one(root, cfg, spec, existing, pool)
@@ -600,6 +614,12 @@ def main() -> int:
         findings.append(("missing-section", fname, why))
         print(f"{fname}: {why}", file=sys.stderr)
     if missing_sections and not edits and not args.json:
+        return 2
+
+    if args.apply and missing_sections and not args.force:
+        # Rows bound for a missing section would be dropped along with their summaries.
+        print("REFUSING to rewrite: create the missing index section(s) above first.",
+              file=sys.stderr)
         return 2
 
     if args.apply:
@@ -666,6 +686,8 @@ def main() -> int:
                 f"REFUSING to recommend --apply blind: {len(unparsed)} row(s) hold text it would drop, "
                 "and rewriting would drop what they say. Fix or remove those rows first."
             )
+        elif missing_sections:
+            print("Create the missing index section(s) first; --apply refuses until they exist.")
         else:
             print("Run with --apply to regenerate (hand-written summaries are preserved).")
         return 1

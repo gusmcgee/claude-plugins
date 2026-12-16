@@ -484,20 +484,25 @@ def check_leftover_index(root: Path, cfg: dict, f: Findings) -> None:
     longer generated or checked, and go stale without anything saying so."""
     specs = cfg.get("indexes") or []
     map_name = cfg.get("map_file") or "CLAUDE.md"
-    if not specs or any((s.get("file") or map_name) == map_name
-                        and (s.get("section") or "Index") == "Index" for s in specs):
+    if not specs:
         return
     p = root / map_name
     if not p.exists():
         return
-    m = INDEX_SECTION_RE.search(p.read_text(encoding="utf-8"))
-    if not m:
-        return
-    body = NEXT_H2_RE.split(p.read_text(encoding="utf-8")[m.end():], maxsplit=1)[0]
-    if MD_LINK_RE.search(body):
-        f.add("W", "index-leftover",
-              f"{map_name} still has a '## Index' table, but audit.indexes no longer generates "
-              "it — replace it with a short list pointing at where the index now lives")
+    declared = {s.get("section") or "Index" for s in specs if (s.get("file") or map_name) == map_name}
+    text = p.read_text(encoding="utf-8")
+    for m in re.finditer(r"^##\s+(.+?)\s*$", text, re.MULTILINE):
+        heading = m.group(1)
+        if heading in declared:
+            continue
+        body = NEXT_H2_RE.split(text[m.end():], maxsplit=1)[0]
+        header = next((ln for ln in body.splitlines() if ln.strip().startswith("|")), "")
+        # An index-shaped table (it has a File column) with real rows that nothing generates.
+        if re.search(r"\|\s*File\s*\|", header, re.IGNORECASE) and MD_LINK_RE.search(body):
+            f.add("W", "index-leftover",
+                  f"{map_name} still has a '## {heading}' table, but audit.indexes no longer "
+                  "generates it — replace it with a short list pointing at where the index "
+                  "now lives")
 
 
 def check_verification_log(root: Path, cfg: dict, f: Findings) -> None:
