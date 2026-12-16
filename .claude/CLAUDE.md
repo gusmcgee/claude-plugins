@@ -1,7 +1,8 @@
 # gooder-writing
 
 A Claude Code plugin that ships one skill: it writes in its installer's own voice and learns from
-their edits. Nothing is built yet. The repo holds the design, the README and its diagrams.
+their edits. v1 is being built on the `build/v1` branch: the script contracts and core are in, the scripts
+and SKILL.md are not yet.
 
 ## Source of truth
 
@@ -23,6 +24,10 @@ their edits. Nothing is built yet. The repo holds the design, the README and its
 ## Layout today
 
 - `DESIGN.md`, `README.md`, `docs/img/` (README diagrams, light and dark).
+- `docs/contracts.md`: every script's commands and output and every shared file format. Builders
+  work from it; change it in the same commit as the code.
+- `tests/`: script tests, `tests/support/` (harness and a fake `claude`) and
+  `tests/fixtures/claude/` (recorded runs on made-up text; never record the owner's writing).
 - `README.md` is the reader-facing explanation. Keep it consistent with `DESIGN.md` whenever the
   design changes.
 - `docs/explainer/`: `build.py` holds the diagrams and `render.py` rebuilds the README images from
@@ -41,6 +46,9 @@ their edits. Nothing is built yet. The repo holds the design, the README and its
 - `python3 docs/explainer/render.py`: rebuild the explainer page and README images (needs Chrome).
 - `claude plugin validate --strict .`: check the marketplace and the plugin before every release.
 - `claude --plugin-dir .`: run the plugin in place while developing.
+- `python3 -m unittest discover -s tests -t .`: run the script tests (also with `/usr/bin/python3`, the
+  3.9 that macOS ships, which is the oldest Python the scripts support).
+- `pyright`: type-check the scripts and tests (config in `pyrightconfig.json`).
 
 ## Development tools
 

@@ -1,0 +1,33 @@
+import unittest
+
+from tests.support import harness  # noqa: F401
+from gooder import textutil
+
+
+class TextUtilTest(unittest.TestCase):
+    def test_words_keep_contractions(self) -> None:
+        self.assertEqual(textutil.words("I don't know, it's fine."), ["I", "don't", "know", "it's", "fine"])
+
+    def test_hash_ignores_line_endings(self) -> None:
+        self.assertEqual(textutil.text_hash("a\r\nb"), textutil.text_hash("a\nb"))
+
+    def test_length_bucket(self) -> None:
+        self.assertEqual(textutil.length_bucket("word " * 149), "short")
+        self.assertEqual(textutil.length_bucket("word " * 150), "medium")
+        self.assertEqual(textutil.length_bucket("word " * 601), "long")
+
+    def test_fingerprint_matches_trigram_overlap(self) -> None:
+        a = textutil.fingerprint("the quick brown fox jumps over the lazy dog")
+        b = textutil.fingerprint("The quick brown fox jumps over a sleepy cat")
+        self.assertEqual(a, sorted(a))
+        self.assertTrue(all(len(h) == 8 for h in a))
+        shared = textutil.overlap(set(a), set(b))
+        self.assertGreater(shared, 0.3)
+        self.assertLess(shared, 1.0)
+
+    def test_overlap_of_empty_is_zero(self) -> None:
+        self.assertEqual(textutil.overlap(set(), {"a"}), 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

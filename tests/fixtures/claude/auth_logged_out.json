@@ -1,0 +1,17 @@
+{
+  "loggedIn": false,
+  "apiProvider": "firstParty",
+  "analyticsDisabled": false,
+  "projectsDirectory": "/Users/person/.claude/projects",
+  "configDirectory": "/Users/person/.claude",
+  "loginExpiresAt": null,
+  "consoleProfileSignInOffered": false,
+  "email": "person@example.com",
+  "orgId": "00000000-0000-0000-0000-000000000000",
+  "orgName": "Example",
+  "storedClaudeAiLogin": false,
+  "planTier": "pro",
+  "storedLoginOrganizationUuid": "00000000-0000-0000-0000-000000000000",
+  "authMethod": null,
+  "subscriptionType": null
+}
