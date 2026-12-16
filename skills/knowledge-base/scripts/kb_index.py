@@ -386,8 +386,9 @@ def build_one(
 
         # The old row's key column is this index's key only if it carries the same label;
         # otherwise it's some other column the header guess picked up.
-        key_match = bool(old) and header_name(old.get("key_header", "")) in {
-            header_name(key_label), header_name(key_field or "")}
+        # A `#` header reads as a row counter, never as a key worth carrying over.
+        key_match = bool(old) and old.get("key_real", False) and header_name(
+            old.get("key_header", "")) in {header_name(key_label), header_name(key_field or "")}
         if key_field:
             key = (fm.get(key_field) or "").strip()
             if not key:
@@ -401,9 +402,12 @@ def build_one(
         else:
             key = str(n)
 
-        if old is None:
+        # A summary carried over from another table still leaves this one without a row.
+        own = by_path.get(rel)
+        if own is None:
             findings.append(("missing-row", rel, f"on disk but absent from '{spec['section']}'"))
         else:
+            old = own
             if old["title"] and title and old["title"] != title:
                 findings.append((
                     "title-drift", rel,
@@ -568,14 +572,24 @@ def main() -> int:
     # A moved row only keeps its summary if some section takes the doc; if none does, the
     # summary would vanish with it, so that row joins the ones --apply refuses over.
     claimed = {str(p.relative_to(root)) for s in specs for p in derived_docs(root, cfg, s.get("dirs"))}
-    findings = [
-        ("unread-column", where, f"listed under an index, but no declared section's dirs cover it, "
-         f"so --apply would drop its row and summary {pool[where].get('covers', '')[:50]!r} — "
-         "add its folder to an index's dirs, or move the summary into the doc's `covers:`")
-        if kind == "moved-row" and where not in claimed and (pool.get(where) or {}).get("covers")
-        else (kind, where, why)
-        for kind, where, why in findings
-    ]
+    ignored = {str(Path(i)) for i in cfg.get("ignore", [])}
+
+    def stranded(kind: str, where: str, why: str) -> tuple[str, str, str]:
+        if kind != "moved-row" or where in claimed:
+            return kind, where, why
+        if where in ignored:
+            return ("ignored-row", where,
+                    "listed in audit.ignore, so it's not a document to index; --apply drops the row")
+        covers = (pool.get(where) or {}).get("covers", "")
+        if covers and not TODO_RE.search(covers):
+            return ("unread-column", where,
+                    "listed under an index, but no declared section's dirs cover it, so --apply "
+                    f"would drop its row and summary {covers[:50]!r} — add its folder to an "
+                    "index's dirs, or move the summary into the doc's `covers:`")
+        return ("dead-row", where, "listed under an index, but no declared section's dirs cover "
+                "it; --apply drops the row")
+
+    findings = [stranded(*f) for f in findings]
 
     for fname, section in missing_sections:
         why = (f"no '## {section}' heading with a table under it — add the heading and a "
@@ -621,8 +635,8 @@ def main() -> int:
               f"index section(s) in {where}.")
         # The rewrite takes rows and their title, type and covers from the documents,
         # so those findings are settled; what's left needs someone to edit a document.
-        settled = ("missing-row", "dead-row", "moved-row", "title-drift", "type-drift",
-                   "covers-drift")
+        settled = ("missing-row", "dead-row", "moved-row", "ignored-row", "title-drift",
+                   "type-drift", "covers-drift")
         left = [f for f in findings if f[0] not in settled]
         if left:
             print(f"{len(left)} thing(s) still want a human:")

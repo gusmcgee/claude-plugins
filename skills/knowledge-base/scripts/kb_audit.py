@@ -264,9 +264,16 @@ def check_sweep_date(root: Path, cfg: dict, max_age: int, f: Findings) -> None:
         if fresh:
             # Ages like a dated line from the day the KB was made: a new KB fed one item
             # at a time is fine, one that has gone max_age days without a sweep isn't.
+            if not fresh.group(1):
+                # A map from before the scaffold date was written: nothing to age it by.
+                f.add("W", "sweep-date", f"no full sweep yet and no scaffold date in {p.name} — "
+                      "write `(scaffolded YYYY-MM-DD)` after 'none yet', or date the line once "
+                      "a sweep has triaged every id")
+                return
             try:
-                made = datetime.strptime(fresh.group(1) or "", "%Y-%m-%d").date()
+                made = datetime.strptime(fresh.group(1), "%Y-%m-%d").date()
             except ValueError:
+                f.add("W", "sweep-date", f"unparseable scaffold date {fresh.group(1)!r}")
                 return
             age = (date.today() - made).days
             if age > max_age:
@@ -675,7 +682,7 @@ def main() -> int:
     check_orphans(root, data, cfg, f)
     check_frontmatter(root, cfg, f)
     check_todos(root, data, cfg, f)
-    max_age = args.max_age or int(cfg.get("max_age") or 30)
+    max_age = args.max_age if args.max_age is not None else int(cfg.get("max_age", 30))
     check_sweep_date(root, cfg, max_age, f)
     check_gap_freshness(root, data, cfg, max_age, f)
     check_connections(root, cfg, f)
