@@ -38,9 +38,10 @@ writing in their voice, with every decision made under the hood and every piece 
 without edits. Every mechanism has a fixed budget (numbers in "Thresholds"):
 
 - Fast-path text makes no subprocess model calls.
-- Humanize: the judge budget (at most three Sonnet calls, five for extended; a passing standard
-  request is about 4 cents) plus one per later revision; a call reads at most the judge excerpt plus
-  two controls of about that length.
+- Humanize: the judge budget (at most three Sonnet calls, five for extended; about 4 cents a call
+  as the judge-signal spike measured it, so at most about 12 cents standard and 20 extended) plus
+  one per later revision; a call reads at most the judge excerpt plus two controls of about that
+  length.
 - Verify, only for pieces with claims and a source the person gave: the audit budget, separate.
 - Self-test: four small Haiku calls (an unisolated and an isolated probe in each of two folders),
   two more if a stray tool or plugin must be disabled (see "Self-test").
@@ -1003,7 +1004,7 @@ notes.
    the options (a Sonnet judge, averaging two calls, a looser pass) go to the owner before humanize
    is built. Result: Haiku missed three of the four (its gap moved about 20 between runs, 70% of
    judges were valid, and held-out originals passed 76% of the time); a single Sonnet call was
-   steadier (97% valid, held-out originals passed 6 of 9) at about 4 cents a request, and the owner
+   steadier (97% valid, held-out originals passed 6 of 9) at about 4 cents a call, and the owner
    chose Sonnet with the pass unchanged. Three polished originals read as AI to both models; the
    owner is checking whether AI-edited text is in those samples before a pass measured against
    each preset's own baseline is considered.

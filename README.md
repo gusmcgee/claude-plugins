@@ -68,10 +68,10 @@ waiting, it offers to do that). Ignore the offer and nothing happens.
 
 ## The blind test
 
-A small model reads three unlabeled pieces and guesses how likely it is that AI wrote each one. One
-is your draft, one is something you actually wrote, and one is an AI rewrite of your writing. The
-draft passes when the judge rates it about the same as your real writing. If the judge can't tell
-the AI rewrite from your real writing, its verdict gets thrown out.
+A separate Claude model (Sonnet) reads three unlabeled pieces and guesses how likely it is that AI
+wrote each one. One is your draft, one is something you actually wrote, and one is an AI rewrite of
+your writing. The draft passes when the judge rates it about the same as your real writing. If the
+judge can't tell the AI rewrite from your real writing, its verdict gets thrown out.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/blind-test-dark.png">
