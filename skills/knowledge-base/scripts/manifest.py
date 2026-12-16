@@ -210,8 +210,10 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
     scraped = read_scrape(args)
     # Under hash ids duplicates share an id, one record per copy.
     paths_of: dict[str, set[str]] = {}
+    path_at: dict[str, str] = {}
     for s in scraped:
         paths_of.setdefault(str(s.get("id") or ""), set()).add(str(s.get("path") or ""))
+        path_at[str(s.get("path") or "")] = str(s.get("id") or "")
     for s in scraped:
         sid = str(s.get("id") or "")
         if not sid or sid in seen:
@@ -222,9 +224,11 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
             new_items.append(s)
             continue
         live_path = str(s.get("path") or "")
+        # If another id now sits at the stored path, the file was edited there and these
+        # bytes are an old copy that survived elsewhere, not a move.
         if item.get("path") and live_path and item["path"] not in paths_of[sid] \
-                and item.get("status") == "captured":
-            moved.append((item, live_path))
+                and item["path"] not in path_at and item.get("status") == "captured":
+            moved.append((item, " or ".join(sorted(paths_of[sid]))))
         # Version drift: the source has moved since we captured it. Only meaningful
         # for items we actually captured, and only when both tokens are present —
         # a missing token is a gap in the capture, not evidence of a change.
@@ -259,6 +263,10 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
             m = SHA_RE.search(str(i.get("version") or ""))
             if m and m.group(1) in by_sha:
                 print(f"      same bytes as NEW id={by_sha[m.group(1)]['id']}: a rename")
+            back = by_id.get(path_at.get(str(i.get("path") or ""), ""))
+            if back is not None and back is not i:
+                print(f"      its path now holds tracked id={back['id']} ({back.get('status')}): "
+                      "reverted to that version? Capture that id again and skip this one.")
         print("Check each at the source. A rename under path ids shows up as one missing id plus "
               "one new id; "
               "a withdrawn captured one gets `status ID captured --withdrawn YYYY-MM-DD --notes "
@@ -283,8 +291,10 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
             print(f"  id={str(s['id']):<12} type={str(s.get('type', '')):<10} name={s.get('name', '')}")
             was = by_path.get(str(s.get("path") or ""))
             if was is not None and was.get("status") == "captured" and str(was["id"]) != str(s["id"]):
+                kept = sorted(paths_of.get(str(was["id"]), set()))
                 print(f"      at {s['path']}, where captured id={was['id']} was: edited under "
-                      "hash ids? (Removed sources)")
+                      "hash ids? (playbook Step 2)"
+                      + (f" Its old bytes survive at {', '.join(kept)}." if kept else ""))
         print(
             "\nFor each: capture it and run"
             "\n`manifest.py status ID captured --file PATH --version TOKEN` (an id that"

@@ -734,15 +734,22 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 2
+        changed = []
         for path, parts in edits.items():
-            src = path.read_text(encoding="utf-8").splitlines()
+            before = path.read_text(encoding="utf-8")
+            src = before.splitlines()
             # Bottom-up, so each span is still accurate when it is replaced.
             for (first, last), lines in sorted(parts, key=lambda t: -t[0][0]):
                 src = src[:first] + lines + src[last + 1:]
-            path.write_text("\n".join(src) + "\n", encoding="utf-8")
-        where = ", ".join(sorted(str(p.relative_to(root)) for p in edits))
-        print(f"Rewrote {rows_on_disk} row(s) across {sum(len(v) for v in edits.values())} "
-              f"index section(s) in {where}.")
+            if "\n".join(src) + "\n" != before:
+                path.write_text("\n".join(src) + "\n", encoding="utf-8")
+                changed.append(path)
+        if changed:
+            where = ", ".join(sorted(str(p.relative_to(root)) for p in changed))
+            print(f"Rewrote {rows_on_disk} row(s) across {sum(len(v) for v in edits.values())} "
+                  f"index section(s) in {where}.")
+        else:
+            print("Index already matches the documents; nothing rewritten.")
         # The rewrite takes rows and their title, type and covers from the documents,
         # so those findings are settled; what's left needs someone to edit a document.
         settled = ("missing-row", "dead-row", "moved-row", "ignored-row", "title-drift",

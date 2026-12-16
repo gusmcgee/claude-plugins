@@ -262,12 +262,18 @@ def check_provenance(root: Path, data: dict, f: Findings) -> None:
                   f"manifest has {stored!r} — update the doc's frontmatter")
         if all(i.get("withdrawn") for i in items) and "withdrawn" not in fm:
             f.add("W", "provenance", f"{rel}: its source is withdrawn — add `withdrawn:` "
-                  "and start `covers:` with \"Withdrawn:\" (Removed sources)")
+                  "and start `covers:` with \"Withdrawn:\" (playbook Step 2)")
         src = real.get("source", "")
         if src.startswith("sources/") and not (root / src).exists():
             f.add("W", "provenance", f"{rel} says source: {src!r}, which doesn't exist")
-        if listed is not None and Path(rel).name not in listed and quote(Path(rel).name) not in listed:
-            f.add("W", "sources-row", f"{rel} has no row in sources/SOURCES.md")
+        if listed is not None:
+            names = (Path(rel).name, quote(Path(rel).name))
+            rows = [ln for ln in listed.splitlines() if any(n in ln for n in names)]
+            if not rows:
+                f.add("W", "sources-row", f"{rel} has no row in sources/SOURCES.md")
+            elif not any(i in ln or quote(i) in ln for ln in rows for i in ids):
+                f.add("W", "sources-row", f"{rel}'s row in sources/SOURCES.md doesn't name its "
+                      f"source id ({', '.join(sorted(ids))}) — a rename left it behind?")
 
 
 def check_orphans(root: Path, data: dict, cfg: dict, f: Findings) -> None:
@@ -625,7 +631,7 @@ def check_verification_log(root: Path, cfg: dict, f: Findings) -> None:
             )
 
 
-def check_facts_citations(root: Path, cfg: dict, f: Findings) -> None:
+def check_facts_citations(root: Path, data: dict, cfg: dict, f: Findings) -> None:
     """Every fact in the map's facts section names where it came from.
 
     This section is read *instead of* the corpus — it short-circuits retrieval — so
@@ -660,8 +666,27 @@ def check_facts_citations(root: Path, cfg: dict, f: Findings) -> None:
             bullets[-1].append(line)
         elif not line.strip():
             continue
+    # The facts are read instead of the corpus, so a re-captured source they cite needs
+    # the same re-check a connection gets. They cite by title as often as by link.
+    stamped: dict[str, list[tuple[str, str]]] = {}
+    for i in data.get("items", []):
+        if i.get("recaptured"):
+            for rel in files_of(i):
+                if (root / rel).is_file():
+                    stamped.setdefault(rel, []).append((str(i["id"]), i["recaptured"]))
+    titles = {rel: {v.lower() for k, v in fm_fields(root / rel).items()
+                    if k in ("title", "short_title") and v} for rel in stamped}
     for b in bullets:
         blob = " ".join(b)
+        cited_titles = {c.strip().lower() for c in re.findall(r"[*_]\((.*?)\s*(?:→|->|>)", blob)}
+        linked = {str(Path(unquote(t.split("#")[0])).as_posix()) for t in md_links(blob)}
+        for rel, stamps in stamped.items():
+            if rel in linked or titles[rel] & cited_titles:
+                label = re.sub(r"^\s*[-*]\s*", "", b[0]).strip()
+                f.add("W", "connection-decay",
+                      f"fact \u201c{label[:60]}\u201d cites {rel}, re-captured "
+                      f"{max(w for _, w in stamps)} — re-check it, then `manifest.py reviewed` "
+                      f"{' '.join(i for i, _ in stamps)}")
         if CITE_RE.search(blob):
             continue
         label = re.sub(r"^\s*[-*]\s*", "", b[0]).strip()
@@ -770,7 +795,7 @@ def main() -> int:
     check_versions(data, f)
     check_leftover_index(root, cfg, f)
     check_map_size(root, cfg, f)
-    check_facts_citations(root, cfg, f)
+    check_facts_citations(root, data, cfg, f)
     check_generated_index(root, f)
     if not args.no_links:
         check_links(root, f)

@@ -130,6 +130,37 @@ class ManifestTests(Base):
         self.assertIn("memo.txt  ->  moved/memo.txt", out)
         self.assertIn("edited under hash ids?", out)
 
+    def hash_kb(self, *files: str) -> None:
+        for f in files:
+            self.write(f, f + " v1")
+        self.make_kb()
+        self.scan("hash")
+        self.m("import", str(self.tmp / "scan.json"), "--category", self.cat)
+        for i in self.manifest()["items"]:
+            self.capture(i["id"], f"docs/{i['name']}.md", i["version"])
+
+    def test_edit_with_a_surviving_backup_is_not_a_move(self) -> None:
+        self.hash_kb("notes.txt")
+        self.write("old/notes-backup.txt", "notes.txt v1")
+        self.write("notes.txt", "notes v2")
+        self.scan("hash", "s2.json")
+        out = self.m("diff", str(self.tmp / "s2.json"))
+        self.assertNotIn("MOVED", out)
+        self.assertIn("old bytes survive at old/notes-backup.txt", out)
+
+    def test_revert_to_a_skipped_version_is_named(self) -> None:
+        self.hash_kb("min.txt")
+        old = self.manifest()["items"][0]["id"]
+        self.write("min.txt", "min v2")
+        self.scan("hash", "s2.json")
+        new = next(s for s in json.loads((self.tmp / "s2.json").read_text()))
+        self.capture(new["id"], "docs/min.md", new["version"], "--path", "min.txt")
+        self.m("status", old, "skip", "--notes", "replaced")
+        self.write("min.txt", "min.txt v1")
+        self.scan("hash", "s3.json")
+        out = self.m("diff", str(self.tmp / "s3.json"))
+        self.assertIn(f"its path now holds tracked id={old} (skip)", out)
+
     def test_path_ids_pair_a_rename(self) -> None:
         self.write("Eng/RFC.md", "rfc")
         self.make_kb()
@@ -195,6 +226,31 @@ class ManifestTests(Base):
         self.assertNotIn("recaptured", self.item("new/a.md"))
 
 
+class FactsTests(Base):
+    def test_a_map_fact_citing_a_recaptured_doc_is_flagged(self) -> None:
+        self.make_kb()
+        self.capture("a", "docs/a.md", "v1")
+        cm = self.kb / "CLAUDE.md"
+        text = cm.read_text()
+        head = next(l for l in text.splitlines() if l.startswith("## ") and "acts" in l)
+        cm.write_text(text.replace(head, head + "\n\n- owner is Marco *(a → Body)*\n", 1))
+        self.capture("a", "docs/a.md", "v2")
+        self.assertIn("cites docs/a.md, re-captured", self.audit())
+
+
+class SyncTests(Base):
+    def test_template_change_without_a_version_bump_is_reported(self) -> None:
+        self.make_kb()
+        skill = SCRIPTS.parent
+        quiet = run("kb_sync.py", "--skill-dir", str(skill), cwd=self.kb)
+        self.assertNotIn("predate", quiet)
+        d = self.manifest()
+        d["kb_templates"] = "000000000000"
+        (self.kb / "sources" / "manifest.json").write_text(json.dumps(d))
+        self.assertIn("predate the skill's templates",
+                      run("kb_sync.py", "--skill-dir", str(skill), cwd=self.kb))
+
+
 class LinkTests(Base):
     def test_images_fences_and_inline_data(self) -> None:
         self.make_kb()
@@ -226,11 +282,15 @@ class AuditTests(Base):
 
     def test_every_captured_doc_needs_a_sources_row(self) -> None:
         self.make_kb()
-        self.capture("a", "docs/a.md", "v1")
+        self.capture("src-a1", "docs/a.md", "v1")
         self.assertIn("docs/a.md has no row in sources/SOURCES.md", self.audit())
         srcs = self.kb / "sources" / "SOURCES.md"
-        srcs.write_text(srcs.read_text() + "\n| [docs/a.md](../docs/a.md) | doc | a | x | none |\n")
-        self.assertNotIn("docs/a.md has no row", self.audit())
+        srcs.write_text(srcs.read_text() + "\n| [docs/a.md](../docs/a.md) | doc | zz | x | none |\n")
+        self.assertIn("doesn't name its source id", self.audit())
+        srcs.write_text(srcs.read_text().replace("| zz |", "| src-a1 |"))
+        out = self.audit()
+        self.assertNotIn("docs/a.md has no row", out)
+        self.assertNotIn("doesn't name its source id", out)
 
     def test_summary_counts_the_stale_queue(self) -> None:
         self.make_kb()
