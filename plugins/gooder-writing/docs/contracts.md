@@ -499,4 +499,4 @@ never rewritten), and nothing is written unless every file decodes.
   name a JSON file listing fixtures to return in order.
 - Fixtures are real runs on Claude Code 2.1.345 with synthetic text (`tests/fixtures/claude/README.md`
   says how each was recorded). Never record a run on the owner's writing.
-- `pyright` (config in `pyrightconfig.json`) must report no errors.
+- `pyright` (config in the monorepo root's `pyrightconfig.json`) must report no errors.

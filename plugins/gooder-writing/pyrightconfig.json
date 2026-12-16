@@ -1,7 +1,0 @@
-{
-  "include": ["skills/gooder-writing/scripts", "tests"],
-  "extraPaths": ["skills/gooder-writing/scripts"],
-  "pythonVersion": "3.9",
-  "typeCheckingMode": "standard",
-  "reportMissingModuleSource": "none"
-}

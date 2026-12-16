@@ -243,7 +243,7 @@ plugins/gooder-writing/             the plugin (${CLAUDE_PLUGIN_ROOT}); the mono
   .claude-plugin/
     plugin.json                     name, version, userConfig (profile_dir)
   README.md, DESIGN.md, LICENSE, docs/ (including contracts.md, the scripts' interfaces)
-  tests/, pyrightconfig.json       development only: script tests, fake claude, recorded runs,
+  tests/                            development only: script tests, fake claude, recorded runs,
                                     public-domain test corpus
   evals/                            skill eval cases (claude plugin eval's default folder)
   skills/gooder-writing/
@@ -1102,9 +1102,10 @@ link intake.
 3. **Templates, references and SKILL.md,** with `anthropic-skills:skill-creator`, then its evals:
    triggering, path choice, D4 questions (and none when nothing is missing), never asking about
    internals, and samples carrying instructions.
-4. **Packaging** with plugin-dev (manifests, `userConfig`), checked with `claude plugin validate
-   .claude-plugin/marketplace.json` from the monorepo root (marketplace manifest), `claude plugin validate --strict .claude-plugin/plugin.json`
-   (plugin manifest) and `claude plugin validate --strict skills` (the skill's components).
+4. **Packaging** with plugin-dev (manifests, `userConfig`), checked from the monorepo root with
+   `claude plugin validate --strict .claude-plugin/marketplace.json` (marketplace manifest),
+   `claude plugin validate --strict plugins/gooder-writing` (plugin manifest) and `claude plugin
+   validate --strict plugins/gooder-writing/skills` (the skill's components).
 5. **End to end:** setup on a committed public-domain fixture corpus, then on the owner's own
    writing (never committed), judged by hand.
 

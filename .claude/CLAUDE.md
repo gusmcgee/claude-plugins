@@ -3,7 +3,8 @@
 This repo is a Claude Code plugin marketplace (`gusmcgee`) kept as a monorepo. The marketplace
 manifest is `.claude-plugin/marketplace.json`, and each plugin lives in its own folder under
 `plugins/`. Every plugin folder is self-contained: its own `.claude-plugin/plugin.json`, README,
-license, tests and docs, with nothing reaching outside it.
+license, tests and docs, with nothing reaching outside it. One `pyrightconfig.json` at the root
+type-checks every plugin: run `pyright` from the root.
 
 The plugins target Claude Code only. Claude Code-specific features (like `argument-hint` in
 SKILL.md) are fine, and portability to claude.ai, the API or other agents is not a goal.
@@ -12,7 +13,7 @@ SKILL.md) are fine, and portability to claude.ai, the API or other agents is not
 
 The skill lives in `plugins/knowledge-base/skills/knowledge-base/`.
 
-- Tests: `python3 -m unittest discover plugins/knowledge-base/tests`
+- Tests: `python3 -m unittest discover -s plugins/knowledge-base/tests -t plugins/knowledge-base`
 - Diagrams: `python3 plugins/knowledge-base/docs/explainer/render.py` (needs Google Chrome). It
   rewrites the PNGs in `plugins/knowledge-base/docs/img/`.
 
@@ -53,9 +54,9 @@ left before release. Paths below are relative to `plugins/gooder-writing/`.
   `tests/fixtures/corpus/` (a public-domain corpus for end-to-end runs).
 - `.claude-plugin/plugin.json` holds the version and the `profile_dir` setting. The skill is
   `skills/gooder-writing/`: `SKILL.md`, `references/`, `scripts/` (`state.py`, `judge.sh`, the
-  guards and the `gooder/` package), and `templates/`. Skill eval cases are in
-  the plugin's `evals/`, in the `claude plugin eval` format. The full planned layout, v2 included, is under "Layout" in
-  `DESIGN.md`.
+  guards and the `gooder/` package), and `templates/`. Skill eval cases are in the plugin's
+  `evals/`, in the `claude plugin eval` format. The full planned layout, v2 included, is under
+  "Layout" in `DESIGN.md`.
 - `NOTES.md` (owner notes, task stack, review notes) and `skills/gooder-writing-workspace/` (the
   skill-creator workspace) are private and gitignored. Never commit them.
 
@@ -66,10 +67,11 @@ Run from the repo root.
 - Tests: `python3 -m unittest discover -s plugins/gooder-writing/tests -t plugins/gooder-writing`
   (also with `/usr/bin/python3`, the 3.9 that macOS ships, which is the oldest Python the scripts
   support).
-- Types: `pyright -p plugins/gooder-writing` (config in `pyrightconfig.json`).
+- Types: `pyright` (the root `pyrightconfig.json` covers this plugin).
 - Diagrams: `python3 plugins/gooder-writing/docs/explainer/render.py` (needs Google Chrome).
-- Validate before every release: `claude plugin validate --strict plugins/gooder-writing` and
-  `claude plugin validate .claude-plugin/marketplace.json`.
+- Validate before every release: `claude plugin validate --strict .claude-plugin/marketplace.json`,
+  `claude plugin validate --strict plugins/gooder-writing` and
+  `claude plugin validate --strict plugins/gooder-writing/skills` (the skill's components).
 - Skill evals: `claude plugin eval plugins/gooder-writing` (each case runs real model calls).
 - Run it in place: `claude --plugin-dir plugins/gooder-writing`.
 
@@ -93,4 +95,5 @@ The plugins in `.claude/settings.json` are for developing this repo only. A ship
 stay self-contained: never make it call, mention or depend on any of them, or on any other skill.
 
 - Edit skills with `anthropic-skills:skill-creator`.
-- `pyright-lsp` needs the `pyright` binary (`npm install -g pyright`).
+- `pyright-lsp` needs the `pyright` binary (`brew install pyright` or `npm install -g pyright`).
+- Audit this file against the repo with `claude-md-management`.
