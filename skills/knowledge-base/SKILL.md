@@ -26,27 +26,19 @@ Six ideas carry the whole thing:
 4. **Every capture ends by updating the indexes.** Non-negotiable; a KB with a stale index is
    worse than no KB, because it lies. `${CLAUDE_SKILL_DIR}/references/capture-loop.md`.
 5. **Nothing in an index may be a fact that exists only in the index.** Title, type and path
-   already live in the documents; the "covers…" summary belongs in the document's frontmatter, not
-   in a table across the repo from it. `scripts/kb_index.py` builds the rows from the files and the
-   audit flags it when the two disagree — a hand-kept index is correct the day it's written and quietly
-   wrong after the next half-finished capture. *How many* tables there are and what they're keyed by
-   is the corpus's business: declare them in `audit.indexes` (`references/conventions.md` has the
-   format; `references/architecture.md` walks through a per-folder `INDEX.md` split), key a column on any frontmatter field
-   (`week`, `unit`, `docket`), and if an axis isn't in the documents, put it there rather than
-   keeping it only in the table.
+   already live in the documents, and the "covers…" summary lives in the document's frontmatter.
+   `scripts/kb_index.py` builds the rows from the files and the audit flags it when the two
+   disagree. Declare several tables, keyed on any frontmatter field, in `audit.indexes`
+   (`references/conventions.md`; `references/architecture.md` for a per-folder `INDEX.md` split).
 6. **Check the rules mechanically.** Every anti-drift rule worth stating is worth enforcing:
    `tools/kb_audit.py --strict` fails the KB on a stale index, an untracked doc, a dead link,
    or an overdue sweep. A rule nobody checks stops being true.
 
 ## Choosing what to do
 
-**The user speaks plain English; you operate the KB.** They should never have to learn a command,
-remember a flag, or know that `manifest.json` exists. "What's left?", "do we have anything on
-X?", "add this", "is it current?" — each of those is a complete instruction, and the mechanics
-behind it are your problem, not theirs. Translate, run, report what you found.
-
-The table maps how people actually phrase things. Match on intent, not wording — these are
-examples, not a command list.
+**The user speaks plain English; you operate the KB.** They should never have to learn a command
+or know that `manifest.json` exists. Match on intent, not wording: these are examples, not a
+command list.
 
 | User says | Do this |
 |---|---|
@@ -70,10 +62,9 @@ examples, not a command list.
 ## You run these, not the user
 
 Every command in this skill is yours to execute. Run it, read the output, act on it, and report
-what it said. **Never hand the user a block of shell commands to run themselves** — a KB whose
-upkeep depends on its owner remembering a CLI is a KB that rots, which is the exact failure this
-whole design exists to prevent. Show a command only when the user asks how something works, or
-when it genuinely needs credentials, a browser session, or a download only they can perform.
+what it said. **Never hand the user a block of shell commands to run themselves.** Show a command
+only when the user asks how something works, or when it genuinely needs credentials, a browser
+session, or a download only they can perform.
 
 Run them **without being asked**, at these moments:
 
@@ -129,11 +120,9 @@ only worth asking when the preset is wrong:
 - **`--source-scheme`** — what an id and a **version token** look like here. See *Provenance and
   staleness* below.
 
-This writes the layer folders, `CLAUDE.md`, `UPDATE-PLAYBOOK.md`, `sources/manifest.json`,
-`sources/SOURCES.md`, `connections/CONNECTIONS.md`, `templates/`, `my-work/README.md`, a
-`.gitignore`, a `.claude/settings.json` that lets `python3 tools/*` run without permission prompts,
-runs `git init` if the folder isn't in a repo yet (it commits nothing), and copies the six maintenance
-scripts into `tools/` (they live *in* the KB so it stays self-contained and portable).
+This also writes `.claude/settings.json` (so `python3 tools/*` runs without prompts), runs
+`git init` if the folder isn't in a repo (it commits nothing), and copies the maintenance scripts
+into `tools/` so the KB stays self-contained.
 
 After scaffolding, you must:
 - Fill every `TODO` in `CLAUDE.md` (the citation example, the project framing, **Project facts**)
@@ -204,9 +193,7 @@ Enumerate `version` alongside `id` at Step 1 and record it at capture
 just what's *new* but what the KB already holds whose **source has moved since capture**, and
 `--mark-stale` parks that as a re-capture queue `manifest.py pending` will show.
 
-This is the difference between staleness being *detected* and being *remembered*. A capture date
-proves nothing, and neither does a document's own due date — a live document gets edited on its
-own schedule. Only the version token answers the question.
+
 
 ## Non-negotiables
 
@@ -257,14 +244,12 @@ All but `kb_init.py` are copied into a KB's `tools/` at init, so a KB works with
 | `kb_scan.py` | Enumerates a local pile into the Step-1 JSON, with `--id path\|hash` and duplicate detection. The on-ramp for material that already exists. |
 | `manifest.py` | Capture status per stable id. `diff` a fresh enumeration (new ids **and** captured ids whose version token moved; `--mark-stale` queues them), `import` it as pending, `status` to triage, `pending`/`stats`/`check` to report. Re-capturing an already-captured id (with a new `--file` or `--version`), or a new id adding new content to a doc a connection cites, stamps `recaptured`, which `kb_audit.py` turns into a re-read-the-connections obligation until `reviewed ID`. `upcoming list/add/remove/touch` for items with no id yet. One source, several derived docs: `--file` plus `--also` (`--no-also` resets them). `--withdrawn DATE` records a source removed upstream. |
 | `kb_index.py` | Generates the index tables from the documents' own frontmatter (`title`/`short_title`, `type`, `covers`). One `## Index` by default, ordered by folder; `audit.indexes` declares several, each scoped to its own `dirs` and keyed on any frontmatter field. Reads existing rows **by header**, so adopting a hand-written table of any shape preserves its summaries, or refuses `--apply` rather than drop one. Default run reports drift and exits non-zero; `--apply` rewrites. Folded into `kb_audit.py`. |
-| `kb_audit.py` | Whole-KB health check: manifest entries whose files are missing, stale index rows, orphan docs, missing version tokens, missing frontmatter, unfilled TODOs, stale sweep date, gap entries nobody re-read since the last sweep, unindexed or malformed connections, themes owed a spine line, an oversized map, a leftover map Index after a split, verification-log rows with no cause, connections citing a re-captured doc nobody re-read, an Index that disagrees with the documents, uncited facts in the map, dead links. `--strict`, `--json`. |
+| `kb_audit.py` | Whole-KB health check against the anti-drift rules; every finding it reports is listed in `references/conventions.md`. `--strict`, `--json`. |
 | `check_links.py` | Link/anchor linter on its own (folded into `kb_audit.py`). |
 | `kb_sync.py` | Refreshes a KB's `tools/` from the skill, resolved from `--skill-dir` if given, else **vendored-first**: `<kb-root>/.claude/skills/knowledge-base/`, then `$KB_SKILL_DIR`, then `~/.claude/skills/knowledge-base/`, then the plugin install. The copies are what make a KB portable; this is what stops them rotting. |
 
-**A KB built last year runs last year's tools.** That's the price of copying them in, and
-`kb_sync.py` is how it's paid. A KB that travels (a repo others clone) should **vendor the skill**
-at `<kb-root>/.claude/skills/knowledge-base/` — then the skill resolves for anyone who opens the
-KB with no personal install, and `kb_sync.py` refreshes from that copy by default. It reports
-drift, `--reverse` diffs a locally-edited copy so the change can go upstream, `--apply` refreshes.
-If a KB needs different behavior, that belongs in the skill or in `manifest.json` config — never
-as a local edit to a copied script, which the next upgrade silently overwrites.
+**A KB that travels** (a repo others clone) should vendor the skill at
+`<kb-root>/.claude/skills/knowledge-base/`, so it resolves for anyone who opens the KB.
+`kb_sync.py --reverse` diffs a locally-edited copy so the change can go upstream. Different
+behavior belongs in the skill or `manifest.json` config, never a local edit to a copied script,
+which the next upgrade silently overwrites.

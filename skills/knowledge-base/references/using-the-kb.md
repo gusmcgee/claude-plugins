@@ -1,8 +1,6 @@
 # Using the KB — answering, producing, and the feedback loop
 
-Capture is the cost; this is the return. A KB that is beautifully filed and never
-consulted has failed, and so has one that answers fluently from the model's memory instead of
-from the files. Everything below is about the moment the KB is *used*.
+Capture is the cost; this is the return: the moment the KB is *used*.
 
 ## Answering from the corpus
 
@@ -59,16 +57,11 @@ name. That's `my-work/`, and it has its own rules.
 
 ## Preferences are rules, and rules live in `CLAUDE.md`
 
-Output format is the thing users correct most, and the thing sessions forget fastest. When a
-preference is stated or a correction given — how to lay out an answer, an ordering, a word never
-to use — write it into the project's `CLAUDE.md` **in that same turn**, before continuing.
-
-Write it as a rule someone else could follow, with an example of the right shape. "He likes
-concise answers" is not a rule. "List every option in source order, one line each, ✅/❌ per
-option, 1-based numbering, rationale in a separate block below the list" is.
-
-A correction given once should never have to be given twice. Making the user repeat themselves is
-the fastest way to lose their trust in the whole system.
+When a preference is stated or a correction given (how to lay out an answer, an ordering, a word
+never to use), write it into the project's `CLAUDE.md` **in that same turn**, before continuing,
+as a rule someone else could follow, with an example of the right shape. "He likes concise
+answers" is not a rule. "List every option in source order, one line each, ✅/❌ per option,
+1-based numbering, rationale in a separate block below the list" is.
 
 ## Task playbooks
 
@@ -78,8 +71,7 @@ deliverable — it earns its own playbook, kept next to the material it serves
 teaches: the traps, the patterns in how the material phrases things, the distinctions that get
 mixed up, what a good answer has looked like before.
 
-It's KB-native, so it's exempt from the manifest — list it in `manifest.json`'s `audit.ignore` so
-the orphan check stays quiet and stays meaningful.
+It's KB-native: list it in `manifest.json`'s `audit.ignore`.
 
 `UPDATE-PLAYBOOK.md` is just the first and most important of these: the capture task's playbook.
 
@@ -97,26 +89,9 @@ When an answer gets verified:
 2. **Trace every miss to a cause,** and write the cause down — it is the part that transfers.
    The three structural ones: the source was captured but misread (fix the derived doc), the
    source was never captured (a real gap), or two things got conflated (that's a `contrasts`
-   connection, and those are the highest-value ones you can write). Underneath those sit the
-   recurring reasoning failures, which look the same in every corpus:
-   - *Inferred from a name instead of reading the thing* — a class name is not a style, a
-     filename is not contents, a title is not an argument.
-   - *Answered from memory rather than the file.*
-   - *Treated an unreachable source as a rich one* — a gap's size isn't knowable until it's opened.
-   - *"Doesn't resolve here" read as "doesn't resolve"* — a dangling reference is evidence of an
-     uncaptured source at least as often as evidence of an error.
-   - *Endorsement read as provenance* — who pointed at the data is not who published it.
-   - *A schedule read as a freshness guarantee* — the version token answers that; a due date doesn't.
-   - *Analysis slid into advocacy* — a comparison grew a "therefore do X" step nobody asked for.
-   - *Right answer to a question that wasn't asked* — a true statement from the corpus offered for a
-     question it doesn't answer. Select-all and "which of these is an X" items invite it, because
-     inclusion feels safer than omission.
-   - *Two captured sources disagreed and the pick was silent* — the ordering may well have been
-     right; the failure is not saying which source was followed and which it overrode, which is what
-     makes the contradiction invisible to the next reader.
-
-   The `CLAUDE.md` template ships this list under `## Verification log` so a KB starts with the
-   taxonomy instead of rediscovering it, and `kb_audit.py` flags a logged outcome with no cause.
+   connection, and those are the highest-value ones you can write). The map's `## Verification
+   log` ships a starter taxonomy of the recurring reasoning failures beneath those; use and extend
+   it. `kb_audit.py` flags a logged outcome with no cause.
 3. **Promote gaps that cost something.** A gap list where every entry looks equally urgent gets
    ignored. "This gap cost a point on a graded item — pull that source first" gets acted on. Note
    it in the map's **Known gaps** section, and in the manifest entry's `notes` if the source has an

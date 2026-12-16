@@ -25,9 +25,6 @@ an original.** Two indexes live alongside:
 - `SOURCES.md` — canonical *location* per captured file: the URL/DOI/path you'd re-fetch from,
   plus access caveats (auth required, login identity, paywall, expiry).
 
-Splitting status from location matters. Status is a machine-checked set you diff against reality;
-location is prose a human reads when something needs re-fetching. Folding them into one file gets
-you a table nobody updates.
 
 **The rule that makes re-fetching safe:** because L1 is never edited and L2 is fully derived from
 it, re-converting a changed source is a non-event. Nothing of value lives in L2 that isn't
@@ -48,8 +45,7 @@ open questions → references. Subdivide by *kind* of material, not by topic:
 | Competitive intel | `vendors/`, `analysts/`, `field/`, `measurements/` |
 
 Topic-based folders rot, because topics get discovered *after* filing and every document belongs
-to several. Kind-based folders are stable, and cross-topic threading is L3's job — that's the
-whole reason L3 exists.
+to several; cross-topic threading is L3's job.
 
 Keep numbered or dated filenames that mirror the source's own ordering (`01-introduction.md`,
 `2024-03-smith-attention.md`). Kebab-case.

@@ -1,9 +1,8 @@
 # The connection graph
 
-A filed document is inert. A KB earns its keep when it remembers that *this* claim in document A
-is the same thread as *that* passage in document D, and that they disagree. That memory exists
-nowhere in the sources — you have to build it and store it, or you re-derive it every session and
-lose it every session.
+A KB earns its keep when it remembers that a claim in document A is the same thread as a passage
+in document D, and that they disagree. That memory exists nowhere in the sources: build it and
+store it, or re-derive it every session.
 
 ## The rule that makes it durable
 
@@ -88,17 +87,12 @@ restatements of the same sentence. A graph where everything connects to everythi
 
 ## Decay
 
-Connections are the only layer that can't be regenerated, and re-converting a changed source
-deliberately leaves them alone. The cost of that safety: a connection's **claim** can stop being
-true while both of its links keep resolving perfectly. A `contrasts` built on a distinction the
-source has since dropped goes on asserting itself, and nothing is broken, so nothing complains.
-
-So re-capture carries an obligation. `manifest.py status ID captured --version NEW` (or a new `--file`) on an
-already-captured item stamps `recaptured`; `kb_audit.py` then reports `connection-decay` for every connection citing that
-document until `manifest.py reviewed ID` records that they were re-read. Re-reading means checking
-the *claim*, not the links — whether the thing the connection says about those two passages is
-still what they say. If it isn't, fix it or delete it; a graph nobody trusts is worse than a
-smaller one.
+A connection's **claim** can stop being true while both its links keep resolving, because
+re-converting a source deliberately leaves connections alone. So `manifest.py status ID captured
+--version NEW` (or a new `--file`) on an already-captured item stamps `recaptured`; `kb_audit.py`
+then reports `connection-decay` for every connection citing that document until
+`manifest.py reviewed ID`. Re-read the *claim*, not the links; if it no longer holds, fix it or
+delete it.
 
 ## Themes and the spine
 

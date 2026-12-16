@@ -18,11 +18,9 @@ silently skips things.
 Write the enumeration to a scratch file as JSON — `[{"id": ..., "name": ..., "type": ...,
 "version": ...}, ...]` — so Step 2 is mechanical and you never re-derive it from tool output.
 
-**Carry the version token.** Whatever this source uses to say "this item changed" — a Drive
-`modifiedTime`, a commit SHA, an `ETag`, `mtime`+hash, a publisher version — enumerate it as
-`version`. It costs nothing at this step and it is the only thing that makes *staleness*
-detectable later; without it, re-capture is something a human has to remember. The KB's
-`manifest.json` records which token it is in `source_scheme` / `version_token`.
+**Carry the version token.** Whatever this source uses to say "this item changed" (a Drive
+`modifiedTime`, a commit SHA, an `ETag`, `mtime`+hash, a publisher version), enumerate it as
+`version`; `manifest.json` records which token it is in `source_scheme` / `version_token`.
 
 **If the corpus is already on disk**, that enumeration is a command rather than a scrape:
 
@@ -31,8 +29,7 @@ python3 tools/kb_scan.py ~/path/to/pile --out /tmp/scan.json --id path   # or --
 ```
 
 It emits exactly the shape Step 2 wants and flags byte-identical duplicates filed under different
-names. Decide `path` vs `hash` ids once, record it in `id_scheme`, and never mix the two — the
-manifest can't tell them apart, and half the corpus quietly stops being diffable.
+names. Use the KB's `id_scheme` and never mix `path` and `hash` ids.
 
 Practical notes worth recording in the project playbook once discovered:
 - Per-call output limits that truncate long JSON (stash to a variable, pull in slices).
@@ -52,12 +49,8 @@ python3 tools/manifest.py import /path/to/scrape.json              # park it all
 against prose**; hand-diffing drifts the moment the corpus outgrows a screenful.
 
 It also prints every **captured** id whose `version` has moved since capture: a document you
-already hold that no longer matches its source. Those are as real a gap as an uncaptured item and
-far easier to miss, because the KB looks complete. `--mark-stale` writes the queue into the
+already hold that no longer matches its source. `--mark-stale` writes that queue into the
 manifest so `pending` lists it, and `status ID captured --version NEW` clears it on re-capture.
-
-A capture date is not a freshness guarantee and neither is a document's own due date — only the
-version token answers "has this changed?"
 
 Then `import` it. Every new id lands as `pending` in one command, so an item you run out of time
 for is a *recorded* gap rather than an invisible one. Triage from there.
@@ -133,9 +126,8 @@ This is the step that gets skipped under time pressure, and skipping it is what 
 - Refresh `CLAUDE.md`'s **known gaps** section (headline items only; the manifest holds the full
   list). Bump its *Last full sweep* date only after a full sweep (enumerate, diff, and triage every id), never for a
   single added item.
-- **Reconcile both gap lists against what this sweep just captured** — the map's section *and* the
-  manifest's `known_upcoming`. This is the part of Step 6 that gets skipped most, because a gap entry reads as true forever: a sweep once captured four items its own gap
-  list went on telling the next sweep to go find, with the audit clean throughout. Remove what you
+- **Reconcile both gap lists against what this sweep just captured**: the map's section *and* the
+  manifest's `known_upcoming`. Remove what you
   resolved (`manifest.py upcoming remove --match "..."`) and re-affirm the rest
   (`manifest.py upcoming touch`); `gap-stale` reports entries nobody re-read.
 - Update **project facts** if a date, name, or constant changed — with a citation, since that
@@ -152,11 +144,9 @@ Read the new material against what's already captured and record every real rela
 (see `connections.md`). Do it now, in the same pass — connections spotted during capture are the
 ones you'll never re-spot later.
 
-**If this sweep re-captured a changed source, re-read the connections that cite it.** Links that
-still resolve are not evidence the claim still holds: a `contrasts` built on a distinction the
-source has since dropped goes on asserting itself, and nothing mechanical catches it because
-nothing is broken. Re-capturing an already-captured id (a new `--file` or `--version`) stamps it, so `kb_audit.py` reports
-`connection-decay` for every connection citing that doc until `manifest.py reviewed ID` says they
+**If this sweep re-captured a changed source, re-read the connections that cite it**: check the
+claim, not just the links (see Decay in `connections.md`). The re-capture stamps it, so `kb_audit.py`
+reports `connection-decay` until `manifest.py reviewed ID` says they
 were re-read. Find them with `grep -l` over `connections/` for the doc's filename *and* the short
 name the prose uses for it, and update each one's "why it matters" row in `CONNECTIONS.md` if the
 claim changed. Check the map's Project facts citing the doc too.
@@ -213,9 +203,8 @@ source before acting:
 
 ## Re-checking for *changed* sources
 
-Live sources (web pages, shared docs, wikis) update in place. Periodically — or when something
-looks off — re-fetch a known source and compare against the stored conversion. Because
-connections live outside L2, re-converting is safe. If it changed, record the new token with
+Live sources (web pages, shared docs, wikis) update in place; when something looks off, re-fetch
+and compare against the stored conversion. If it changed, record the new token with
 `manifest.py status ID captured --version NEW`, which stamps the Step 7 connection re-read, then
 `manifest.py reviewed ID` once that's done; `kb_audit.py` flags any anchor a renamed heading broke.
 

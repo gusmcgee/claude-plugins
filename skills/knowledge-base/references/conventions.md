@@ -19,26 +19,9 @@ re-fetching everything. See the KB's `templates/TEMPLATE-document.md`.
 
 ## The provenance contract
 
-Two fields carry it, and both are **source-scheme-specific in spelling but universal in job**:
-
-- **id** — what uniquely and stably identifies this source. Stable across renames and re-titling.
-- **version** — the source's own token that *changes when the source changes*.
-
-Record which spelling this KB uses in `manifest.json` (`source_scheme`, `version_token`) so every
-capture uses the same one. The adapters:
-
-| Scheme | id | version token |
-|---|---|---|
-| `drive` | `drive:/folder/file` | `modifiedTime` |
-| `git` | `repo@path` | commit SHA touching that path |
-| `http` | canonical URL | `ETag`, else `Last-Modified`, else body sha256; when those churn on every fetch (per-render ids, CDN cache times), a revision marker in the page: a wiki revision id, `dateModified` |
-| `file` | path from the pile root, or the first 12 hex of its sha256 if names churn | `mtime`+size+sha256, as `kb_scan.py` writes it |
-| `doi` | DOI | publisher version / preprint `vN` |
-| `api` | record id | the API's own `updated_at` / revision field |
-
-A KB that stores `version` gets staleness for free: `manifest.py diff` compares the enumerated
-token against the stored one and reports captured docs whose source has moved. A KB that doesn't
-has to *remember* to re-capture, which means it won't.
+Every source has a stable **id** and a **version** token that changes when the source changes;
+`manifest.json` records which spelling this KB uses (`source_scheme`, `version_token`). The
+per-scheme table is in SKILL.md's *Provenance and staleness*.
 
 ## Index tables
 
@@ -95,26 +78,20 @@ let you decide whether to open the file. `| 04 | Cyberspace | ... | Physical vs 
 
 These are the failure modes that actually kill knowledge bases, in order of how often they do it:
 
-1. **Prose gap lists drift, and they drift invisibly.** "Not yet captured" written as paragraphs
-   is wrong within two updates, and the sentence reads exactly as true the day after it stops being
-   true — so nothing catches it. The manifest is authoritative; `CLAUDE.md` keeps only the handful
-   of gaps with nuance a flat list can't carry, plus a date. Each `known_upcoming` entry carries a
-   `checked` date: a sweep either removes the entries it just resolved or re-affirms the rest
+1. **Prose gap lists drift, and they drift invisibly.** The manifest is authoritative; `CLAUDE.md`
+   keeps only the gaps with nuance a flat list can't carry, plus a date. Each `known_upcoming`
+   entry carries a `checked` date: a sweep removes what it resolved and re-affirms the rest
    (`manifest.py upcoming touch`), and `gap-stale` reports any entry not re-read since the last
-   sweep. Semantics can't be checked, but "did anyone look?" can.
+   sweep.
 2. **Titles are not ids.** Sources rename things. Key everything on an id that doesn't change.
 3. **Untriaged is invisible.** Every enumerated item ends as `captured` or `skip` — with a note on
    *why* it was skipped. An id in neither state is a gap nobody will ever see again. The same goes
    for *files*: if one source produced two derived docs, the manifest claims both (`--file` plus
    `--also`), or the second one is orphaned from the source it came from.
-4. **Capture time-limited material while it's live.** Prompts, postings, and pages that expire are
-   gone permanently once they rotate out. If something has a visible due date or expiry, capture it
-   in the sweep where you first see it, not the next one.
-5. **Stale indexes lie.** Updating the index is part of capturing, not a follow-up task — which
-   is why it is generated from the documents rather than retyped: write `covers:` in the file,
-   run `kb_index.py --apply`, and the row cannot disagree with what it describes. How many tables
-   there are, and what they are keyed by, is the corpus's business; that every row comes from a
-   document is not.
+4. **Capture time-limited material while it's live** (see Time-limited material in
+   `capture-loop.md`).
+5. **Stale indexes lie.** Updating the index is part of capturing: write `covers:` in the file and
+   run `kb_index.py --apply` (see Index tables above).
 6. **Don't annotate regenerable files.** See `connections.md`.
 7. **Record preferences the moment they're given.** A formatting or voice correction stated once
    goes into `CLAUDE.md` immediately. Never make the user repeat themselves.
@@ -124,27 +101,19 @@ These are the failure modes that actually kill knowledge bases, in order of how 
 9. **A miss without a cause teaches nothing.** The verification log's value is the *cause* column,
    not the anecdote — the cause is what transfers to the next miss and the next corpus, and it's
    the easiest part to skip. The starter taxonomy ships in the `CLAUDE.md` template.
-10. **A connection can go stale without breaking.** `connections/` is the one layer that can't be
-   regenerated, and re-capturing a changed source doesn't touch it — which is the point, but it
-   also means a `contrasts` whose underlying distinction the source has since dropped keeps
-   asserting itself with both links still resolving. `check_links.py` catches a dangling anchor, not
-   a claim that quietly stopped being true. Dated like rule 1: `manifest.py status ID captured` with a new
-   `--file` or `--version` on an already-captured item stamps `recaptured`, `connection-decay` then names every connection
-   citing that doc, and `manifest.py reviewed ID` clears it once they have actually been re-read.
+10. **A connection can go stale without breaking.** Links that still resolve don't prove the
+   claim holds. Re-capturing a doc stamps `recaptured`, `connection-decay` names every connection
+   citing it, and `manifest.py reviewed ID` clears it once they've been re-read (see Decay in
+   `connections.md`).
 11. **The crib sheet needs citations most.** A map's facts section short-circuits retrieval — it
    gets read *instead of* the corpus — so a fact that quietly stops being true there is
    unfalsifiable without re-reading everything. Every bullet ends in a document + section, or
    says plainly that it is KB-native (a user decision, not a corpus claim), written in italic
    parentheses: *(KB-native: user decision)*.
 
-12. **Copied tools rot.** Each KB owns copies of these scripts, which is what makes it portable and
-   what makes it go stale. `python3 tools/kb_sync.py` reports the drift; `--apply` refreshes. Pass
-   `--skill-dir` with the installed skill's folder unless the KB vendors the skill. Given no
-   `--skill-dir`, it resolves the skill **vendored-first** — `<kb-root>/.claude/skills/knowledge-base/`, then
-   `$KB_SKILL_DIR`, then `~/.claude/skills/knowledge-base/`, then the plugin install — so a cloned KB upgrades from the copy that travels with
-   it rather than from an install the cloner doesn't have.
-   **Never fix a KB's needs by editing its copy** — the next sync overwrites it. Put the change in
-   the skill, or in `manifest.json` config where the script already reads one.
+12. **Copied tools rot.** `python3 tools/kb_sync.py` reports drift and `--apply` refreshes (see
+   SKILL.md's Scripts for `--skill-dir` and resolution order). **Never fix a KB's needs by editing
+   its copy**; put the change in the skill, or in `manifest.json` config.
 
 ## Check them, don't just state them
 
@@ -202,13 +171,5 @@ that would share a folder can just share a filename prefix.
 
 ## Answer discipline
 
-The conventions exist to serve answers. When answering from the KB:
-
-- Search, open, and **verify** before citing. If you answered from memory first, say so and check.
-- Cite document + section, precisely enough to navigate to.
-- Consult `CONNECTIONS.md` when a question touches a spine theme — that's what it's for.
-- Distinguish corpus knowledge from outside knowledge, out loud, every time.
-- Say "the KB doesn't cover this" plainly when true. Then offer to capture it.
-
-Full treatment — retrieval order, drafting in the user's voice, task playbooks, and writing
-verified outcomes back into the KB — is in `using-the-kb.md`.
+The conventions exist to serve answers; how to answer from the KB (retrieval order, citing,
+drafting in the user's voice, writing verified outcomes back) is in `using-the-kb.md`.

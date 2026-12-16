@@ -33,13 +33,12 @@ once you know it.
 python3 tools/manifest.py diff   /tmp/{{SLUG}}-scrape.json --mark-stale   # new + changed
 python3 tools/manifest.py import /tmp/{{SLUG}}-scrape.json                # park it all as pending
 ```
-Every id printed is this sweep's work list. Don't hand-diff against prose — it drifts. `import`
-parks the whole list as `pending`, so anything you don't get to is a recorded gap, not a lost one.
+Every id printed is this sweep's work list. `import` parks the whole list as `pending`, so
+anything you don't get to is a recorded gap.
 
-`diff` also reports **captured** items whose version token has moved — documents the KB holds that
-no longer match their source. `--mark-stale` records that as a re-capture queue in the manifest,
-so it shows up in `manifest.py pending` instead of depending on someone remembering. Re-capture
-each, then `manifest.py status ID captured --version NEW_TOKEN` to clear it.
+`diff` also reports **captured** items whose version token has moved. `--mark-stale` queues them
+for `manifest.py pending`; re-capture each, then `manifest.py status ID captured --version
+NEW_TOKEN` to clear it.
 
 `diff` also lists tracked ids **missing** from the enumeration. Check each at the source:
 - **Renamed or moved** (one missing id plus one new one, same content): record the new id captured
