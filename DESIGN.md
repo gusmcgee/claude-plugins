@@ -963,9 +963,9 @@ demonstrate); `affaan-m/everything-claude-code` (brand-voice: structured voice-p
    inheriting the grant, re-invoking restoring it, and the skill-use prompt (the last five
    undocumented, so rechecked on each new CLI version before a release). Still to confirm before the
    build relies on them: how `judge.sh`'s `claude -p`, link fetches and profile writes behave with
-   the Bash sandbox on, and whether a changed `profile_dir` applies only after a restart. 3.
-   **Source data.** Validate the setup guidance on real corpora of different shapes. 4.
-   **Experiments for the build.** Whether the style guard's range checks ever reject a fix the
+   the Bash sandbox on, and whether a changed `profile_dir` applies only after a restart.
+3. **Source data.** Validate the setup guidance on real corpora of different shapes.
+4. **Experiments for the build.** Whether the style guard's range checks ever reject a fix the
    vocabulary and contraction rules wouldn't (drop them if not); and whether loading one aligned
    pair from a negative control and its source ("how the model says it / how they say it") when
    drafting improves first drafts.
