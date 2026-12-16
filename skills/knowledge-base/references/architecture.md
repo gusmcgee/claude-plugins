@@ -19,8 +19,9 @@ directory tree, it's that each layer has a different rule about who may edit it.
 Every original goes here byte-for-byte: PDFs, HTML snapshots, exports, transcripts. **Never edit
 a file in here.** Two indexes live alongside:
 
-- `manifest.json` — capture *status* per source id. Mutated only through `tools/manifest.py` so
-  it stays sorted and well-formed. This is the ground truth for "do we have this yet."
+- `manifest.json` — capture *status* per source id. Items change only through
+  `tools/manifest.py` so the list stays sorted and well-formed; the config fields (`id_scheme`,
+  `source_scheme`, `version_token`, `categories`, `audit`) are edited by hand. This is the ground truth for "do we have this yet."
 - `SOURCES.md` — canonical *location* per captured file: the URL/DOI/path you'd re-fetch from,
   plus access caveats (auth required, login identity, paywall, expiry).
 
@@ -42,8 +43,8 @@ open questions → references. Subdivide by *kind* of material, not by topic:
 |---|---|
 | Research project | `papers/`, `notes/`, `data/`, `background/` |
 | Course | `units/`, `slides/`, `quizzes/`, `assignments/`, `syllabus/` |
-| Policy/legal corpus | `statutes/`, `cases/`, `commentary/`, `filings/` |
-| Competitive intel | `companies/`, `products/`, `teardowns/`, `market/` |
+| Policy/legal corpus | `statutes/`, `regulations/`, `cases/`, `filings/`, `memos/` |
+| Competitive intel | `vendors/`, `analysts/`, `field/`, `measurements/` |
 
 Topic-based folders rot, because topics get discovered *after* filing and every document belongs
 to several. Kind-based folders are stable, and cross-topic threading is L3's job — that's the
@@ -87,18 +88,20 @@ The only file always in context, so it holds exactly what must always be true:
    answer-format preferences.
 3. **Directory map** — one row per folder.
 4. **Connections spine** — the recurring threads, one line each with links.
-5. **Index tables** — one row per captured document with a "covers…" summary, generated from the
+5. **Project facts** — dates, people, constants that answers depend on, each one cited.
+6. **Index tables** — one row per captured document with a "covers…" summary, generated from the
    documents (`audit.indexes`; one table by default, several when the corpus has more than one
    natural axis). This is the retrieval index: it's how you know which file to open without
    grepping everything.
-6. **Project facts** — dates, people, constants that answers depend on.
 7. **Known gaps** — the nuanced ones; the flat list lives in the manifest.
+8. **Verification log** — outcomes checked against reality, each with its cause.
 
 Keep it a map, not a copy. If a fact needs a paragraph, it belongs in an L2/L3 file with a row
 here pointing to it.
 
 **When the corpus outgrows one map.** Past roughly a hundred documents the index table stops
-paying for its context cost. Split it: `CLAUDE.md` keeps one row per *folder* (what's in it, how
+paying for its context cost, and `kb_audit.py` warns (`map-size`) once the map passes about 40,000
+characters. Split it: `CLAUDE.md` keeps one row per *folder* (what's in it, how
 many, how it's ordered) and each content folder gets its own `INDEX.md` with the per-document
 rows. The map's job is unchanged — tell you which file to open in one hop — it just does it in
 two for a big corpus.
@@ -114,7 +117,8 @@ map**:
 ```
 
 `map_file` is not the index — it's the file the facts section, the verification log, the spine and
-the sweep date are checked in. Re-pointing it at a folder's `INDEX.md` (which earlier guidance here
-suggested) silently switches those four checks off: they look for sections that file doesn't have,
-find nothing, and pass. Each new `INDEX.md` also lives inside a content folder, so list it in
-`audit.ignore` or the orphan check will claim it as an uncaptured document.
+the sweep date are checked in. Re-pointing it at a folder's `INDEX.md` silently switches those four checks
+off: they look for sections that file doesn't have, find nothing, and pass. A declared `INDEX.md`
+lives inside a content folder, but the scripts know it's an index, not a document to capture.
+Create each one with its `## Index` heading and table header before the first `--apply`, then
+replace the per-document rows left in `CLAUDE.md` with one line per folder.

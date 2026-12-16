@@ -1,11 +1,11 @@
 # Update Playbook — {{NAME}}
 
-**Trigger:** when the user says *"run an update"*, *"sync"*, *"grab the new stuff"*, or drops new
-material. Goal: keep this KB the single, current, authoritative source — catch every new item,
+**Trigger:** when the user says *"run an update"*, *"sync"*, or *"grab the new stuff"*. A single
+file or link the user hands over runs Steps 3–8 for that item only. Goal: keep this KB the single, current, authoritative source — catch every new item,
 convert it, and update all indexes, without being asked twice.
 
-Be proactive: if the user mentions or drops something new, run the relevant steps without waiting
-for the exact trigger phrase.
+Be proactive: if the user mentions new material, run a sweep without waiting for the exact
+trigger phrase.
 
 ---
 
@@ -61,7 +61,8 @@ Triage **every** id from Step 2. An untriaged id is an invisible gap.
 ## Step 6 — Update the indexes (ALWAYS)
 - Write each new document's `covers:` frontmatter, then `python3 tools/kb_index.py --apply` to
   regenerate `CLAUDE.md`'s index table. Never hand-edit a row — edit the document.
-- Refresh the known-gaps headline items and the sweep date.
+- Refresh the known-gaps headline items. Bump the *Last full sweep* date only after a full
+  Steps 1–8 sweep, not for a single added item.
 - Reconcile both gap lists (that section and the manifest's `known_upcoming`) against what this
   sweep captured: `manifest.py upcoming remove --match "..."` for what it resolved, then
   `manifest.py upcoming touch` only after re-reading the rest.
@@ -81,7 +82,7 @@ no longer holds, then `python3 tools/manifest.py reviewed ID`.
 ```
 python3 tools/kb_index.py --apply                          # index rows from the documents
 python3 tools/kb_audit.py --strict                         # index, orphans, links, sweep date
-python3 tools/manifest.py diff /tmp/{{SLUG}}-scrape.json   # should report nothing new or changed
+python3 tools/manifest.py pending                          # anything left untriaged or stale
 python3 tools/manifest.py stats
 ```
 Fix what the audit finds in this sweep — carried-forward warnings are how a KB goes stale one

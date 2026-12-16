@@ -51,8 +51,8 @@ examples, not a command list.
 |---|---|
 | "set up a KB for X" with nothing captured yet | **Init** (below) |
 | "organize this pile", "I already have 200 PDFs" | **Init**, then **Adopt** (below) — scan the pile into the manifest before converting anything |
-| "run an update", "sync", "grab the new stuff", drops a new source | Follow the project's `UPDATE-PLAYBOOK.md`; if absent, `${CLAUDE_SKILL_DIR}/references/capture-loop.md` |
-| "add this paper/doc/file" | Capture loop, steps 3–8 (you already have the item, so skip enumerating and diffing) |
+| "run an update", "sync", "grab the new stuff" | Follow the project's `UPDATE-PLAYBOOK.md`; if absent, `${CLAUDE_SKILL_DIR}/references/capture-loop.md` |
+| "add this paper/doc/file", or drops a single source | Capture loop, steps 3–8 for that item. You already have it, so skip the full enumeration and diff. Put the original where the source's enumeration would find it (inside the pile, for a `file` scheme) so its id follows the KB's `id_scheme`, take its id and version token the way Step 1 would for that one item (for files, its record from `kb_scan.py`), and leave the sweep date alone |
 | "how does X relate to Y", or you notice a link while working | `${CLAUDE_SKILL_DIR}/references/connections.md` — record it *immediately*, don't wait to be asked |
 | "is the KB current?", "audit this" | `python3 tools/kb_audit.py` (add `--strict` to fail on warnings), then `manifest.py pending`. Report drift and **fix what you can in the same pass** |
 | "write the post/memo/draft" | `${CLAUDE_SKILL_DIR}/references/using-the-kb.md` — the output layer: voice, sourcing rules, where it gets saved |
@@ -64,7 +64,7 @@ examples, not a command list.
 | "clean this up", "tidy the KB", "fix whatever's broken" | `kb_audit.py --strict`, then **fix the findings**, then re-run to prove it. Report what changed |
 | "that's wrong", "that's not what it says" | Open the file and check before conceding or defending. If the KB is wrong, fix the doc; if a conflation caused it, record a `contrasts` connection |
 | "this source is outdated / superseded" | Re-capture if you can reach it; otherwise note it in the manifest entry and flag every doc derived from it |
-| Working in a KB built a while ago | `python3 tools/kb_sync.py` — its copied tools drift from the skill silently; it reports the drift, and `--apply` refreshes them before you trust them |
+| Working in a KB built a while ago | `python3 tools/kb_sync.py --skill-dir ${CLAUDE_SKILL_DIR}` — its copied tools drift from the skill silently; it reports the drift, and `--apply` refreshes them before you trust them. Pass `--skill-dir` so it compares against this skill, not some older install it finds first |
 
 ## You run these, not the user
 
@@ -81,7 +81,7 @@ Run them **without being asked**, at these moments:
 | You're about to say the KB is current, complete, or clean | `kb_audit.py --strict` and `manifest.py pending` (a stale queue shows only there) — verify it, don't claim it |
 | Finishing any capture, however small | `kb_audit.py --strict`, and fix what it reports in the same pass |
 | After editing connections, indexes, or renaming a file | `kb_audit.py` (folds in the link check) |
-| First substantive turn in a KB you haven't touched this session | `kb_audit.py --quiet`, and `kb_sync.py` if it's been a while |
+| First substantive turn in a KB you haven't touched this session | `kb_audit.py --quiet`, and `kb_sync.py --skill-dir ${CLAUDE_SKILL_DIR}` if it's been a while |
 | The user mentions material you haven't captured | `manifest.py diff` / `import` — record it as pending before anything else |
 | Asked "what's left?" / "how far along are we?" | `manifest.py stats` and `pending` |
 
@@ -96,11 +96,13 @@ deliverable.
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/scripts/kb_init.py <target-dir> \
   --name "Human-readable project name" \
-  --layout research \       # research|course|corpus|project|legal|intel|archive|custom
-  # --claim-types "What the vendor claims=vendors/;What we measured=measurements/"
-  # --source-scheme http    # drive | git | http | file | doi | api
-  # --folders notes,papers,data --group-label phase   # for custom
+  --layout research
 ```
+
+`--layout` is one of research, course, corpus, project, legal, intel, archive or custom. Optional
+flags: `--claim-types "What the vendor claims=vendors/;What we measured=measurements/"`,
+`--source-scheme drive|git|http|file|doi|api`, and for custom,
+`--folders notes,papers,data --group-label phase`.
 
 Three things are **elicited, not assumed** — they are what makes a KB about this material rather
 than the last one. Each has a per-layout preset, so the defaults are sane and the questions are
@@ -153,7 +155,8 @@ python3 tools/manifest.py stats                                          # the s
 
 `CATEGORY` is one of `manifest.json`'s `categories`; `import` doesn't check it, so pick from the
 list. `kb_scan.py` keeps only document-like extensions by default and prints what it left out;
-re-run with `--all` (or `--ext .xlsx,.key`) if any of those are sources.
+re-run with `--all` if any of those are sources (`--ext` replaces the default list rather than
+adding to it).
 
 Now the whole corpus is *recorded* before any of it is converted, so the work is a shrinking
 pending list rather than a vague sense of how far you've got. Convert in priority order, marking

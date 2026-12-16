@@ -9,7 +9,8 @@ from the files. Everything below is about the moment the KB is *used*.
 Retrieve in this order — it's designed so the cheap step usually ends the search:
 
 1. **The map** (`CLAUDE.md`, already in context). Its index rows exist to tell you which file to
-   open without grepping. If a row can't do that, the row is badly written — fix it now.
+   open without grepping. If a row can't do that, the row is badly written — fix its document's `covers:` line and
+   re-run `kb_index.py --apply` now.
 2. **The spine**, also in context. If the question touches a recurring thread, open
    `connections/CONNECTIONS.md` before answering, not after. Cross-document threads are the one
    thing that *only* this KB knows.
@@ -89,7 +90,9 @@ nothing in the sources contains, and it's gone within a day if you don't write i
 
 When an answer gets verified:
 
-1. **Record the outcome** where the work lives — the score, what was right, what was wrong.
+1. **Record the outcome** as a row in the map's `## Verification log`: the claim, what turned
+   out to be true, and (step 2) the cause. Note the score with the work in `my-work/` too if it
+   has one.
 2. **Trace every miss to a cause,** and write the cause down — it is the part that transfers.
    The three structural ones: the source was captured but misread (fix the derived doc), the
    source was never captured (a real gap), or two things got conflated (that's a `contrasts`
@@ -115,7 +118,9 @@ When an answer gets verified:
    taxonomy instead of rediscovering it, and `kb_audit.py` flags a logged outcome with no cause.
 3. **Promote gaps that cost something.** A gap list where every entry looks equally urgent gets
    ignored. "This gap cost a point on a graded item — pull that source first" gets acted on. Note
-   it in the manifest entry's `notes` and in the map's nuanced-gaps section.
+   it in the map's **Known gaps** section, and in the manifest entry's `notes` if the source has an
+   id (`manifest.py upcoming add` if it doesn't).
 
 Do the same on the way in: if a question the corpus *should* answer turns out to have no source
-behind it, that's a capture request, not a shrug. File it as `pending`.
+behind it, that's a capture request, not a shrug. File it as `pending` if it has an id, or with
+`manifest.py upcoming add "..."` if it doesn't yet.

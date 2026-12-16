@@ -70,7 +70,10 @@ there; don't keep it only in the table. Every derived doc must land in exactly o
 
 **Adopting this on an existing hand-written index is safe.** Rows are read by their *header*, not
 by column position, so `| Week | File | Notes |` is understood (a `Notes` or `Contents` column is
-recognised as the summary and preserved). A row no file path can be read out of is reported as
+recognised as the summary and preserved). A key column like `Week` is only kept if you declare it
+(`"key": "week"`) and the value is in each document's frontmatter; the default index renumbers
+its `#` column. Each declared section needs its `## <section>` heading and table header in place
+(and its `INDEX.md` file created) before the first `--apply`; the audit reports a missing one. A row no file path can be read out of is reported as
 `unparsed-row` and `--apply` is withheld rather than silently rewriting prose that exists nowhere
 else.
 
@@ -156,14 +159,17 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 | `facts-cite` | a fact in the map that names no source (#11) — any `## <Something> facts` heading |
 | `gap-stale` | a known-upcoming entry not re-checked since the last sweep (#1) |
 | `connection-decay` | a connection citing a doc re-captured since anyone read it (#10) |
-| `unindexed-doc` / `double-indexed` | a derived doc no index covers, or two do (#5) |
-| `unparsed-row` | an existing index row `--apply` would drop — fix before regenerating (#5) |
+| `unindexed-doc` / `double-indexed` | a derived doc no index covers, or two do (#5); printed under `index-gen` |
+| `unparsed-row` | an existing index row `--apply` can't read, so it refuses to rewrite until you fix it (#5); printed under `index-gen` |
+| `version-missing` | a captured item with no version token, which `diff` can never see change (#1) |
+| `map-size` | a map past ~40,000 characters, paid for on every turn (#5) |
 | `links` | dead links and anchors (#6's blast radius) |
 
 Run it at the end of every sweep, and before telling the user the KB is current. Configure it per
 project through `manifest.json`'s `audit` object: `content_dirs`, `ignore` (KB-native files living
-inside a content folder), `map_file`, `indexes`, and `skip_dirs` (folders the link check skips;
-originals in `sources/` are skipped already, since their links can't be fixed).
+inside a content folder), `map_file`, `indexes`, `max_age` (days before a sweep or gap entry is
+stale, default 30), and `skip_dirs` (folder *names* the link check skips, matched anywhere in the
+path; originals in `sources/` are skipped already, since their links can't be fixed).
 
 ## What earns a folder
 

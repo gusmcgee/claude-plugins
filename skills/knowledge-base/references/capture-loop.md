@@ -1,8 +1,9 @@
 # The capture loop
 
-The procedure for getting new material into the KB. Runs on an explicit trigger ("run an update",
-"sync", "grab this week") **and** proactively whenever the user drops a file or mentions new
-material. Each project's `UPDATE-PLAYBOOK.md` is this loop with Steps 1–4 made concrete for that
+The procedure for getting new material into the KB. Runs in full on an explicit trigger ("run an update",
+"sync", "grab this week"). When the user hands over a single file or link, run Steps 3–8 for that
+item only: put it where the source's enumeration would find it, take its id and version token the
+way Step 1 would for that one item, and leave the sweep date alone, since nothing was enumerated. Each project's `UPDATE-PLAYBOOK.md` is this loop with Steps 1–4 made concrete for that
 project's actual sources — keep it updated as you learn the terrain.
 
 ---
@@ -77,7 +78,10 @@ offset, tracking total length so you know when you're done — not guessing a sl
 
 ## 5. Convert and file
 
-- Original → `sources/`, untouched.
+- Original → `sources/`, untouched. For a pile on disk, mirror its relative path under `sources/`
+  (`cp -p` keeps the mtime). Later sweeps still enumerate the source itself, not `sources/`. When a
+  re-capture brings a new version, the new original replaces the old one; the manifest's version
+  token records which one you hold.
 - Clean Markdown → the right L2 folder, following `templates/TEMPLATE-document.md`. Kebab-case, numbering
   mirroring the source's own scheme.
 - Add a row to `sources/SOURCES.md`: file, type, id, canonical URL, access caveats.
@@ -103,8 +107,9 @@ This is the step that gets skipped under time pressure, and skipping it is what 
 - Write the document's `covers:` frontmatter — a real one-line summary, not the title restated —
   then `python3 tools/kb_index.py --apply` to regenerate the map's index table. The row is
   generated from the file, so the summary is written once, in the file, and cannot drift from it.
-- Refresh `CLAUDE.md`'s **known gaps** section (headline items + date only; the manifest holds the
-  full list).
+- Refresh `CLAUDE.md`'s **known gaps** section (headline items only; the manifest holds the full
+  list). Bump its *Last full sweep* date only after a full enumerate-and-diff sweep, never for a
+  single added item.
 - **Reconcile both gap lists against what this sweep just captured** — the map's section *and* the
   manifest's `known_upcoming`. This is the step that gets skipped even by people who remember Step 6
   exists, because a gap entry reads as true forever: a sweep once captured four items its own gap
@@ -138,12 +143,11 @@ were re-read. `grep -l <doc-name> connections/*.md` is the whole procedure.
 python3 tools/kb_index.py --apply            # regenerate the index tables from the documents
 python3 tools/kb_audit.py --strict           # the whole checklist: index, orphans, frontmatter,
                                              # links, sweep date, gap freshness, connections
-python3 tools/manifest.py diff scrape.json   # should now report nothing new (skip if there
-                                             # was no scrape, e.g. a single added file)
+python3 tools/manifest.py pending           # what this sweep left untriaged or stale
 ```
 
-If `kb_index.py` reports `unparsed-row`, **don't run `--apply`** — it is telling you a row it
-can't read, and regenerating would drop whatever that row says. Fix the row first.
+If `kb_index.py` reports `unparsed-row`, `--apply` refuses to rewrite: it is telling you a row it
+can't read, and `--force` would drop whatever that row says. Fix the row first.
 
 Fix what the audit finds **now**, in this sweep. Warnings you carry forward are how a KB ends up
 untrustworthy one small thing at a time.

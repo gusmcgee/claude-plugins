@@ -108,8 +108,8 @@ the last update, since a gap entry reads as true forever even after an update ca
 Dashed boxes and lines only happen sometimes. `kb_scan` is for material that's already on disk, a
 theme only gets a spine line once three or more connections share it, and the fix loop at step 8
 runs until the strict audit (the thick border, the check that enforces the mechanical rules) comes
-back clean, and a last diff confirms nothing new is left. The scripts live inside your KB in `tools/`, so
-the KB keeps working even without the plugin installed.
+back clean. Then `manifest.py pending` shows anything still left. The scripts live inside your KB
+in `tools/`, so the KB keeps working even without the plugin installed.
 
 ## Just say what you want
 
@@ -152,9 +152,11 @@ question the KB should have been able to answer becomes a capture request, not a
 ## When a source changes
 
 Live sources get edited in place, and a capture date doesn't tell you whether something changed. So
-every source should carry a version token (a Drive modified time, a commit SHA, an ETag, or a
-file's modified time plus its size or hash), recorded at capture, and the manifest compares it on
-every update.
+every source should carry a version token (a Drive modified time, a commit SHA, an ETag, or a hash
+of a file's contents), recorded at capture, and the manifest compares it on every update. For files
+only the hash counts, so copying your pile to a new laptop doesn't make everything look changed.
+The same check lists anything the KB holds that's gone missing from the source, since a deleted or
+renamed source would otherwise keep getting cited as current.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/stale-dark.png">
