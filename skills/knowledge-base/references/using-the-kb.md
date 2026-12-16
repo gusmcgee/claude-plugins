@@ -20,7 +20,7 @@ Non-negotiables when answering:
 
 - **Verify before citing.** Recalling a fact from a document you captured is not the same as the
   document saying it. If you drafted an answer from memory, say so and go check before sending.
-- **Cite document + section**, precisely enough to navigate to: *(Unit 03 → ARE Framework)*,
+- **Cite document + section**, precisely enough to navigate to: *(Week 3 Notes → Supply Shocks)*,
   *(Smith 2024 → Methods)*. A bare filename is not a citation.
 - **Say "the KB doesn't cover this"** plainly, then offer to capture the source that would. A
   confident answer over a known hole is the single worst failure mode a KB has, because it

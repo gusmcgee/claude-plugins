@@ -195,7 +195,7 @@ just what's *new* but what the KB already holds whose **source has moved since c
 
 ## Non-negotiables
 
-- **Cite by document + section**, e.g. *(Unit 03 → ARE Framework)* or *(Smith 2024 → Methods)*.
+- **Cite by document + section**, e.g. *(Week 3 Notes → Supply Shocks)* or *(Smith 2024 → Methods)*.
   Verify the claim is in the file before citing it. If you first answered from memory, say so and
   go check. **This applies to the map's own facts section too** — it is read *instead of* the
   corpus, so an uncited fact there is the one nothing downstream will question. `kb_audit.py`

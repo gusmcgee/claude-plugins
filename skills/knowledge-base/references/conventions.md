@@ -2,7 +2,7 @@
 
 ## Naming
 
-- Kebab-case everywhere: `04-cyberspace.md`, `2024-03-smith-attention.md`.
+- Kebab-case everywhere: `04-water-rights.md`, `2024-03-smith-canopy.md`.
 - Filenames mirror the source's own ordering scheme (unit numbers, dates, docket numbers). If the
   source has no ordering, use `YYYY-MM-author-topic`.
 - Slugs are stable. Renaming a file breaks every connection pointing at it — if you must rename,
@@ -70,9 +70,9 @@ refuses and names the row rather than silently rewriting prose that exists nowhe
 `covers:`.
 
 Every index row needs a **"covers…" summary that is not the title restated**. The row's job is to
-let you decide whether to open the file. `| 04 | Cyberspace | ... | Physical vs digital spaces;
-"code is law"; attention economy; the Grand Bargain |` is a usable row. `| 04 | Cyberspace | ...
-| About cyberspace |` is noise that costs context on every turn.
+let you decide whether to open the file. `| 04 | Water Rights | ... | Riparian vs prior
+appropriation; "first in time, first in right"; the 1987 basin settlement |` is a usable row. `| 04 | Water Rights | ...
+| About water rights |` is noise that costs context on every turn.
 
 ## Anti-drift rules
 
