@@ -22,7 +22,7 @@ def sentence_starts(text: str) -> List[int]:
     """Offsets where sentences start. Short lines (greetings, sign-offs, headings) stand alone."""
     ends: List[int] = []
     for m in _TERMINAL.finditer(text):
-        before = _WORD_BEFORE.search(text, 0, m.start())
+        before = _WORD_BEFORE.search(text, max(0, m.start() - 64), m.start())
         if m.group() == "." and before:
             word = before.group(1)
             if word.lower() in _ABBREVIATIONS or (len(word) == 1 and word.isalpha() and word.isupper()):
@@ -112,25 +112,56 @@ def _chunks(text: str) -> List[Tuple[int, int]]:
     return [(bounds[i], bounds[i + 1]) for i in range(len(bounds) - 1)]
 
 
+# Above this many element pairs, popular elements stop anchoring the diff (difflib's autojunk), so
+# a long repetitive text can't make the comparison quadratic.
+_EXACT_PAIRS = 4_000_000
+
+
+def _matching(a: Sequence[str], b: Sequence[str]) -> List[Tuple[int, int, int]]:
+    """(i, j, size) runs where a[i:i+size] == b[j:j+size], in order."""
+    pre = 0
+    while pre < len(a) and pre < len(b) and a[pre] == b[pre]:
+        pre += 1
+    suf = 0
+    while suf < len(a) - pre and suf < len(b) - pre and a[len(a) - 1 - suf] == b[len(b) - 1 - suf]:
+        suf += 1
+    mid_a, mid_b = a[pre:len(a) - suf], b[pre:len(b) - suf]
+    runs: List[Tuple[int, int, int]] = [(0, 0, pre)] if pre else []
+    if mid_a and mid_b:
+        sm = SequenceMatcher(None, mid_a, mid_b, autojunk=len(mid_a) * len(mid_b) > _EXACT_PAIRS)
+        gi = gj = 0
+        for blk in sm.get_matching_blocks():
+            # Popular elements left out as junk still match when the gap around them is identical.
+            if blk.a - gi == blk.b - gj and blk.a > gi and mid_a[gi:blk.a] == mid_b[gj:blk.b]:
+                runs.append((pre + gi, pre + gj, blk.a - gi))
+            if blk.size:
+                runs.append((pre + blk.a, pre + blk.b, blk.size))
+            gi, gj = blk.a + blk.size, blk.b + blk.size
+    if suf:
+        runs.append((len(a) - suf, len(b) - suf, suf))
+    return runs
+
+
 def _person_mask(original: str, text: str) -> bytearray:
     """Characters of text that a diff maps onto the same character in original.
 
-    Diffs by sentence first and by token only inside changed sentences, which keeps it fast on long
-    pieces where most sentences are untouched.
+    Diffs by sentence first and by token only between matched sentences, which keeps it fast on
+    long pieces where most sentences are untouched.
     """
     mask = bytearray(len(text))
     a_chunks, b_chunks = _chunks(original), _chunks(text)
     a_strs = [original[s:e] for s, e in a_chunks]
     b_strs = [text[s:e] for s, e in b_chunks]
-    for tag, i1, i2, j1, j2 in SequenceMatcher(None, a_strs, b_strs, autojunk=False).get_opcodes():
-        if j1 == j2:
-            continue
-        b_s, b_e = b_chunks[j1][0], b_chunks[j2 - 1][1]
-        if tag == "equal":
-            mask[b_s:b_e] = b"\x01" * (b_e - b_s)
-        elif tag == "replace":
-            a_s, a_e = a_chunks[i1][0], a_chunks[i2 - 1][1]
+    gi = gj = 0
+    for i, j, size in [*_matching(a_strs, b_strs), (len(a_strs), len(b_strs), 0)]:
+        if i > gi and j > gj:
+            a_s, a_e = a_chunks[gi][0], a_chunks[i - 1][1]
+            b_s, b_e = b_chunks[gj][0], b_chunks[j - 1][1]
             _mark_tokens(original[a_s:a_e], text[b_s:b_e], b_s, mask)
+        if size:
+            b_s, b_e = b_chunks[j][0], b_chunks[j + size - 1][1]
+            mask[b_s:b_e] = b"\x01" * (b_e - b_s)
+        gi, gj = i + size, j + size
     return mask
 
 
@@ -138,10 +169,9 @@ def _mark_tokens(a: str, b: str, offset: int, mask: bytearray) -> None:
     a_tok = [m.group() for m in _TOKEN.finditer(a)]
     b_spans = [m.span() for m in _TOKEN.finditer(b)]
     b_tok = [b[s:e] for s, e in b_spans]
-    for blk in SequenceMatcher(None, a_tok, b_tok, autojunk=False).get_matching_blocks():
-        for j in range(blk.b, blk.b + blk.size):
-            s, e = b_spans[j]
-            mask[offset + s:offset + e] = b"\x01" * (e - s)
+    for _, j, size in _matching(a_tok, b_tok):
+        s, e = b_spans[j][0], b_spans[j + size - 1][1]
+        mask[offset + s:offset + e] = b"\x01" * (e - s)
 
 
 def _occurrences(text: str, needle: str) -> Iterable[int]:

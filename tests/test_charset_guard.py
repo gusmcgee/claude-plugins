@@ -1,6 +1,8 @@
 import json
+import random
 import time
 import unittest
+from typing import List
 
 from tests.support.harness import GWTestCase
 from gooder import charset
@@ -165,6 +167,30 @@ class OriginalTest(unittest.TestCase):
         text = f"Short note{EM}call me. Also{EM}bring the forms."
         out = charset.check(text, TEMPLATE, original=original)
         self.assertEqual([b["person_authored"] for b in out["banned"]], [True, False])
+
+    def test_fifty_thousand_words_with_original_is_fast(self) -> None:
+        rng = random.Random(7)
+        vocab = ["plan", "ship", "Friday", "team", "we", "think", "so", "meeting", "notes", "send", "it's",
+                 f"well{EM}", f"{LDQ}quote{RDQ}", "the", "a", "ok", "Dr.", "review", "budget", "later"]
+        paragraphs: List[str] = []
+        words = 0
+        while words < 50000:
+            sentences = [" ".join(rng.choice(vocab) for _ in range(rng.randint(6, 18))).capitalize() + "."
+                         for _ in range(rng.randint(2, 6))]
+            paragraphs.append(" ".join(sentences))
+            words += sum(len(x.split()) for x in sentences)
+        original = "\n\n".join(paragraphs) + "\n"
+        text = original.replace("plan", "idea")
+        start = time.monotonic()
+        out = charset.check(text, TEMPLATE, original=original)
+        self.assertLess(time.monotonic() - start, 2)
+        self.assertTrue(out["pass"])
+
+    def test_one_huge_repetitive_paragraph_finishes(self) -> None:
+        original = " ".join(["we ship on Friday" + EM + " ok"] * 12000)
+        start = time.monotonic()
+        charset.check(original.replace("Friday", "Monday", 50), TEMPLATE, original=original)
+        self.assertLess(time.monotonic() - start, 10)
 
     def test_long_text_is_fast(self) -> None:
         original = "".join(f"Sentence {i} here{EM}more or less{EM}repeats the same words over again. "
