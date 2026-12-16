@@ -29,7 +29,7 @@ class ScoringTest(unittest.TestCase):
 
     def test_budget_constants(self) -> None:
         self.assertEqual((config.max_calls("standard"), config.max_calls("extended")), (3, 5))
-        self.assertEqual(config.JUDGE_MODEL, "haiku")
+        self.assertEqual((config.JUDGE_MODEL, config.PROBE_MODEL), ("sonnet", "haiku"))
 
 
 class ExcerptTest(unittest.TestCase):

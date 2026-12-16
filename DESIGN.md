@@ -38,8 +38,9 @@ writing in their voice, with every decision made under the hood and every piece 
 without edits. Every mechanism has a fixed budget (numbers in "Thresholds"):
 
 - Fast-path text makes no subprocess model calls.
-- Humanize: the judge budget (at most three small calls, five for extended) plus one per later
-  revision; a call reads at most the judge excerpt plus two controls of about that length.
+- Humanize: the judge budget (at most three Sonnet calls, five for extended; a passing standard
+  request is about 4 cents) plus one per later revision; a call reads at most the judge excerpt plus
+  two controls of about that length.
 - Verify, only for pieces with claims and a source the person gave: the audit budget, separate.
 - Self-test: four small Haiku calls (an unisolated and an isolated probe in each of two folders),
   two more if a stray tool or plugin must be disabled (see "Self-test").
@@ -678,7 +679,7 @@ runs:
 ```
 CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 ENABLE_CLAUDEAI_MCP_SERVERS=false \
 claude -p --safe-mode --settings '{"disableAllHooks":true,"enabledPlugins":{<each found>:false}}' \
-  --model haiku --tools "" --disallowedTools "mcp__*" --disable-slash-commands \
+  --model sonnet --tools "" --disallowedTools "mcp__*" --disable-slash-commands \
   --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
   --system-prompt "<judge system prompt>" --no-session-persistence \
   --output-format stream-json --verbose --include-hook-events --json-schema '<schema>'
@@ -687,18 +688,18 @@ claude -p --safe-mode --settings '{"disableAllHooks":true,"enabledPlugins":{<eac
 Every call's init event is checked before its result is used: `tools` empty except
 `StructuredOutput` (which `--json-schema` adds), `mcp_servers`, `skills` and custom `agents` empty,
 `plugins` holding only built-in entries (path `builtin`, which always appear), no skill name in
-`slash_commands`, no `memory_paths` field, and a Haiku model (rewrite mode excepted, see below).
-(`output_style` always has a value, and built-in commands and agent types may appear; none of these
-is checked.) A judge is also invalid if its stream contains any hook event (`disableAllHooks` can't
-reach managed hooks, so this is the guard against them), or if its final result event isn't subtype
-`success` with `is_error` false and a `structured_output` field.
+`slash_commands`, no `memory_paths` field, and the model the call asked for (rewrite mode excepted,
+see below). (`output_style` always has a value, and built-in commands and agent types may appear;
+none of these is checked.) A judge is also invalid if its stream contains any hook event
+(`disableAllHooks` can't reach managed hooks, so this is the guard against them), or if its final
+result event isn't subtype `success` with `is_error` false and a `structured_output` field.
 
-Audit mode adds `--restricted` (file tools confined to the working directory), `--tools
-"Read,Grep,Glob"` (the init check then expects those three plus `StructuredOutput`) and a turn cap
-(`--max-turns`, which 2.1.345 accepts though its `--help` omits it). Rewrite mode (negative
-controls) omits `--model`, so it runs on whatever model `claude -p` picks by default (the person's
-configured model, which `--safe-mode` keeps); its init check skips the model comparison and
-`judge.sh` records the reported model in `judge.json`.
+Audit mode runs on `--model haiku` and adds `--restricted` (file tools confined to the working
+directory), `--tools "Read,Grep,Glob"` (the init check then expects those three plus
+`StructuredOutput`) and a turn cap (`--max-turns`, which 2.1.345 accepts though its `--help` omits
+it). Rewrite mode (negative controls) omits `--model`, so it runs on whatever model `claude -p`
+picks by default (the person's configured model, which `--safe-mode` keeps); its init check skips
+the model comparison and `judge.sh` records the reported model in `judge.json`.
 
 **Self-test** (setup step 6, and on the first request after `claude --version` changes, after an
 inconclusive run, or after the `pluginConfigs` entry for `cc-plugin-agents-md@builtin` in the
@@ -711,16 +712,17 @@ No model judgment is involved. In two `mktemp -d` directories put a `CLAUDE.md` 
 `AGENTS.md` in the other (Claude Code reads a folder's `AGENTS.md` only when that folder has no
 `CLAUDE.md`), each a rule that every answer must include its own random token (asked for directly, a
 "codeword" comes back empty even when loaded), and in each ask for any short answer, with the judge
-command's exact output and schema flags: once without `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and
-`--safe-mode` (still Haiku, no tools, hooks off, empty MCP config), which must include that
-directory's token in `structured_output` (proving the probe works), then fully isolated, which must
-return `success` without it. Any tool besides `StructuredOutput` in the isolated probe's init event
-is added to `--disallowedTools`, and any non-built-in plugin to `enabledPlugins` as `false` (safe
-mode still lists the person's enabled plugins), for every isolated call, starting from the names
-`judge.json` already holds and always including this plugin, and both isolated probes rerun once; a
-tool or plugin still listed is a failure. `StructuredOutput` is never disallowed (no result comes
-back without it). Version, result and added tool and plugin names go in `profile/judge.json`,
-through `state.py` (during setup, in step 6's checkpoint commit).
+command's exact output and schema flags but `--model haiku` (a probe needs no judgment): once
+without `CLAUDE_CODE_DISABLE_CLAUDE_MDS` and `--safe-mode` (still Haiku, no tools, hooks off, empty
+MCP config), which must include that directory's token in `structured_output` (proving the probe
+works), then fully isolated, which must return `success` without it. Any tool besides
+`StructuredOutput` in the isolated probe's init event is added to `--disallowedTools`, and any
+non-built-in plugin to `enabledPlugins` as `false` (safe mode still lists the person's enabled
+plugins), for every isolated call, starting from the names `judge.json` already holds and always
+including this plugin, and both isolated probes rerun once; a tool or plugin still listed is a
+failure. `StructuredOutput` is never disallowed (no result comes back without it). Version, result
+and added tool and plugin names go in `profile/judge.json`, through `state.py` (during setup, in
+step 6's checkpoint commit).
 
 Only a wrong answer is a failure: an isolated call includes a token, or its init or hook check
 fails. Humanize and the auditor are then disabled until a change listed above reruns the self-test,
@@ -999,7 +1001,12 @@ notes.
    judges are valid, held-out originals in the draft slot pass at least 4 times in 5, and excerpts
    of one piece land within the pass of each other, the Thresholds stand; otherwise the numbers and
    the options (a Sonnet judge, averaging two calls, a looser pass) go to the owner before humanize
-   is built.
+   is built. Result: Haiku missed three of the four (its gap moved about 20 between runs, 70% of
+   judges were valid, and held-out originals passed 76% of the time); a single Sonnet call was
+   steadier (97% valid, held-out originals passed 6 of 9) at about 4 cents a request, and the owner
+   chose Sonnet with the pass unchanged. Three polished originals read as AI to both models; the
+   owner is checking whether AI-edited text is in those samples before a pass measured against
+   each preset's own baseline is considered.
 
 ### Stages
 

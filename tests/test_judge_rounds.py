@@ -31,18 +31,18 @@ class JudgeRoundTest(JudgeCase):
     def test_recorded_judge_run(self) -> None:
         self.piece([DRAFT])
         out = self.judge("p-1-v1", order="HDN")
-        self.assertEqual((out["verdict"], out["gap"], out["valid"], out["round"]), ("fail", 70.0, 1, 1))
+        self.assertEqual((out["verdict"], out["gap"], out["valid"], out["round"]), ("fail", 74.0, 1, 1))
         self.assertEqual(out["calls_left"], 2)
         self.assertEqual(len(out["fixes"]), 3)
         self.assertEqual(out["best_version"], "p-1-v1")
         call = self.model_calls()[0]
-        self.assertEqual(self.flag(call, "--model"), "haiku")
+        self.assertEqual(self.flag(call, "--model"), "sonnet")
         self.assertIn("--safe-mode", call["argv"])
         state = self.piece_state()
         judge = state["judge"]
         self.assertEqual((judge["calls"], judge["replacements"], judge["best"]), (1, 0, "p-1-v1"))
         self.assertEqual(judge["rounds"][0]["judges"][0]["order"], "HDN")
-        self.assertEqual(judge["rounds"][0]["judges"][0]["p_ai"], {"human": 10, "draft": 80, "negative": 70})
+        self.assertEqual(judge["rounds"][0]["judges"][0]["p_ai"], {"human": 6, "draft": 80, "negative": 90})
 
     def test_pass(self) -> None:
         self.piece([DRAFT])
@@ -127,7 +127,7 @@ class JudgeRoundTest(JudgeCase):
             "skills": {"init": {"skills": ["gooder-writing"]}},
             "skill command": {"init": {"slash_commands": ["gooder-writing:gooder-writing"]}},
             "memory": {"init": {"memory_paths": {"auto": "/x"}}},
-            "model": {"init": {"model": "claude-sonnet-5"}},
+            "model": {"init": {"model": "claude-haiku-5-5"}},
             "agents": {"init": {"agents": ["claude", "my-custom-agent"]}},
             "hook": {"extra_events": [{"type": "system", "subtype": "hook_response", "hook_name": "x"}]},
             "result": {"result": {"subtype": "error_during_execution", "is_error": True}},

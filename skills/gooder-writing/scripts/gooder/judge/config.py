@@ -1,16 +1,16 @@
 """Every judge number in one place: DESIGN.md "Thresholds", "Judge budget" and "Self-test retries".
 
-The judge model, pass rule and judges per round are expected to change once the owner settles the
-judge-signal spike's findings (a Sonnet judge and a pass rule relative to a per-preset baseline are
-the likely fix), so nothing else in the package hard-codes them.
+The pass rule may still change (a pass relative to a per-preset baseline is untested), so nothing
+else in the package hard-codes these.
 """
 from __future__ import annotations
 
 from typing import Dict
 
-JUDGE_MODEL = "haiku"
+JUDGE_MODEL = "sonnet"
 AUDIT_MODEL = "haiku"
-PROBE_MODEL = JUDGE_MODEL
+# The probes only check what reaches the model, so they need no judgment and stay on the cheaper model.
+PROBE_MODEL = "haiku"
 
 PASS_GAP = 15.0
 VALIDITY_MARGIN = 20
