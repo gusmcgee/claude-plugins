@@ -158,7 +158,7 @@ class StyleGuardTest(GWTestCase):
 
     def test_check_in_range_long_draft_has_no_hints(self) -> None:
         self.compute()
-        self.assertEqual(self.check(paragraphs(2), "essay"), {"ok": True, "hints": [], "avoid_hits": []})
+        self.assertEqual(self.check(paragraphs(2), "essay"), {"ok": True, "words": 150, "hints": [], "avoid_hits": []})
 
     def test_check_reports_out_of_range_features(self) -> None:
         self.compute()

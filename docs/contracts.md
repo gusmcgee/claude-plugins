@@ -444,7 +444,7 @@ The audit schema is `{"claims": [{"claim", "source", "supported", "note"}]}`. Th
 | `scan_injection.py` | `FILE ...` | `{"flags": [{"file", "offset", "length", "level": "high"\|"low", "kind", "excerpt"}]}`; `excerpt` at most 80 characters |
 | `clean_sample.py` | `--in FILE [--out FILE]` | `{"out": path, "removed": {"quoted": n, "forwarded": n, "signature": n}, "words_before": n, "words_after": n}` |
 | `style_guard.py compute` | `--profile DIR` | `{"presets": [ids], "windows": {id: n}}`; writes `style.json`, keeping `avoid` |
-| `style_guard.py check` | `--profile DIR --text FILE --source ID [--genre G --audience A --register R] [--preset ID]` | `{"hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
+| `style_guard.py check` | `--profile DIR --text FILE --source ID [--genre G --audience A --register R] [--preset ID]` | `{"words": n, "hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
 | `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE [--genre G --audience A --register R] [--preset ID] [--piece P]` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |
 
 `--source ID` is a preset id or `corpus`; a preset missing from `style.json` uses the corpus entry.

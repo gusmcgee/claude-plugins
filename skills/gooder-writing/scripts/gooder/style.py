@@ -396,7 +396,7 @@ def check(style: Dict[str, Any], source_id: str, text: str, request: Optional[Re
         for m in phrase_pattern(phrase).finditer(text):
             found.append((m.start(), {"phrase": phrase, "sentence": _sentence_at(text, m.start())}))
     found.sort(key=lambda item: item[0])
-    return {"hints": hints, "avoid_hits": [hit for _, hit in found]}
+    return {"words": word_count(text), "hints": hints, "avoid_hits": [hit for _, hit in found]}
 
 
 def load_fixes(path: Path) -> List[Dict[str, str]]:
