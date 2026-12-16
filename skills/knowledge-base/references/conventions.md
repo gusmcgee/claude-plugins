@@ -72,7 +72,9 @@ there; don't keep it only in the table. Every derived doc must land in exactly o
 
 **Adopting this on an existing hand-written index is safe.** Its File cells must name the derived
 docs' paths in the KB; a hand index kept beside a pile names pile paths, so rewrite those first
-(`kb_index.py` refuses `--apply` rather than drop the notes on a row pointing at nothing). Rows are read by their *header*, not
+(`kb_index.py` refuses `--apply` rather than drop the notes on a row pointing at nothing). After
+`--apply`, each kept summary is reported as `covers-in-table` until it's copied into its doc's
+`covers:`. Rows are read by their *header*, not
 by column position, so `| Week | File | Notes |` is understood (a `Notes`, `Contents` or `Summary` column, or a header naming the summary like `What it
 covers`, is recognised as the summary and preserved). A key column like `Week` is only kept if you declare it
 (`"key": "week"`); the default index renumbers its `#` column, so an undeclared one blocks
@@ -140,7 +142,7 @@ These are the failure modes that actually kill knowledge bases, in order of how 
    what makes it go stale. `python3 tools/kb_sync.py` reports the drift; `--apply` refreshes. Pass
    `--skill-dir` with the installed skill's folder unless the KB vendors the skill. Given no
    `--skill-dir`, it resolves the skill **vendored-first** — `<kb-root>/.claude/skills/knowledge-base/`, then
-   `$KB_SKILL_DIR`, then `~/.claude/skills/`, then the plugin install — so a cloned KB upgrades from the copy that travels with
+   `$KB_SKILL_DIR`, then `~/.claude/skills/knowledge-base/`, then the plugin install — so a cloned KB upgrades from the copy that travels with
    it rather than from an install the cloner doesn't have.
    **Never fix a KB's needs by editing its copy** — the next sync overwrites it. Put the change in
    the skill, or in `manifest.json` config where the script already reads one.
@@ -176,6 +178,7 @@ python3 tools/kb_audit.py --strict     # warnings fail too
 | `index-leftover` | the map's old `## Index` table left behind after a split into `INDEX.md` files (#5) |
 | `moved-row` | a row filed under a section whose `dirs` don't cover it; `--apply` moves it, summary included; printed under `index-gen` (#5) |
 | `dead-summary` | a row pointing at no file whose summary no document's `covers:` holds (often a hand index naming pile paths); `--apply` refuses until its File cell names the doc; printed under `index-gen` (#5) |
+| `covers-in-table` | a summary that lives only in an index row (an adopted table) — copy it into the doc's `covers:`; printed under `index-gen` (#5) |
 | `ignored-row` | a row for a file listed in `audit.ignore`; `--apply` drops it; printed under `index-gen` (#5) |
 | `missing-section` | an index section (declared, or the default `## Index`) whose heading or table doesn't exist yet; printed under `index-gen` (#5) |
 | `unread-column` | a hand-written row holding text `--apply` would drop: a summary in a column kb_index doesn't read, a real key column that isn't declared (unless the value is already in that frontmatter field), or a row no section's `dirs` cover; `--apply` refuses until it's moved (#5) |

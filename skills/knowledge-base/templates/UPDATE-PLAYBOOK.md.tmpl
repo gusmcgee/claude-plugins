@@ -46,7 +46,9 @@ each, then `manifest.py status ID captured --version NEW_TOKEN` to clear it.
   with the same `--file`, its `--version` and `--name`/`--type`/`--category` (moving any `--also` docs to it), mark the old one
   `status OLD skip --no-also --notes "renamed to NEW"`, and update the doc's `id:`/`source:`/`version:` frontmatter, its `sources/SOURCES.md` row and the
   original's path in `sources/`.
-- **Edited under `hash` ids** (same symptom, but the content changed): re-convert the doc (new
+- **Renamed under `hash` ids** shows up as nothing at all (same id, same version): when you know a
+  file moved, update the doc's `source:`, its SOURCES.md row and the original's path by hand.
+- **Edited under `hash` ids** (one missing id plus one new one, but the content changed): re-convert the doc (new
   `id:`/`version:` frontmatter and SOURCES.md Source id), record the new id, skip the old one with `--notes "replaced by NEW"`, and re-read the connections
   citing it yourself.
 - **Withdrawn or deleted** (or retracted but still listed, which shows up as version drift
@@ -79,8 +81,8 @@ invisible one.
 
 ## Step 6 — Update the indexes (ALWAYS)
 - Write each new document's `covers:` frontmatter, then `python3 tools/kb_index.py --apply` to
-  regenerate the index tables (if it refuses over an `unparsed-row` or `unread-column`, fix that
-  row first). Never hand-edit a row — edit the document.
+  regenerate the index tables (if it refuses over an `unparsed-row`, `unread-column` or
+  `dead-summary`, fix that row first; over a `missing-section`, create that section first). Never hand-edit a row — edit the document.
 - Refresh the known-gaps headline items. Bump the *Last full sweep* date only when this
   sweep enumerated the source (Steps 1–2) and Step 5 left every id triaged to `captured` or `skip`;
   never for a single added item.

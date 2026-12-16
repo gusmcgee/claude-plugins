@@ -91,7 +91,7 @@ offset, tracking total length so you know when you're done — not guessing a sl
   # one source, several derived docs? name the rest: --also path/to/other.md
   # brand-new id also needs: --name "..." --type ... --category ...
   # not real content (admin cruft, submission mechanisms, live feeds):
-  python3 tools/manifest.py status ID skip --name "..." --type ... --category admin --notes "why"
+  python3 tools/manifest.py status ID skip --name "..." --type ... --category admin --notes "why"   # or whichever of the KB's categories fits
   ```
 
 Triage every id from Step 2 to `captured` or `skip`. A pending id left over is a recorded gap, and
@@ -107,7 +107,7 @@ them, pass `--no-also` with the `--also` paths that remain, so the manifest stop
 This is the step that gets skipped under time pressure, and skipping it is what kills KBs.
 
 - Write the document's `covers:` frontmatter — a real one-line summary, not the title restated —
-  then `python3 tools/kb_index.py --apply` to regenerate the map's index table. The row is
+  then `python3 tools/kb_index.py --apply` to regenerate the index tables. The row is
   generated from the file, so the summary is written once, in the file, and cannot drift from it.
 - Refresh `CLAUDE.md`'s **known gaps** section (headline items only; the manifest holds the full
   list). Bump its *Last full sweep* date only after a full sweep (enumerate, diff, and triage every id), never for a
@@ -150,8 +150,9 @@ python3 tools/kb_audit.py --strict           # the whole checklist: index, orpha
 python3 tools/manifest.py pending           # what this sweep left untriaged or stale
 ```
 
-If `kb_index.py` reports `unparsed-row` or `unread-column`, `--apply` refuses to rewrite: it is telling you a row it
-can't read, and `--force` would drop whatever that row says. Fix the row first.
+If `kb_index.py` reports `unparsed-row`, `unread-column` or `dead-summary`, `--apply` refuses to
+rewrite: a row holds text it would drop, and `--force` would drop it. Fix the row first. It also
+refuses over a `missing-section`: create that heading (or `INDEX.md` file) first.
 
 Fix what the audit finds **now**, in this sweep. Warnings you carry forward are how a KB ends up
 untrustworthy one small thing at a time.

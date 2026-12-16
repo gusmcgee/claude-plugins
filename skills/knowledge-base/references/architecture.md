@@ -17,7 +17,7 @@ directory tree, it's that each layer has a different rule about who may edit it.
 ## L1 — `sources/` (immutable)
 
 Every original goes here byte-for-byte: PDFs, HTML snapshots, exports, transcripts. **Never edit
-a file in here.** Two indexes live alongside:
+an original.** Two indexes live alongside:
 
 - `manifest.json` — capture *status* per source id. Items change only through
   `tools/manifest.py` so the list stays sorted and well-formed; the config fields (`id_scheme`,
