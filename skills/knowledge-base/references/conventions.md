@@ -70,7 +70,9 @@ test of whether a column belongs in an index at all. If an axis isn't in the doc
 there; don't keep it only in the table. Every derived doc must land in exactly one index, and
 `unindexed-doc` / `double-indexed` report it when the `dirs` don't add up.
 
-**Adopting this on an existing hand-written index is safe.** Rows are read by their *header*, not
+**Adopting this on an existing hand-written index is safe.** Its File cells must name the derived
+docs' paths in the KB; a hand index kept beside a pile names pile paths, so rewrite those first
+(`kb_index.py` refuses `--apply` rather than drop the notes on a row pointing at nothing). Rows are read by their *header*, not
 by column position, so `| Week | File | Notes |` is understood (a `Notes` or `Contents` column is
 recognised as the summary and preserved). A key column like `Week` is only kept if you declare it
 (`"key": "week"`); the default index renumbers its `#` column, so an undeclared one blocks

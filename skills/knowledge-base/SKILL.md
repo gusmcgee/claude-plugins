@@ -83,7 +83,7 @@ Run them **without being asked**, at these moments:
 | Finishing any capture, however small | `kb_audit.py --strict`, and fix what it reports in the same pass |
 | After editing connections, indexes, or renaming a file | `kb_audit.py` (folds in the link check) |
 | First substantive turn in a KB you haven't touched this session | `kb_audit.py --quiet`, and `kb_sync.py` (see *Working in a KB built a while ago* above for `--skill-dir`) if it's been a while |
-| The user mentions material you haven't captured (without handing it over) | `manifest.py diff` / `import` — record it as pending before anything else (`manifest.py upcoming add "..."` if it has no id yet); run the full loop when they ask or hand it over |
+| The user mentions material you haven't captured (without handing it over) | `manifest.py diff` / `import` — record it as pending before anything else (`manifest.py upcoming add "..."` if it has no id yet); when they hand it over, capture it (the playbook's Steps 3–8), and run a full sweep only when they ask for one |
 | Asked "what's left?" / "how far along are we?" | `manifest.py stats` and `pending` |
 
 If a run fails or reports problems, say so plainly with the output. Reporting a clean audit you

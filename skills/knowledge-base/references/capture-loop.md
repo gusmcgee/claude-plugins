@@ -196,8 +196,9 @@ source before acting:
 
 Live sources (web pages, shared docs, wikis) update in place. Periodically — or when something
 looks off — re-fetch a known source and compare against the stored conversion. Because
-connections live outside L2, re-converting is safe; just re-run `kb_audit.py` afterward, which
-will flag any anchor that a renamed heading broke.
+connections live outside L2, re-converting is safe. If it changed, record the new token with
+`manifest.py status ID captured --version NEW`, which stamps the Step 7 connection re-read, then
+`manifest.py reviewed ID` once that's done; `kb_audit.py` flags any anchor a renamed heading broke.
 
 ## Time-limited material
 
