@@ -96,6 +96,16 @@ the person wants out of it. Ask only what would change the draft.
 - Length, tone and format default to the genre's norms (the preset refines them at D5). Ask about
   length only for a hard limit, and about purpose or audience only when two readings would give
   different drafts.
+- A length the facts can't fill is missing too. When the request (or a stated length rule) asks for
+  far more words than its facts cover (a 400-word post from four facts), the draft could only reach
+  the length by padding or by inventing the person's experience, so ask for a few more specifics
+  only they know: what happened, a moment, an example. Judge it on what the facts must carry, not
+  the framing: an email or message whose greeting, ask and sign-off fill most of the length doesn't
+  need it. Fold it into the same message as any other questions, as one question with examples,
+  inside the four-question cap, and ask it once per piece. With the answers, or after "just write
+  it", write to the length from what was given plus general description of the subject that adds no
+  facts of its own (no numbers, names, dates or results), never an invented account of the person
+  (SKILL.md, rule 2), and never mark these specifics `[like this]`.
 - Ask conversationally: up to four short questions in one message, as plain prose for one or two
   and a short list for three or four. An answer that raises a new question gets a follow-up. Ask
   for a name only when the text needs it. Ask nothing when nothing is missing. Never ask about how
@@ -111,6 +121,13 @@ can't do without. Ask once, together:
 > list?
 
 Don't ask how formal to be (the preset decides) or how long (no hard limit was given).
+
+Example. "Write a 400-word blog post about my tomatoes this year: they did great and I tried a new
+variety" has two facts for 400 words. Ask once:
+
+> Happy to. To fill 400 words without making things up, could you tell me a bit more, like which
+> variety you tried, anything that went wrong or surprised you, or a moment from the season that
+> stuck with you?
 
 Off the fast path the sign-off comes from `pick` (D5): use `signoff.text`, and when
 `signoff.closing` or `signoff.name` is set, put that part into it ("Thanks, Sam" with name "S"

@@ -180,7 +180,8 @@ written.
 ## Ground rules
 
 - **It writes how you write, never what you did.** Facts come from you. Anything missing gets asked
-  for, or marked `[like this]` if you say to just write it.
+  for, or marked `[like this]` if you say to just write it. If you ask for more length than your
+  facts can fill, it asks you for a bit more first.
 - **It never makes up something you did.** Filler is fine. "I spent a week on this" is not.
 - **Your edited version is final.** It changes your text only as far as you ask, and your small
   slips stay.
