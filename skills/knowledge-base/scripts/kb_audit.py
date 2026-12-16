@@ -16,7 +16,8 @@ Checks (E = error, W = warning):
   E links            dangling links/anchors (delegates to check_links.py)
   W orphan-doc       derived .md on disk that no manifest item points at
   W scaffold-todo    TODO markers left in CLAUDE.md / UPDATE-PLAYBOOK.md / SOURCES.md / id_scheme
-  W sweep-date       no "Last full sweep:" line, or older than max_age days (default 30)
+  W sweep-date       no "Last full sweep:" date once anything is captured, or one older
+                     than max_age days (default 30)
   W frontmatter      derived doc with no YAML frontmatter block
   W connection-form  connection file missing type: or naming fewer than two documents
   W spine-missing    theme with >=3 connections that CLAUDE.md's spine never links
@@ -251,12 +252,19 @@ def check_todos(root: Path, data: dict, cfg: dict, f: Findings) -> None:
             f.add("W", "scaffold-todo", f"manifest {field} is still a TODO — decide {why}")
 
 
-def check_sweep_date(root: Path, cfg: dict, max_age: int, f: Findings) -> None:
+def check_sweep_date(root: Path, cfg: dict, max_age: int, f: Findings, captured: int) -> None:
     p = root / (cfg.get("map_file") or "CLAUDE.md")
     if not p.exists():
         return
-    m = SWEEP_RE.search(p.read_text(encoding="utf-8"))
+    text = p.read_text(encoding="utf-8")
+    m = SWEEP_RE.search(text)
     if not m:
+        if re.search(r"Last full sweep:\s*none yet", text):
+            # A fresh scaffold hasn't swept anything; that only matters once it holds something.
+            if captured:
+                f.add("W", "sweep-date", f"no full sweep yet — date the 'Last full sweep' line "
+                      f"in {p.name} once a sweep has triaged every id")
+            return
         f.add("W", "sweep-date", f"no 'Last full sweep: YYYY-MM-DD' line in {p.name}")
         return
     try:
@@ -461,8 +469,8 @@ def check_leftover_index(root: Path, cfg: dict, f: Findings) -> None:
     longer generated or checked, and go stale without anything saying so."""
     specs = cfg.get("indexes") or []
     map_name = cfg.get("map_file") or "CLAUDE.md"
-    if not specs or any((s.get("file") or map_name) == map_name and s.get("section") == "Index"
-                        for s in specs):
+    if not specs or any((s.get("file") or map_name) == map_name
+                        and (s.get("section") or "Index") == "Index" for s in specs):
         return
     p = root / map_name
     if not p.exists():
@@ -660,7 +668,8 @@ def main() -> int:
     check_frontmatter(root, cfg, f)
     check_todos(root, data, cfg, f)
     max_age = args.max_age or int(cfg.get("max_age") or 30)
-    check_sweep_date(root, cfg, max_age, f)
+    captured = sum(1 for i in data.get("items", []) if i.get("status") == "captured")
+    check_sweep_date(root, cfg, max_age, f, captured)
     check_gap_freshness(root, data, cfg, max_age, f)
     check_connections(root, cfg, f)
     check_connection_decay(root, data, cfg, f)
@@ -697,11 +706,15 @@ def main() -> int:
             by_check: dict[str, list[tuple[str, str]]] = {}
             for sev, check, msg in f.rows:
                 by_check.setdefault(check, []).append((sev, msg))
-            for check in sorted(by_check, key=lambda c: (order[by_check[c][0][0]], c)):
-                rows = by_check[check]
-                print(f"\n{rows[0][0]}  {check}  ({len(rows)})")
+            # A group is as severe as its worst row, so an error never hides under a W heading.
+            worst = {c: min((s for s, _ in rows), key=order.__getitem__)
+                     for c, rows in by_check.items()}
+            for check in sorted(by_check, key=lambda c: (order[worst[c]], c)):
+                rows = sorted(by_check[check], key=lambda r: order[r[0]])
+                print(f"\n{worst[check]}  {check}  ({len(rows)})")
                 for sev, msg in rows:
-                    print(f"     {msg}")
+                    mark = "E " if sev == "E" and worst[check] == "E" and len(rows) > 1 else ""
+                    print(f"     {mark}{msg}")
             print()
         else:
             print("No findings.\n")

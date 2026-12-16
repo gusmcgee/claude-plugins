@@ -213,6 +213,12 @@ def is_divider(cells: list[str]) -> bool:
     return bool(cells) and set("".join(cells)) <= set("-: ")
 
 
+def header_name(cell: str) -> str:
+    """A header cell reduced to letters and digits, except a bare `#`, which is a
+    column name in its own right (the default counter, or a key_label)."""
+    return "#" if cell.strip() == "#" else re.sub(r"[^a-z0-9]+", "", cell.lower())
+
+
 def map_header(cells: list[str]) -> dict[str, int]:
     """Column roles by header name: {"title": 1, "file": 3, ...}.
 
@@ -221,7 +227,7 @@ def map_header(cells: list[str]) -> dict[str, int]:
     """
     roles: dict[str, int] = {}
     for i, cell in enumerate(cells):
-        name = re.sub(r"[^a-z0-9]+", "", cell.lower())
+        name = header_name(cell)
         if not name:
             continue
         for role, aliases in ROLE_ALIASES.items():
@@ -275,7 +281,7 @@ def parse_table(text: str, section: str = "Index") -> tuple[list[dict], tuple[in
             continue
         if roles is None:  # the header row, whatever it is called
             roles = map_header(cells)
-            names = [re.sub(r"[^a-z0-9]+", "", c.lower()) for c in cells]
+            names = [header_name(c) for c in cells]
             unread = [j for j, n in enumerate(names)
                       if n and n not in KEY_HEADERS and j not in roles.values()]
             k = roles.get("key")
@@ -329,7 +335,7 @@ def sort_key(fm: dict[str, str], path: Path, field: str | None) -> tuple:
 
 
 def build_one(
-    root: Path, cfg: dict, spec: dict, existing: list[dict]
+    root: Path, cfg: dict, spec: dict, existing: list[dict], pool: dict[str, dict] | None = None
 ) -> tuple[list[str], list[tuple[str, str, str]]]:
     """One index table as it should be, plus a finding per drift found building it."""
     key_field = spec.get("key")
@@ -365,7 +371,8 @@ def build_one(
         rel = str(p.relative_to(root))
         seen.add(rel)
         fm = frontmatter(p)
-        old = by_path.get(rel)
+        # A row filed under another declared section still carries its summary over.
+        old = by_path.get(rel) or (pool or {}).get(rel)
         # `short_title` is what the index shows when the document's own name is too
         # long to scan in a table. The document still owns both — the index owns neither.
         title = fm.get("short_title") or fm.get("title") or (old or {}).get("title") or p.stem
@@ -435,7 +442,13 @@ def build_one(
                 f"no file path in row “{shown}” — --apply would drop whatever it says",
             ))
         elif r["path"] not in seen:
-            findings.append(("dead-row", r["path"], "Index row points at a file that isn't there"))
+            if (root / r["path"]).is_file():
+                findings.append(("moved-row", r["path"], f"listed under '{spec['section']}', but "
+                                 "this section's dirs don't cover it; --apply moves it to the "
+                                 "section that does, summary included"))
+            else:
+                findings.append(("dead-row", r["path"],
+                                 "Index row points at a file that isn't there"))
     return lines, findings
 
 
@@ -504,6 +517,7 @@ def main() -> int:
     edits: dict[Path, list[tuple[tuple[int, int], list[str]]]] = {}
     missing_sections: list[tuple[str, str]] = []
 
+    parsed: list[tuple[dict, Path, list[dict], tuple[int, int]]] = []
     for spec in specs:
         path = root / spec["file"]
         if not path.exists():
@@ -514,7 +528,12 @@ def main() -> int:
         if span is None:
             missing_sections.append((spec["file"], spec["section"]))
             continue
-        lines, found = build_one(root, cfg, spec, existing)
+        parsed.append((spec, path, existing, span))
+    # Every row on file, from every section, so splitting one table into several keeps the
+    # summaries of rows that land in a different section than the one they were under.
+    pool = {r["path"]: r for _, _, ex, _ in parsed for r in ex if r["path"]}
+    for spec, path, existing, span in parsed:
+        lines, found = build_one(root, cfg, spec, existing, pool)
         findings += found
         rows_on_file += len([r for r in existing if r["path"]])
         rows_on_disk += len(lines) - 2
@@ -526,7 +545,8 @@ def main() -> int:
         why = (f"no '## {section}' heading with a table under it — add the heading and a "
                "`| # | Title | Type | File | Covers |` header (key_label replaces #) first")
         if not (root / fname).exists():
-            why = f"the file doesn't exist yet — create it with {why[3:]}"
+            why = (f"the file doesn't exist yet — create it with a '## {section}' heading and a "
+                   "`| # | Title | Type | File | Covers |` header (key_label replaces #)")
         findings.append(("missing-section", fname, why))
         print(f"{fname}: {why}", file=sys.stderr)
     if missing_sections and not edits and not args.json:
@@ -563,7 +583,8 @@ def main() -> int:
               f"index section(s) in {where}.")
         # The rewrite takes rows and their title, type and covers from the documents,
         # so those findings are settled; what's left needs someone to edit a document.
-        settled = ("missing-row", "dead-row", "title-drift", "type-drift", "covers-drift")
+        settled = ("missing-row", "dead-row", "moved-row", "title-drift", "type-drift",
+                   "covers-drift")
         left = [f for f in findings if f[0] not in settled]
         if left:
             print(f"{len(left)} thing(s) still want a human:")

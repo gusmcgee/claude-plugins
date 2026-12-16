@@ -241,7 +241,8 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
               "playbook's Step 2, or the skill's capture-loop.md).\n")
 
     if not new_items and not changed:
-        print("No new ids, no version drift — nothing to triage.")
+        print("No new ids and no version drift." if gone
+              else "No new ids, no version drift — nothing to triage.")
         return 0
 
     if new_items:
@@ -469,7 +470,8 @@ def cmd_reviewed(data: dict, path: Path, args: argparse.Namespace) -> int:
 
 def cmd_pending(data: dict, path: Path, args: argparse.Namespace) -> int:
     items = [i for i in data["items"] if i.get("status") == "pending"]
-    stale = [i for i in data["items"] if i.get("stale")]
+    stale = [i for i in data["items"]
+             if i.get("stale") and i.get("status") == "captured" and not i.get("withdrawn")]
     if args.category:
         items = [i for i in items if i.get("category") == args.category]
         stale = [i for i in stale if i.get("category") == args.category]
@@ -566,7 +568,7 @@ def cmd_status(data: dict, path: Path, args: argparse.Namespace) -> int:
                 i.pop("also", None)
             if args.also:
                 i["also"] = sorted({*(i.get("also") or []), *(a for a in args.also if a)})
-            if args.version and i.get("stale"):
+            if (args.version or args.withdrawn or args.status == "skip") and i.get("stale"):
                 # Re-captured at the version that made it stale: the queue entry is spent.
                 i.pop("stale", None)
             # Only a new file or version is a re-capture; adding --notes or --also to a

@@ -74,7 +74,7 @@ Never written into source-derived docs.
 A single file or link runs [UPDATE-PLAYBOOK.md](UPDATE-PLAYBOOK.md) Steps 3–8 for that item. Put it
 where the source's enumeration would find it, take its id and version token the way Step 1 would
 for that one item, and leave the sweep date alone. In short:
-1. Copy the original into `sources/` untouched.
+1. Put it in the pile (for a `file` scheme), then copy the original into `sources/` untouched.
 2. Convert to clean Markdown in the right folder, following the document template (frontmatter →
    summary → key points → terminology → body → open questions → references), with a kebab-case
    filename mirroring the source's own ordering, and add its `sources/SOURCES.md` row.
@@ -87,7 +87,8 @@ for that one item, and leave the sweep date alone. In short:
 
 ## Project facts
 TODO: the dates, people, constants, and ground truths that answers depend on. Keep it short and
-current — anything needing a paragraph belongs in its own file with a row in the index.
+current — anything needing a paragraph belongs in its own file (a derived doc, or a
+`connections/` note), linked from a one-line bullet here.
 
 **Every bullet ends in its source** — *(Document → Section)*, a link into the corpus, or an
 explicit note that it is KB-native, in italic parentheses: *(KB-native: user decision)*. This section is read
@@ -108,7 +109,7 @@ it when the table and the files disagree. Edit a row by editing the document it 
 pending`. This section holds only the gaps with nuance a flat list can't carry: why an item
 matters, what it already cost, what it blocks.
 
-*Last full sweep: {{DATE}}.*
+*Last full sweep: none yet.*
 
 ## Verification log
 Where rule 7 (*write back what gets verified*) lands. One line per claim that was checked against
