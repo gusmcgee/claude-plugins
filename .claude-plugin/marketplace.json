@@ -1,0 +1,20 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "gusmcgee",
+  "description": "Gus McGee's plugins for Claude Code.",
+  "owner": {
+    "name": "Gus McGee"
+  },
+  "plugins": [
+    {
+      "name": "knowledge-base",
+      "description": "Build and maintain a durable, indexed, cited knowledge base for any body of material.",
+      "author": {
+        "name": "Gus McGee"
+      },
+      "source": "./plugins/knowledge-base",
+      "category": "productivity",
+      "homepage": "https://github.com/gusmcgee/claude-plugins/tree/main/plugins/knowledge-base"
+    }
+  ]
+}
