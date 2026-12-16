@@ -36,7 +36,8 @@ Claude Code. Stop there.
 
 ### 1. Collect
 
-Ask, in one message, only for what the request didn't already give:
+Ask, in one message, only for what the request didn't already give (when it names the folder, run
+`setup collect` first and ask in the message that reports its result):
 
 - for a folder of their writing as plain text (`.txt`), Markdown or email (`.eml`) files. Word,
   Google Docs, Pages or PDF writing needs exporting as plain text first;
@@ -87,15 +88,15 @@ said about sources and AI help, and the labels in use. Its task:
 > (from what the person said about the source: true for sources that auto-insert curly quotes or
 > dashes, such as Word, Google Docs, Pages, iOS and most mail clients; never inferred from the
 > characters in the text; when the source is unknown, true, since its characters may not be the
-> person's choice, and any doubt goes in `unsure`); `register` (`casual`, `neutral`, `formal`);
-> `audience` (`self`, `friend`, `peer`, `superior`, `junior`, `public`, `unknown`; `superior` is
-> someone senior to the person or a stranger they ask for a decision that matters, `junior` someone
-> they manage or teach); `genre` (reuse a label in use when it fits; otherwise a short lowercase one
-> like `email`, `message`, `post`, `essay`, `report`, `application`, `notes`, `speech`, `docs`);
-> `why` (one line on what the sample shows about how they write, never what it's about, like "how
-> they open a cold email"); `signoff` (the closing and name exactly as the text has them, or null);
-> `codepoints`; `unsure` (null, or a few words on why a tag is a guess or conflicts with what the
-> person said). Never quote or summarize the content.
+> person's choice, and any doubt goes in `unsure`, but a source the person named is no doubt);
+> `register` (`casual`, `neutral`, `formal`); `audience` (`self`, `friend`, `peer`, `superior`,
+> `junior`, `public`, `unknown`; `superior` is someone senior to the person or a stranger they ask
+> for a decision that matters, `junior` someone they manage or teach); `genre` (reuse a label in use
+> when it fits; otherwise a short lowercase one like `email`, `message`, `post`, `essay`, `report`,
+> `application`, `notes`, `speech`, `docs`); `why` (one line on what the sample shows about how they
+> write, never what it's about, like "how they open a cold email"); `signoff` (the closing and name
+> exactly as the text has them, or null); `codepoints`; `unsure` (null, or a few words on why a tag
+> is a guess or conflicts with what the person said). Never quote or summarize the content.
 
 Run `state.py samples add --run RUN --tags -` with the tags on stdin: a list of entries with
 `name`, `provenance`, `source`, `converts`, `register`, `audience`, `genre`, `why`, `signoff`, and
@@ -143,11 +144,11 @@ rerun `samples add` with the new labels and run `presets derive` again.
 
 Run `state.py presets write --file -` with the confirmed presets on stdin as a JSON list of `{"id",
 "name", "cells", "signoffs", "structure": [], "length_target": null}` (`signoffs` maps a register to
-a sign-off, only for registers the preset has originals in, and is `{}` when there are none). On
-`invalid-file` or `refused`, fix what the message names: every genre needs exactly one preset, and a
-preset with fewer than 2 originals joins another unless it's the only one. Then run `state.py setup
-checkpoint --step 5 --data -` with the confirmed rules on stdin as `{"charset": {"banned": [...],
-"warned": [...], "exempt_quoted": true}}`.
+a sign-off, only for registers the preset has originals in and a sign-off is confirmed for; `{}`
+when none is). On `invalid-file` or `refused`, fix what the message names: every genre needs exactly
+one preset, and a preset with fewer than 2 originals joins another unless it's the only one. Then
+run `state.py setup checkpoint --step 5 --data -` with the confirmed rules on stdin as `{"charset":
+{"banned": [...], "warned": [...], "exempt_quoted": true}}`.
 
 ### 6. Self-test the judge
 

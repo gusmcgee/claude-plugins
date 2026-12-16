@@ -122,12 +122,12 @@ Every tunable number lives here; other sections refer to rows by name. Start her
 | Sample excerpt | at most 800 words of any one sample loaded into the main context (the setup subagents read samples whole) |
 | Judge excerpt | at most 800 words of the draft per lineup |
 | Style ranges | 10th-90th percentile over windows |
-| Style windows | 150-word sliding windows, step 75; paragraph length leaves out paragraphs under 4 words (greetings, sign-offs) |
+| Style windows | 150-word sliding windows, step 75; paragraph length leaves out paragraphs under 4 words (greetings, sign-offs) unless a window has no longer one |
 | Statistical style check | drafts ≥ 150 words only |
 | Contraction habit | "dominant" if ≥ 70% one way, over at least 5 places a contraction could go |
 | Refine judging | refine judges only when the skill rewrote at least 15% of the words, or the request asks to make the whole text sound less generated |
 | Humanize pass | gap ≤ 15 |
-| Generated note | shown only when the shipped version's gap is above 25 (10 past the pass), since a near miss is within judge noise |
+| Generated note | shown only when the shipped version's gap is above 25 (10 past the pass), since a near miss is within judge noise; it names only spots the refusal list wouldn't protect, and is left out when none remain |
 | Judge validity margin | negative control scores ≥ 20 above the human control |
 | Extended humanize | ghostwrite and ≥ 300 words |
 | Judge budget | standard: 1 judge per round, at most 2 rounds, at most 3 calls. Extended: 2 judges per round, at most 2 rounds, at most 5 calls. One replacement included in each. |
