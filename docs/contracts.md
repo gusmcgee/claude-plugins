@@ -129,7 +129,17 @@ the JSON object running to the end of the line. Fields: `kind` (`derived`, `lear
 `key` (observation key or null), `evidence` (int), `sources` (sample ids), optional `qualifier` (any
 of `genre`, `audience`, `register`), optional `at` (stated entries; most recent wins), optional
 `not` (`true` for a stated "not this" entry). `state.py voice show` prints the traits without the
-JSON, qualifiers in words.
+JSON, qualifiers in words, leaving out entries a covering entry of the same family always beats.
+
+Entries conflict when they share a family: the key's prefix for `signoff:` (the full sign-off as
+written), `signoff-closing:`, `signoff-name:` and `length:` (kept as written), else the whole key
+lowercased (`avoid:<phrase>` is stored lowercased), else the trait for a null key. For narrowness a
+`register` qualifier ranks below a preset's section, as a register section would; a `genre` or
+`audience` qualifier ranks above it. A `not` entry's trait names what doesn't apply ("Avoids
+'circle back'", qualified to friends); when it wins its family, the family drops for that request.
+`voice state` and `voice forget` rewrite `style.json`'s `avoid` from the stated `avoid:` entries
+(creating `{"version": 1, "avoid": ...}` if there is no `style.json` yet); a qualified one is listed
+for its whole section.
 
 ### charset.json
 
@@ -230,12 +240,12 @@ a resumed step needs (proposed presets, confirmed charset rules); its shape is t
 | `presets write` | `--file FILE` | `{"presets": [ids]}`; validates every cell has one owner |
 | `presets show` | | *text* |
 | `voice show` | `[--preset ID]` | *text*: base voice plus the preset's section |
-| `voice write-derived` | `--file FILE` | `{"entries": n}`; replaces derived entries, keeps learned and stated |
-| `voice state` | `--file FILE` (one entry) | `{"scope", "overrides": [...]}`, commits |
-| `voice forget` | `--key K \| --trait TEXT` | `{"removed": n, "not_entry": bool}`, commits |
-| `voice dump` | | `{"entries": [...]}` |
+| `voice write-derived` | `--file FILE` | `{"entries": n, "suppressed": n}`; replaces derived entries in the sections the file names, keeps learned and stated, drops traits an unqualified `not` entry suppresses |
+| `voice state` | `--file FILE` (one entry) | `{"scope": {"preset", "qualifier", "genre_new", "similar_labels"}, "overrides": [{"trait", "key", "preset", "qualifier"}], "replaced": n}`, commits |
+| `voice forget` | `--key K \| --trait TEXT` | `{"removed": n, "not_entry": bool}`, commits; `not-found` when nothing matches |
+| `voice dump` | | `{"entries": [{"section", "preset", "trait", "kind", "key", "evidence", "sources", ...}]}` |
 | `charset write` | `--file FILE` | `{}`, commits |
-| `pick` | `--genre G --register R --audience A --words N` | *text*: first line JSON `{"primary_preset", "voice_source", "low_confidence", "ids"}`, then the samples in data blocks within the sample excerpt cap |
+| `pick` | `--genre G --register R --audience A --words N` | *text*: first line JSON `{"ok": true, "genre", "new_label", "primary_preset", "voice_source", "low_confidence", "ids", "signoff": {"text", "from", "closing", "name"}, "length"}`, then the samples in data blocks within the sample excerpt cap |
 | `piece new` | `--posture P --genre G --register R --audience A --context-key K [--named-file F] [--input FILE]` | `{"piece": id}` |
 | `piece show` | `ID` | the piece state as JSON |
 | `piece find` | `[--context-key K] [--text FILE]` | `{"candidates": [{"piece", "context_key", "score"}]}` |
@@ -253,6 +263,26 @@ a resumed step needs (proposed presets, confirmed charset rules); its shape is t
 | `sources audit-dir` | `--piece P --version V` | `{"dir": scratch dir with draft.md and sources/}` |
 | `offers` | `record --kind K --scope S \| check --kind K --scope S` | `{"shown": bool}` |
 | `settings allow-rule` | | `{"allowed": bool, "path": user settings path}` |
+
+`voice write-derived` reads `{"base": [entry], "presets": {"<preset id>": [entry]}}`, each entry
+`{"trait", "key", "evidence", "sources"}`; a section the file leaves out keeps its derived entries.
+`voice state` reads `{"trait", "key", "preset": id or null, "qualifier": {...}, "not": bool}` (key
+required; `at` is set to now). It maps a genre qualifier to a label in use as D5 does, replaces an
+older stated entry of the same family at exactly the same scope (`replaced`), and lists as
+`overrides` the older, narrower stated entries of its family that still win for some requests.
+`scope.genre_new` and `scope.similar_labels` (labels in use sharing a word) are present only with a
+genre qualifier. `voice forget` removes every entry with that key or trait (case and spacing
+ignored) and records a stated `not` entry for each derived one.
+
+`pick` maps `--genre` to a label in use (`genre`, `new_label`). `low_confidence` is true when no
+preset owns the genre or no original anywhere is in the request's register. `signoff.text` is the
+D4 winner among stated and learned `signoff:` entries, else the primary preset's for the register
+(else its most common register's), with `from` `stated`, `learned` or `preset`; `closing` and
+`name` are winning part-only entries for the drafter to apply, null when a stated full sign-off
+beats them. `length` is the winning stated `length:` value or null. Each data block is
+`=== SAMPLE <id> [<tag>] BEGIN: ... ===`, the text, then `=== SAMPLE <id> [<tag>] END ===`, with
+`<tag>` random per call. `refine_only` samples are never picked, and the D5 samples count looks at
+the voice source's originals that aren't `refine_only`.
 
 `detect` also deletes a leftover `<profile>.tmp/` and reports `cleaned_tmp`. `self_test_due` comes
 from `gooder.judge.selftest_due`, which compares `judge.json` with `claude --version` and the
