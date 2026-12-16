@@ -3,7 +3,8 @@
 The procedure for getting new material into the KB. Runs in full on an explicit trigger ("run an update",
 "sync", "grab this week"). When the user hands over a single file or link, run Steps 3–8 for that
 item only: put it where the source's enumeration would find it, take its id and version token the
-way Step 1 would for that one item, and leave the sweep date alone, since nothing was enumerated. Each project's `UPDATE-PLAYBOOK.md` is this loop with Steps 1–4 made concrete for that
+way Step 1 would for that one item, and leave the sweep date alone, since nothing was enumerated (if Step 8's audit says the sweep is
+overdue, tell the user and offer one rather than fixing it). Each project's `UPDATE-PLAYBOOK.md` is this loop with Steps 1–4 made concrete for that
 project's actual sources — keep it updated as you learn the terrain.
 
 ---

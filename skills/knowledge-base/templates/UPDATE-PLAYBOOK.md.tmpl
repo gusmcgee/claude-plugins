@@ -3,7 +3,7 @@
 **Trigger:** when the user says *"run an update"*, *"sync"*, or *"grab the new stuff"*. A single
 file or link the user hands over runs Steps 3–8 for that item only: put it where Step 1's
 enumeration would find it, take its id and version token the way Step 1 would, and leave the
-sweep date alone. Goal: keep this KB the single, current, authoritative source — catch every new item,
+sweep date alone (an overdue `sweep-date` finding is reported with an offer to sweep, not fixed). Goal: keep this KB the single, current, authoritative source — catch every new item,
 convert it, and update all indexes, without being asked twice.
 
 If the user mentions new material without handing it over, record it at once (`manifest.py
@@ -67,7 +67,7 @@ rather than deferring them to a manual download.
 TODO: extraction method per format, and the chunking approach for documents that exceed limits.
 
 ## Step 5 — Convert & file
-- Original → `sources/`, untouched (for a pile on disk, mirror its relative path with `cp -p`).
+- Original → `sources/`, untouched; a new version replaces the old one (for a pile on disk, mirror its relative path with `cp -p`).
 - Clean Markdown → the right content folder, following the document template.
 - Add a row to `sources/SOURCES.md` (file, type, id, canonical URL, access caveats).
 - Mark it captured, **with the version token you captured at**:

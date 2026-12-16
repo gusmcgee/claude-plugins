@@ -84,7 +84,8 @@ for that one item, and leave the sweep date alone. In short:
 4. Run `python3 tools/kb_index.py --apply` (never hand-edit a row), reconcile the known gaps and
    project facts, and sweep for connections. If it replaced an earlier capture, re-read the
    connections and project facts citing it, then `python3 tools/manifest.py reviewed ID`.
-5. Run `python3 tools/kb_audit.py --strict` and fix what it reports.
+5. Run `python3 tools/kb_audit.py --strict` and fix what it reports (an overdue `sweep-date` is
+   reported to the user with an offer to sweep, since one item isn't a sweep).
 
 ## Project facts
 TODO: the dates, people, constants, and ground truths that answers depend on. Keep it short and
@@ -146,8 +147,8 @@ it was**. The cause column is the reusable part: the individual miss is trivia, 
 `python3 tools/kb_audit.py --strict` checks this KB against its own rules — stale index rows, untracked
 files, dead links, an overdue sweep.
 
-**Claude runs it — not the user.** At the end of every update, after editing connections or
-indexes, and before ever saying this KB is current or complete (with `python3 tools/manifest.py pending`,
+**Claude runs it — not the user.** At the end of every update (the plain run after editing
+connections or indexes mid-task), and before ever saying this KB is current or complete (with `python3 tools/manifest.py pending`,
 the only place a stale-source queue shows). Verify it; don't claim it. Never
 hand these commands to the user to run themselves unless they ask how something works; the only
 other exceptions are steps that need their credentials, browser session, or a manual download. `python3 tools/kb_sync.py` reports when `tools/`
