@@ -6,7 +6,7 @@
     "name": "Gus McGee"
   },
   "homepage": "https://github.com/gusmcgee/claude-plugins/tree/main/plugins/knowledge-base",
-  "repository": "https://github.com/gusmcgee/claude-plugins/tree/main/plugins/knowledge-base",
+  "repository": "https://github.com/gusmcgee/claude-plugins",
   "license": "MIT",
   "keywords": ["knowledge-base", "research", "notes", "second-brain", "index", "citations"]
 }
