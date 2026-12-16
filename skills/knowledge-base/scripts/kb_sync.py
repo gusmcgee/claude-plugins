@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import hashlib
 import json
 import os
 import shutil
@@ -118,21 +119,31 @@ def skill_version(skill: Path) -> str:
         return ""
 
 
+def templates_digest(skill: Path) -> str:
+    """A KB's map and playbook can fall behind the templates between releases too."""
+    h = hashlib.sha256()
+    for t in sorted((skill / "templates").glob("*.tmpl")):
+        h.update(t.name.encode() + b"\0" + t.read_bytes())
+    return h.hexdigest()[:12]
+
+
 def template_note(root: Path, skill: Path) -> None:
     """kb_sync refreshes tools/, but CLAUDE.md and the playbook are the KB's own once
     filled in, so newer templates can only be merged by hand."""
     new = skill_version(skill)
+    digest = templates_digest(skill)
     try:
-        old = json.loads((root / "sources" / "manifest.json").read_text(encoding="utf-8")) \
-            .get("kb_version", "")
+        m = json.loads((root / "sources" / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return
-    if new and old != new:
+    old, old_digest = m.get("kb_version", ""), m.get("kb_templates", "")
+    if (old_digest and old_digest != digest) or (not old_digest and new and old != new):
         print(
-            f"\nTemplates: this KB was scaffolded with {'skill ' + old if old else 'an unversioned skill'}; "
-            f"the skill is now {new}. Compare CLAUDE.md and UPDATE-PLAYBOOK.md with the skill's "
-            f"templates/ and merge what's new by hand, then set \"kb_version\": \"{new}\" in "
-            "sources/manifest.json."
+            f"\nTemplates: this KB's map and playbook predate the skill's templates (KB "
+            f"{old or 'unversioned'}, skill {new or 'unversioned'}). Scaffold a throwaway KB "
+            "with kb_init.py and the same --layout and --source-scheme, diff its CLAUDE.md and "
+            "UPDATE-PLAYBOOK.md against this KB's, merge what's new by hand, then set "
+            f'"kb_version": "{new}" and "kb_templates": "{digest}" in sources/manifest.json.'
         )
 
 
