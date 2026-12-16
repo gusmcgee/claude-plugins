@@ -28,6 +28,11 @@ def source_sample(profile: Path, sample_id: Optional[str]) -> data.Sample:
 
 def run_rewrite(profile: Path, sample_id: Optional[str]) -> Dict[str, Any]:
     data.require_profile(profile)
+    version = status.cli_version()
+    failed_on = load_judge_state(profile)["negative_failed_cli"]
+    if version is not None and failed_on == version:
+        raise GWError("refused", f"building the negative control already failed on Claude Code {version}; "
+                                 "it gets one attempt per CLI version")
     source = source_sample(profile, sample_id)
     start, end = lineup.pick_excerpt(source.body, config.JUDGE_EXCERPT_WORDS)
     opening = source.body[start:end].strip()
@@ -49,14 +54,19 @@ def run_rewrite(profile: Path, sample_id: Optional[str]) -> Dict[str, Any]:
     assert out is not None
     text = (out.output or {}).get("text") if out.ok else None
     if not isinstance(text, str) or not text.strip():
+        if version is not None:
+            failed = load_judge_state(profile)
+            failed["negative_failed_cli"] = version
+            store.write_json(profile, paths.JUDGE, failed)
         raise GWError("claude-failed", f"the rewrite call failed: {out.detail or 'it returned no text'}")
     model = out.model or "unknown"
     meta: Dict[str, frontmatter.Scalar] = {
         "id": data.NEGATIVE_ID, "provenance": "generated", "source_sample": source.id, "model": model,
-        "cli_version": status.cli_version(), "built_at": now(),
+        "cli_version": version, "built_at": now(),
     }
     store.write_text(profile, data.NEGATIVE_REL, frontmatter.dump(meta, text.strip() + "\n"))
     judge_state = load_judge_state(profile)
     judge_state["rewrite_model"] = model
+    judge_state["negative_failed_cli"] = None
     store.write_json(profile, paths.JUDGE, judge_state)
     return {"negative": data.NEGATIVE_ID, "model": model}

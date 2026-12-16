@@ -149,6 +149,20 @@ class RewriteTest(JudgeCase):
         self.script_responses([{"fixture": "rewrite", "result": {"is_error": True, "subtype": "error_during_execution"}}])
         self.assert_error(self.run_script("judge.sh", "rewrite", "--profile", str(self.profile)), "claude-failed")
 
+    def test_failed_build_waits_for_a_new_cli_version(self) -> None:
+        self.script_responses([{"fixture": "rewrite", "result": {"is_error": True, "subtype": "error_during_execution"}}])
+        self.assert_error(self.run_script("judge.sh", "rewrite", "--profile", str(self.profile)), "claude-failed")
+        self.assertEqual(self.read_judge_json()["negative_failed_cli"], "2.1.345")
+        calls = len(self.model_calls())
+        self.assert_error(self.run_script("judge.sh", "rewrite", "--profile", str(self.profile)), "refused")
+        self.assertEqual(len(self.model_calls()), calls)
+
+    def test_new_cli_version_clears_a_failed_build(self) -> None:
+        self.judge_json(negative_failed_cli="2.1.300")
+        self.rewrite()
+        self.assertIsNone(self.read_judge_json()["negative_failed_cli"])
+        self.assertTrue((self.profile / "negatives" / "shared.md").exists())
+
     def test_stray_plugin_retries_after_the_selftest(self) -> None:
         stray = {"name": "stray", "path": "/x/stray", "source": "stray@mk"}
         self.script_responses([{"fixture": "rewrite", "init": {"plugins": [stray]}},

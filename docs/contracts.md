@@ -200,12 +200,15 @@ preset's own; a check against a preset uses both. `style_guard.py` resolves the 
 {"cli_version": "2.1.345", "result": "pass", "inconclusive_runs": 0, "tested_at": "...",
  "disallowed_tools": [], "disabled_plugins": ["gooder-writing@gooder-writing"],
  "agents_md_config_hash": "<hash or null>", "rewrite_model": "claude-opus-5-5", "error": null,
- "isolated_agents": ["claude", "Explore", "general-purpose", "Plan", "web-fetch"]}
+ "isolated_agents": ["claude", "Explore", "general-purpose", "Plan", "web-fetch"],
+ "negative_failed_cli": null}
 ```
 
 `result` is `pass`, `fail`, `inconclusive` or null (never run). `isolated_agents` is the agent list
 the passing isolated probe's init event reported. The init event names agents without saying which
 are built in, so every later isolated call's `agents` must be a subset of this list.
+`negative_failed_cli` is the CLI version a `judge.sh rewrite` call failed on (DESIGN.md: one build
+attempt per CLI version), else null.
 
 ### Piece state (`drafts/<piece id>/state.json`)
 
@@ -406,7 +409,7 @@ AGENTS.md plugin config hash.
 |---|---|---|
 | `judge` | `--piece P --version V [--revision]` | `{"verdict": "pass"\|"fail"\|"invalid"\|"skipped"\|"budget-spent", "gap": float\|null, "round": n, "valid": n, "calls_left": n, "fixes": [{"phrase", "problem"}], "best_version": id\|null, "reason": text\|null}` |
 | `audit` | `--piece P --version V [--claims FILE [--revision]]` | `{"status": "audited"\|"unaudited", "claims": [{"claim", "source", "supported": "yes"\|"no"\|"partial", "note"}], "reaudits_left": n, "reason": text\|null}` |
-| `rewrite` | `[--source SAMPLE_ID]` | `{"negative": "shared", "model": text}`; writes `negatives/shared.md` |
+| `rewrite` | `[--source SAMPLE_ID]` | `{"negative": "shared", "model": text}`; writes `negatives/shared.md`; after a failed call (`claude-failed`) it answers `refused` without a model call until the CLI version changes |
 | `selftest` | `[--force]` | `{"result": "pass"\|"fail"\|"inconclusive"\|"error", "reason": text\|null, "disallowed_tools": [...], "disabled_plugins": [...]}`; writes `judge.json` |
 
 The judge's tier comes from the piece state. Lineup, excerpt, masking, validity, aggregation and

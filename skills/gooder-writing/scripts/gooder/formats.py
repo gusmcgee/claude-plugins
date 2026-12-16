@@ -34,13 +34,14 @@ class JudgeState(TypedDict):
     rewrite_model: str | None
     error: str | None
     isolated_agents: list[str]
+    negative_failed_cli: str | None
 
 
 def default_judge_state() -> JudgeState:
     return {
         "cli_version": None, "result": None, "inconclusive_runs": 0, "tested_at": None,
         "disallowed_tools": [], "disabled_plugins": [], "agents_md_config_hash": None,
-        "rewrite_model": None, "error": None, "isolated_agents": [],
+        "rewrite_model": None, "error": None, "isolated_agents": [], "negative_failed_cli": None,
     }
 
 
