@@ -258,10 +258,6 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
     if reverted and not changed:
         save(path, data)
 
-    skipped_gone = sum(1 for i in data["items"] if i.get("status") == "skip"
-                       and str(i["id"]) not in seen and not str(i["id"]).startswith("http"))
-    if skipped_gone:
-        print(f"({skipped_gone} skipped id(s) are gone from this enumeration too; nothing to do.)\n")
     if gone:
         print(f"{len(gone)} tracked id(s) MISSING from this enumeration (removed, renamed or "
               "withdrawn upstream?):")

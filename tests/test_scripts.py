@@ -99,6 +99,16 @@ class ScanTests(Base):
         names = {s["path"] for s in json.loads(out.read_text())}
         self.assertEqual(names, {"budget.xlsx", "talk.pptx", "memo.m4a", "papers.zip", "refs.bib"})
 
+    def test_an_old_keynote_package_is_one_source(self) -> None:
+        self.write("talk.key/Index.zip", "z")
+        self.write("talk.key/Data/clip-1.mov", "m")
+        self.write("notes.txt", "n")
+        out = self.tmp / "pkg.json"
+        run("kb_scan.py", str(self.pile), "--out", str(out), cwd=self.tmp)
+        items = {s["path"]: s for s in json.loads(out.read_text())}
+        self.assertEqual(set(items), {"talk.key", "notes.txt"})
+        self.assertEqual(items["talk.key"]["bytes"], 2)
+
     def test_unreadable_file_is_reported_not_fatal(self) -> None:
         self.write("ok.txt", "ok")
         self.write("locked.txt", "no").chmod(0)
@@ -224,17 +234,6 @@ class ManifestTests(Base):
         self.write("ps2.txt", "v1")
         self.scan(name="s2.json")
         self.assertIn("tracked id=ps2.txt (skip)", self.m("diff", str(self.tmp / "s2.json")))
-
-    def test_skipped_ids_gone_from_the_pile_are_counted(self) -> None:
-        self.write("keep.txt", "k")
-        self.write("dup.txt", "d")
-        self.make_kb()
-        self.scan()
-        self.m("import", str(self.tmp / "scan.json"), "--category", self.cat)
-        self.m("status", "dup.txt", "skip", "--notes", "duplicate")
-        (self.pile / "dup.txt").unlink()
-        self.scan(name="s2.json")
-        self.assertIn("1 skipped id(s) are gone", self.m("diff", str(self.tmp / "s2.json")))
 
     def test_path_ids_pair_a_rename(self) -> None:
         self.write("Eng/RFC.md", "rfc")

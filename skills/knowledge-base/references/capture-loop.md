@@ -110,7 +110,8 @@ Real piles are uneven. The calls the scripts can't make for you:
   ```
 
 Triage every id from Step 2 to `captured` or `skip`. A pending id left over is a recorded gap, and
-Step 6 doesn't date the sweep until there are none.
+Step 6 doesn't date the sweep until there are none (one waiting only on something the user must
+supply, like a transcript, doesn't count).
 
 **One source can yield several derived docs** — a long page split by topic, an appendix broken
 out. The manifest must claim all of them (`--file` plus `--also`), or the unclaimed ones become

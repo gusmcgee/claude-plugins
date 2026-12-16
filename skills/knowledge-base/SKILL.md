@@ -4,7 +4,7 @@ description: Build and maintain a durable, indexed, cited knowledge base for any
 license: MIT
 argument-hint: "[init <dir> | update | add <source> | connect | audit | draft]"
 metadata:
-  version: "1.9.2"
+  version: "1.9.3"
 ---
 
 # Knowledge Base
@@ -162,7 +162,7 @@ sources.
 Now the whole corpus is *recorded* before any of it is converted, so the work is a shrinking
 pending list rather than a vague sense of how far you've got. A mixed pile can be imported with no
 `--category` and given one per item when it's captured. Once every imported id is captured or
-skipped and a fresh `kb_scan.py` + `manifest.py diff` finds nothing new, the first full sweep is
+skipped (or pending only on something the user must supply, with a Known gaps line) and a fresh `kb_scan.py` + `manifest.py diff` finds nothing new, the first full sweep is
 done: replace the map's *Last full sweep: none yet (...)* with today's date. Convert in priority order, marking
 each `captured` as you go. For a pile too big to read in full (hundreds of PDFs), extract the text
 mechanically where a tool like `pdftotext`, `pandoc` or macOS `textutil` is installed, write the frontmatter and

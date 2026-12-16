@@ -454,7 +454,7 @@ def main() -> int:
         )
 
     # Connections can't be rebuilt from the sources, so a new KB starts under version
-    # control. No commit: that's the user's call.
+    # control. Nothing is committed here; each sweep commits its own work.
     setup_notes = []
     if shutil.which("git"):
         inside = subprocess.run(["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],

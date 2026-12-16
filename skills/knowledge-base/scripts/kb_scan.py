@@ -77,11 +77,19 @@ def in_kb(p: Path) -> bool:
                for d in p.parents)
 
 
+# Older Keynote, Pages and Numbers documents are folders; each one is a single source.
+PACKAGES = {".key", ".pages", ".numbers"}
+
+
 def sha12(p: Path) -> str:
     h = hashlib.sha256()
-    with open(p, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
+    files = sorted(f for f in p.rglob("*") if f.is_file()) if p.is_dir() else [p]
+    for x in files:
+        if x != p:
+            h.update(str(x.relative_to(p)).encode() + b"\0")
+        with open(x, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
     return h.hexdigest()[:12]
 
 
@@ -113,7 +121,10 @@ def main() -> int:
     unreadable: list[str] = []
     hidden = 0
     for p in sorted(root.rglob("*")):
-        if not p.is_file() or SKIP_DIRS & set(p.relative_to(root).parts) or p.name in SKIP_NAMES:
+        parts = p.relative_to(root).parts
+        package = p.is_dir() and p.suffix.lower() in PACKAGES
+        if not (p.is_file() or package) or SKIP_DIRS & set(parts) or p.name in SKIP_NAMES \
+                or any(Path(x).suffix.lower() in PACKAGES for x in parts[:-1]):
             continue
         # Dot-folders (.ipynb_checkpoints, .Trash) hold autosaves, not sources; ~$ files are
         # Office lock files.
@@ -145,7 +156,8 @@ def main() -> int:
         # Version token for the `file` source scheme: what changes when the file does.
         # mtime+size is free from the stat we already do, and the content digest is
         # already computed for duplicate detection, so fold it in for an exact token.
-        version = f"{int(st.st_mtime)}+{st.st_size}+sha256:{digest}"
+        size = sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if package else st.st_size
+        version = f"{int(st.st_mtime)}+{size}+sha256:{digest}"
         items.append({
             "id": sid,
             # Notion exports end every name with a 32-hex page id.
@@ -153,7 +165,7 @@ def main() -> int:
                            .replace("_", " ").replace("-", " ")).strip(),
             "type": TYPES.get(ext, ext.lstrip(".") or "file"),
             "path": rel,
-            "bytes": st.st_size,
+            "bytes": size,
             "version": version,
         })
 
