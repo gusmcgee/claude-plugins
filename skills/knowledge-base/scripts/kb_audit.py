@@ -16,7 +16,7 @@ Checks (E = error, W = warning):
   E links            dangling links/anchors (delegates to check_links.py)
   W orphan-doc       derived .md on disk that no manifest item points at
   W scaffold-todo    TODO markers left in CLAUDE.md / UPDATE-PLAYBOOK.md / SOURCES.md / id_scheme
-  W sweep-date       no "Last full sweep:" date once anything is captured, or one older
+  W sweep-date       no "Last full sweep:" date once the first sweep is triaged, or one older
                      than max_age days (default 30)
   W frontmatter      derived doc with no YAML frontmatter block
   W connection-form  connection file missing type: or naming fewer than two documents
@@ -252,7 +252,9 @@ def check_todos(root: Path, data: dict, cfg: dict, f: Findings) -> None:
             f.add("W", "scaffold-todo", f"manifest {field} is still a TODO — decide {why}")
 
 
-def check_sweep_date(root: Path, cfg: dict, max_age: int, f: Findings, captured: int) -> None:
+def check_sweep_date(
+    root: Path, cfg: dict, max_age: int, f: Findings, captured: int, pending: int
+) -> None:
     p = root / (cfg.get("map_file") or "CLAUDE.md")
     if not p.exists():
         return
@@ -260,8 +262,9 @@ def check_sweep_date(root: Path, cfg: dict, max_age: int, f: Findings, captured:
     m = SWEEP_RE.search(text)
     if not m:
         if re.search(r"Last full sweep:\s*none yet", text):
-            # A fresh scaffold hasn't swept anything; that only matters once it holds something.
-            if captured:
+            # A first sweep (an adopt backlog) is still running while anything is pending,
+            # and `manifest.py pending` already shows that queue; once it's empty, date it.
+            if captured and not pending:
                 f.add("W", "sweep-date", f"no full sweep yet — date the 'Last full sweep' line "
                       f"in {p.name} once a sweep has triaged every id")
             return
@@ -669,7 +672,8 @@ def main() -> int:
     check_todos(root, data, cfg, f)
     max_age = args.max_age or int(cfg.get("max_age") or 30)
     captured = sum(1 for i in data.get("items", []) if i.get("status") == "captured")
-    check_sweep_date(root, cfg, max_age, f, captured)
+    pending = sum(1 for i in data.get("items", []) if i.get("status") == "pending")
+    check_sweep_date(root, cfg, max_age, f, captured, pending)
     check_gap_freshness(root, data, cfg, max_age, f)
     check_connections(root, cfg, f)
     check_connection_decay(root, data, cfg, f)

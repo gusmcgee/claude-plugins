@@ -101,6 +101,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 NON_CONTENT = {
     "sources", "connections", "my-work", "tools", "templates",
@@ -334,6 +335,20 @@ def sort_key(fm: dict[str, str], path: Path, field: str | None) -> tuple:
     return (1, 0.0, raw.lower() or str(path))
 
 
+def to_root(root: Path, index_file: str, rows: list[dict]) -> None:
+    """Links are written relative to the file the table lives in (papers/INDEX.md
+    links to x.md, not papers/x.md); read them back as paths from the KB root."""
+    idx_dir = (root / index_file).parent
+    for r in rows:
+        if not r["path"]:
+            continue
+        target = os.path.normpath(idx_dir / unquote(r["path"]))
+        try:
+            r["path"] = str(Path(target).relative_to(root))
+        except ValueError:
+            pass
+
+
 def build_one(
     root: Path, cfg: dict, spec: dict, existing: list[dict], pool: dict[str, dict] | None = None
 ) -> tuple[list[str], list[tuple[str, str, str]]]:
@@ -345,20 +360,7 @@ def build_one(
     # readable in a diff instead of turning into ragged pipes.
     divider = re.sub(r"[^|]", "-", header)
 
-    # Links are written relative to the file the table lives in (papers/INDEX.md
-    # links to x.md, not papers/x.md), and read back the same way.
     idx_dir = (root / spec["file"]).parent
-
-    def from_link(link: str) -> str:
-        target = os.path.normpath(idx_dir / link)
-        try:
-            return str(Path(target).relative_to(root))
-        except ValueError:
-            return link
-
-    for r in existing:
-        if r["path"]:
-            r["path"] = from_link(r["path"])
     by_path = {r["path"]: r for r in existing if r["path"]}
     docs = derived_docs(root, cfg, spec.get("dirs"))
     docs = sorted(docs, key=lambda p: sort_key(frontmatter(p), p, key_field))
@@ -379,12 +381,16 @@ def build_one(
         typ = fm.get("type") or (old or {}).get("type") or ""
         covers = fm.get("covers") or (old or {}).get("covers") or "TODO: one-line covers summary"
 
+        # The old row's key column is this index's key only if it carries the same label;
+        # otherwise it's some other column the header guess picked up.
+        key_match = bool(old) and header_name(old.get("key_header", "")) in {
+            header_name(key_label), header_name(key_field or "")}
         if key_field:
             key = (fm.get(key_field) or "").strip()
             if not key:
                 # Shown from the old row so nothing vanishes, but still reported: a key
                 # that lives only in the table is the fact-only-in-the-index this forbids.
-                key = (old or {}).get("key", "")
+                key = (old or {}).get("key", "") if key_match else ""
                 findings.append((
                     "no-key", rel,
                     f"keyed index wants `{key_field}:` in the document's frontmatter",
@@ -415,8 +421,9 @@ def build_one(
                     "summary lives only in the Index — move it into the doc's `covers:`",
                 ))
         lost = (old or {}).get("unread", "")
-        if old and not key_field and old.get("key_real") and old["key"]:
-            # The default index renumbers its first column, so a real key there would vanish.
+        if old and old.get("key_real") and old["key"] and not (key_field and key_match):
+            # The default index renumbers its first column, and a keyed one fills it from
+            # frontmatter, so any other real column there would vanish.
             lost = " | ".join(x for x in (f"{old['key_header']}={old['key']}", lost) if x)
         if lost:
             findings.append((
@@ -528,10 +535,20 @@ def main() -> int:
         if span is None:
             missing_sections.append((spec["file"], spec["section"]))
             continue
+        to_root(root, spec["file"], existing)
         parsed.append((spec, path, existing, span))
     # Every row on file, from every section, so splitting one table into several keeps the
     # summaries of rows that land in a different section than the one they were under.
-    pool = {r["path"]: r for _, _, ex, _ in parsed for r in ex if r["path"]}
+    pool: dict[str, dict] = {}
+    map_name = cfg.get("map_file") or "CLAUDE.md"
+    if not any(s["file"] == map_name and s["section"] == "Index" for s in specs) \
+            and (root / map_name).exists():
+        # The map's old Index after a split into INDEX.md files: its rows may hold the only
+        # copy of a summary, so read them before the section is replaced by hand.
+        old_rows, _ = parse_table((root / map_name).read_text(encoding="utf-8"), "Index")
+        to_root(root, map_name, old_rows)
+        pool.update({r["path"]: r for r in old_rows if r["path"]})
+    pool.update({r["path"]: r for _, _, ex, _ in parsed for r in ex if r["path"]})
     for spec, path, existing, span in parsed:
         lines, found = build_one(root, cfg, spec, existing, pool)
         findings += found
@@ -558,17 +575,19 @@ def main() -> int:
         # warning and then doing it anyway. Reporting a risk and then taking it
         # is not a safeguard.
         unparsed = [f for f in findings if f[0] in ("unparsed-row", "unread-column")]
+        if args.force:
+            findings = [f for f in findings if f not in unparsed]
         if unparsed and not args.force:
             print(
-                f"REFUSING to rewrite: {len(unparsed)} index row(s) could not be read, and what "
-                "they say exists nowhere else.",
+                f"REFUSING to rewrite: {len(unparsed)} index row(s) hold text --apply would drop, "
+                "and it exists nowhere else.",
                 file=sys.stderr,
             )
             for _, where, why in unparsed:
                 print(f"  {where}: {why}", file=sys.stderr)
             print(
-                "\nFix those rows (give each a file link), delete them, or move their text into "
-                "the documents' `covers:` first.\nPass --force to overwrite them anyway.",
+                "\nGive each unparsed row a file link, move the text into the documents' "
+                "frontmatter, or delete it first.\nPass --force to overwrite them anyway.",
                 file=sys.stderr,
             )
             return 2

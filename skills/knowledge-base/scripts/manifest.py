@@ -251,7 +251,8 @@ def cmd_diff(data: dict, path: Path, args: argparse.Namespace) -> int:
             print(f"  id={str(s['id']):<12} type={str(s.get('type', '')):<10} name={s.get('name', '')}")
         print(
             "\nFor each: capture it and run"
-            "\n`manifest.py status ID captured --file PATH --version TOKEN`,"
+            "\n`manifest.py status ID captured --file PATH --version TOKEN` (an id that"
+            "\nwasn't imported also needs --name, --type and --category),"
             "\nor mark it `manifest.py status ID skip --name ... --type ... --category admin"
             " --notes 'why'` if it isn't real content."
         )

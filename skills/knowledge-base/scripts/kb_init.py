@@ -53,7 +53,7 @@ SOURCE_SCHEMES: dict[str, dict[str, str]] = {
     "drive": {"id": "drive:/<folder>/<file>", "version": "Drive modifiedTime (RFC 3339)"},
     "git": {"id": "<repo>@<path>", "version": "commit SHA touching that path"},
     "http": {"id": "canonical URL", "version": "ETag, else Last-Modified, else body sha256"},
-    "file": {"id": "path relative to the pile root (or sha256 if names churn)",
+    "file": {"id": "path relative to the pile root (or the first 12 hex of its sha256 if names churn)",
              "version": "mtime+size+sha256, as kb_scan.py writes it"},
     "doi": {"id": "DOI", "version": "publisher version / preprint vN"},
     "api": {"id": "record id", "version": "TODO: the API's own updated_at / revision field"},
@@ -456,7 +456,7 @@ def main() -> int:
                 "sweep date are checked — keep it on the real map even after the index rows move "
                 "out. indexes: optional; one `## Index` over everything by default, or declare "
                 "several, each with its own section, dirs, and key (any frontmatter field, e.g. "
-                "week or unit) — see references/conventions.md."
+                "week or unit) — see the skill's references/conventions.md."
             ),
             "ignore": [],
             "map_file": "CLAUDE.md",
@@ -480,8 +480,12 @@ def main() -> int:
     print("  " + "\n  ".join(sorted(p.name + "/" for p in root.iterdir() if p.is_dir())))
     print("\nNext (do these now, don't leave the skeleton):")
     print("  1. Fill CLAUDE.md's mandate, framing, project facts, and directory map — no TODOs left.")
-    print("     Rule 4's claim taxonomy is seeded but its ordering and ✅/❌ pair are TODO: write")
-    print("     them, or the rule is a list of labels nobody can apply.")
+    if claims:
+        print("     Rule 4's claim taxonomy is seeded but its ordering and ✅/❌ pair are TODO: write")
+        print("     them, or the rule is a list of labels nobody can apply.")
+    elif not declined:
+        print("     Rule 4 asks whether this corpus mixes kinds of claim: answer it, writing the")
+        print("     buckets out (or regenerate with --claim-types).")
     print("  2. Fill UPDATE-PLAYBOOK.md Steps 1-4 with how this material actually arrives.")
     print("  3. Check manifest.json's id_scheme / source_scheme / version_token against the real")
     print("     source — the preset is a guess, and version_token is what makes staleness detectable.")
