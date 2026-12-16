@@ -3,11 +3,11 @@
 A Claude Code skill that writes as you. It drafts and edits in your own voice, checks its drafts
 with a judge that has never seen your profile, and gets better from what you actually send.
 
-> **Status:** design stage. It will ship as a Claude Code plugin, and only the empty plugin skeleton
-> exists so far. [DESIGN.md](DESIGN.md) is the spec the whole skill gets built from. It ships in two
-> stages. The first writes, checks drafts and sources, and takes the rules you state. Learning from
-> what you send, presets split by formality, reshaping presets after setup, and Word or PDF intake
-> come in the second.
+> **Status:** v1 is built on the `build/v1` branch and I'm testing it now. It isn't released yet.
+> [DESIGN.md](DESIGN.md) is the spec the whole skill gets built from. It ships in two stages. The
+> first writes, checks drafts and sources, and takes the rules you state. Learning from what you
+> send, presets split by formality, an AI comparison piece for each preset, reshaping presets after
+> setup, and Word or PDF intake come in the second.
 
 ## One piece, start to finish
 
@@ -34,7 +34,7 @@ writing gets light touches. A piece written from scratch gets the full treatment
 | | Fast path | Refine | Ghostwrite |
 |---|---|---|---|
 | For example | a quick Slack reply or a commit message | "tighten my cover letter" | "write my landlord about the heat" |
-| Reads your profile | base voice, the closest preset's and formality's notes, and your sign-offs | yes | yes |
+| Reads your profile | base voice, the closest preset's notes, and your sign-offs | yes | yes |
 | Asks you questions | missing facts only | only what would change it | only what would change it |
 | Pulls your samples | no | yes | yes |
 | Voice rewrite pass | no | no | yes |
@@ -143,6 +143,18 @@ tells you.
   Done. It comes back only if your edits show it again.
 ```
 
+## Install
+
+In Claude Code:
+
+```text
+/plugin marketplace add gusmcgee/gooder-writing
+/plugin install gooder-writing@gooder-writing
+```
+
+Then run `/reload-plugins`. Your profile goes in `~/.claude/gooder-writing/` unless you change it
+under `/plugin`, Installed, Configure options.
+
 ## First run
 
 With no profile yet, the skill offers to build one from a folder of your writing. A few pieces of
@@ -158,9 +170,8 @@ written.
 6. **You confirm** the presets, their names and sign-offs (including the name you sign with), and
    the character rules.
 7. It tests that the judge really starts with nothing.
-8. It writes one AI version of each preset with enough samples to compare against (smaller presets
-   borrow one).
-9. It writes voice notes, only where you differ from that AI version.
+8. It writes one AI piece on the topic of one of your samples, to compare against.
+9. It writes voice notes, only where you differ from that AI piece.
 10. It measures your style (sentence length, punctuation, contractions).
 11. It tells you what it still needs from you.
 12. It offers to change one setting so Claude Code stops asking before it uses the skill in each

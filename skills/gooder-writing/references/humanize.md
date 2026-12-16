@@ -86,8 +86,8 @@ round.
 ## Extended tier and revisions
 
 The extended tier (ghostwrite of 300 words or more) runs the same loop. `judge.sh` runs two judges
-per round and averages them, so `fixes` may hold up to six; it allows five calls in all. Nothing
-else changes for you.
+per round and averages them, so `fixes` may hold up to six. It still allows two rounds; the fifth
+call only replaces an invalid judge. Nothing else changes for you.
 
 A revision's judge call (`--revision`) returns no fixes and gets no fix loop (pipeline.md,
 Revisions).

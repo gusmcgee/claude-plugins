@@ -163,8 +163,8 @@ run through the Bash tool get no plugin variables, so SKILL.md passes the folder
 an argument from `${user_config.profile_dir}`, and every script given the folder expands a leading
 `~` itself. It isn't the plugin data directory, which uninstall deletes. For development, `claude
 --plugin-dir <repo>` loads the plugin in place. Scripts need only the Python 3 standard library, git
-and the `claude` CLI (plus optional `pdftotext` for PDFs), and `state.py` names any missing on first
-run.
+and the `claude` CLI (plus optional `pdftotext` for PDFs, v2), and `state.py` names any missing on
+first run.
 
 `~/.claude/` is a protected path (the profile folder isn't one of its documented exceptions),
 checked for Claude Code's file tools and for shell output redirects and `tee` targets; the docs
@@ -235,9 +235,10 @@ line for `/permissions`.
   .claude-plugin/
     marketplace.json                lists the plugin, source ./
     plugin.json                     name, version, userConfig (profile_dir)
-  .claude/                          development only: CLAUDE.md, enabled dev plugins
+  .claude/                          development only: CLAUDE.md, dev plugins, review workflow
   README.md, DESIGN.md, LICENSE, docs/ (including contracts.md, the scripts' interfaces)
-  tests/, pyrightconfig.json       development only: script tests, fake claude, recorded runs
+  tests/, pyrightconfig.json       development only: script tests, fake claude, recorded runs,
+                                    public-domain test corpus
   skills/gooder-writing/
     SKILL.md                        entry point: state, firewall, context loading, setup, write,
                                     learn
@@ -250,8 +251,8 @@ line for `/permissions`.
       rules.md                      stated rules, asking what it knows, forgetting
     scripts/
       state.py                      state detection, draft index and copies, learn matching, D5
-                                    picks, rewritten share, learn diffs and counts, working copies,
-                                    sources, preset coverage check
+                                    picks, rewritten share, working copies, sources; learn diffs
+                                    and counts and the preset coverage check (v2)
       judge.sh                      isolated judge, auditor and rewrite runs; lineup, masking,
                                     scoring, aggregation, self-test
       style_guard.py                fidelity guard against profile/style.json
@@ -260,21 +261,22 @@ line for `/permissions`.
       clean_sample.py               strips quoted replies, forwards and signature blocks
       gooder/                       shared package: profile write path, file formats, judge module
     templates/                      profile skeleton used by setup, with a default charset.json
+    evals/                          skill eval cases (claude plugin eval format)
 
 ~/.claude/gooder-writing/           profile/: its own private git repo, outside the plugin
   voice.md
   presets.md
   samples/<id>.md
-  negatives/<preset id>.md          negative control per non-thin preset
+  negatives/<preset id>.md          negative control per non-thin preset (v1: one shared.md)
   style.json
   charset.json
   judge.json                        last self-tested CLI version, result, added disallowed tools and
                                     disabled plugins, AGENTS.md plugin config hash, rewrite model
-  pending.md                        typed observations awaiting promotion
+  pending.md                        typed observations awaiting promotion (v2)
   queue/                            kept refine originals awaiting the next add-samples run
   drafts/                           untracked by the profile repo; drafts of the last 30 pieces,
                                     private copies of each version shown or judged, per-piece
-                                    state files, index.json
+                                    state files, index.json, kept finals, offers.json
   .setup-state
 ```
 
@@ -995,7 +997,8 @@ Guidance for whoever builds from this document, human or agent.
 
 The skill ships in two stages. v1 is the part the person uses every day; v2 adds what is better
 built against real use of v1. Two spikes come before any shipped code. Implementation starts only
-after the owner says go.
+after the owner says go. Status: v1 build steps 1-3 are done on `build/v1`; packaging and the end
+to end run remain.
 
 ### Spikes
 
