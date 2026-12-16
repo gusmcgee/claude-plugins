@@ -92,7 +92,7 @@ what Claude runs, not you.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/journey-dark.png">
-  <img alt="One update moving between four lanes: you, Claude, the scripts Claude runs, and the files in your KB. You ask. Claude lists every source, manifest.py diffs that list and imports the new ones as pending, Claude fetches each one, files the original and converts it, manifest.py marks it captured with its version, Claude writes summaries and fixes the gap lists while kb_index rewrites the index, Claude records connections, and kb_audit runs until clean before Claude reports back to you." src="docs/img/journey-light.png">
+  <img alt="One update moving between four lanes: you, Claude, the scripts Claude runs, and the files in your KB. You ask. Claude lists every source, manifest.py diffs that list and imports the new ones as pending, Claude fetches each one, files the original and converts it, manifest.py marks it captured with its version, Claude writes summaries and fixes the gap lists while kb_index rewrites the index, Claude records connections, and kb_audit runs until clean, then Claude commits the update and reports back to you." src="docs/img/journey-light.png">
 </picture>
 
 The numbers along the top are the steps of the capture loop, the eight-step procedure the skill
@@ -111,7 +111,8 @@ the last update, since a gap entry reads as true forever even after an update ca
 Dashed boxes and lines only happen sometimes. `kb_scan` is for material that's already on disk, a
 theme only gets a spine line once three or more connections share it, and the fix loop at step 8
 runs until the strict audit (the thick border, the check that enforces the mechanical rules) comes
-back clean. Then `manifest.py pending` shows anything still left. The scripts live inside your KB
+back clean. Then Claude commits the update as one local commit, and `manifest.py pending` shows
+anything still left. The scripts live inside your KB
 in `tools/`, so the KB keeps working even without the plugin installed.
 
 ## Just say what you want
@@ -204,9 +205,11 @@ way the setup starts the same, and Claude only asks what it can't figure out on 
    papers, answer questions, study). That last answer decides what the converted docs look like.
 2. It picks a layout (research, course, corpus, project, legal, intel, archive or custom) and
    scaffolds the folders, the map, the manifest, the templates and the scripts. It also puts the
-   folder under git (without committing anything) and lets the KB's own scripts run without
+   folder under git (setup commits nothing; each update ends with its own commit) and lets the KB's own scripts run without
    permission prompts.
-3. It writes the map for your project: what the KB is for, the project facts and the folder map.
+3. It writes the map for your project: what the KB is for, the project facts and the folder map,
+   adding a folder for any kind of material the layout lacks (your own drafts or correspondence,
+   say).
 4. It fills in the update playbook with how your material actually shows up (a website, a Zotero
    folder, an inbox, a shared drive, an API).
 5. It checks that the id scheme the layout guessed gives stable ids (never titles, since sources
@@ -214,8 +217,9 @@ way the setup starts the same, and Claude only asks what it can't figure out on 
 6. It writes down the kinds of claim your material mixes and which one outranks which, like what a
    client asked for versus what a standard requires.
 7. It runs the strict audit until no placeholder is left.
-8. If you already have a pile, it scans the documents in it into the manifest as pending and
-   flags duplicate files hiding under different names. Then it converts in priority order, so the
+8. If you already have a pile, it scans the files in it (documents, slides, spreadsheets,
+   recordings, zips) into the manifest as pending and flags duplicate files hiding under different
+   names. A recording with no transcript stays pending, with a known-gaps line, until you supply one. Then it converts in priority order, so the
    work is a shrinking list instead of a vague sense of progress.
 
 ## Ground rules
@@ -225,7 +229,8 @@ way the setup starts the same, and Claude only asks what it can't figure out on 
   fact cites a document or is marked as a decision you made rather than something a source says.
 - **Originals are never edited.** Conversions are separate files.
 - **Connections never go inside derived docs**, since re-converting would wipe them.
-- **Every source gets triaged** as captured or skipped. Nothing sits there unaccounted for.
+- **Every source gets triaged** as captured, skipped, or left pending on purpose with a reason and
+  a known-gaps line. Nothing sits there unaccounted for.
 - **Outside knowledge gets labeled.** If the KB doesn't cover it, it says so before answering from
   anywhere else.
 - **A preference you state once sticks.** It goes into the KB's `CLAUDE.md` as a rule right away.

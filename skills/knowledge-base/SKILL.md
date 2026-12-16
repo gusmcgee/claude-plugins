@@ -4,7 +4,7 @@ description: Build and maintain a durable, indexed, cited knowledge base for any
 license: MIT
 argument-hint: "[init <dir> | update | add <source> | connect | audit | draft]"
 metadata:
-  version: "1.9.4"
+  version: "1.9.5"
 ---
 
 # Knowledge Base
@@ -157,7 +157,8 @@ python3 tools/manifest.py stats                                          # the s
 For a source that isn't a folder of files (DOIs, URLs, an API), skip `kb_scan.py` and write the
 same JSON list yourself, as `capture-loop.md` Step 1 describes, then `import` it.
 `CATEGORY` is one of `manifest.json`'s `categories`; `import` doesn't check it, so pick from the
-list. `kb_scan.py` keeps only document-like extensions by default and prints what it left out by
+list. `kb_scan.py` keeps likely source formats by default (documents, slides, spreadsheets, BibTeX,
+audio, video, zips) and prints what it left out by
 extension; re-run with `--all` (or `--ext`, which replaces the default list) if any of those are
 sources.
 
@@ -207,7 +208,8 @@ just what's *new* but what the KB already holds whose **source has moved since c
   A re-capture of a new version replaces the original rather than editing it.
 - **Never write connections into derived docs.** They re-generate; annotations die and create
   false diffs.
-- **Triage every enumerated id** to `captured` or `skip`. `manifest.py import` parks the whole
+- **Triage every enumerated id** to `captured` or `skip`, or leave it pending on purpose with a
+  reason and a Known gaps line. `manifest.py import` parks the whole
   work list as `pending` in one shot so nothing stays invisible.
 - **Distinguish corpus knowledge from outside knowledge.** If the material doesn't cover it, say
   so plainly, then answer from general knowledge and label it as such.

@@ -85,7 +85,7 @@ These are the failure modes that actually kill knowledge bases, in order of how 
    sweep.
 2. **Titles are not ids.** Sources rename things. Key everything on an id that doesn't change.
 3. **Untriaged is invisible.** Every enumerated item ends as `captured` or `skip` — with a note on
-   *why* it was skipped. An id in neither state is a gap nobody will ever see again. The same goes
+   *why* it was skipped — or stays pending on purpose with a reason and a Known gaps line. An id in neither state is a gap nobody will ever see again. The same goes
    for *files*: if one source produced two derived docs, the manifest claims both (`--file` plus
    `--also`), or the second one is orphaned from the source it came from.
 4. **Capture time-limited material while it's live** (see Time-limited material in

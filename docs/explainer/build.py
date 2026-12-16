@@ -48,8 +48,8 @@ ALT = {
         'your KB. You ask. Claude lists every source, manifest.py diffs that list and imports the new '
         'ones as pending, Claude fetches each one, files the original and converts it, manifest.py marks '
         'it captured with its version, Claude writes summaries and fixes the gap lists while kb_index '
-        'rewrites the index, Claude records connections, and kb_audit runs until clean before Claude '
-        'reports back to you.'
+        'rewrites the index, Claude records connections, and kb_audit runs until clean, then Claude '
+        'commits the update and reports back to you.'
     ),
     'layers': (
         'Four layers. CLAUDE.md, the map, is always in context; its index rows point into the derived '
@@ -142,7 +142,7 @@ def journey():
     f.box(x(9), cy['kb'], BW, BH, 'b b-kb', 'connections/', 'file + index row')
     f.box(x(10), cy['tool'], BW, BH, 'b b-tool b-gate', 'kb_audit', 'whole checklist')
     f.box(x(10), cy['skill'], BW, BH, 'b b-skill b-opt', 'Fix findings', 'same pass')
-    f.box(x(11), cy['skill'], BW, BH, 'b b-skill', 'Report', 'new, done, blocked')
+    f.box(x(11), cy['skill'], BW, BH, 'b b-skill', 'Commit + report', 'new, done, blocked')
     f.box(x(11), cy['you'], BW, BH, 'b b-you', 'Read it', "what's left")
 
     f.path(f'M{x(2)},{bot["you"]} V{top["skill"]}')
