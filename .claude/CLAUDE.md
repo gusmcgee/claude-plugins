@@ -11,12 +11,11 @@ SKILL.md) are fine, and portability to claude.ai, the API or other agents is not
 
 ## Rules for every plugin
 
-- Scripts use only the Python 3 standard library. Python 3.9 is the oldest they support, so run
-  the tests with `/usr/bin/python3` (the 3.9 that macOS ships) as well as `python3`.
+- Scripts use only the Python 3 standard library, plus git. Python 3.9 is the oldest they support,
+  so run the tests with `/usr/bin/python3` (the 3.9 that macOS ships) as well as `python3`.
 - Keyboard characters only in docs and code: no em dashes, curly quotes or arrows. Leave the
-  existing ones alone.
-- Check any claim about how Claude Code works against the current docs with the claude-code-guide
-  agent before building on it.
+  existing ones alone, including any a script parses or writes (like the arrow `manifest.py`
+  matches in fact citations).
 - Validate before every release, from the repo root:
   `claude plugin validate --strict .claude-plugin/marketplace.json`,
   `claude plugin validate --strict plugins/<name>` and
@@ -85,7 +84,7 @@ Run from the repo root.
 
 ### Rules that aren't obvious from the code
 
-- Besides the standard library, scripts may call git and the `claude` CLI.
+- Scripts may also call the `claude` CLI.
 - Never write state under `${CLAUDE_PLUGIN_ROOT}`. Updates replace it. The profile lives in its
   own git repo at `~/.claude/gooder-writing/` by default.
 - The existing non-keyboard characters to leave alone include the `≥`/`≤` in `DESIGN.md` and the
@@ -110,11 +109,11 @@ call, mention or depend on any of them, or on any other skill.
 
 | Skill or agent | Use it for |
 |---|---|
-| `skill-creator` | Creating or editing a skill, its description and its evals. Use claude.ai's `anthropic-skills:skill-creator` if you have it, else the `skill-creator` plugin. |
+| `skill-creator` | Creating or editing a skill, its description and its evals. Use claude.ai's `anthropic-skills:skill-creator` if you have it, else the `skill-creator` plugin. Either way, write evals in the format below. |
 | `plugin-dev` | The manifest, `userConfig`, hooks and the marketplace. Its `plugin-validator` agent checks a plugin after manifest changes and its `skill-reviewer` agent reviews a skill. Skip its `skill-development` skill so skill-creator stays the one guide for skills. |
-| `pyright-lsp` | Type errors as you edit. Needs the `pyright` binary (`brew install pyright` or `npm install -g pyright`). |
+| `pyright-lsp` | Type errors as you edit. Needs `pyright-langserver`, which comes with `pyright` (`brew install pyright` or `npm install -g pyright`). |
 | `claude-md-management` | Auditing this file against the repo. |
-| `claude-code-guide` agent (built in) | Checking a claim about how Claude Code works against the current docs before relying on it. |
+| `claude-code-guide` agent (built in) | Checking any claim about how Claude Code works against the current docs before building on it. |
 | `workflow-authoring` (built in when dynamic workflows are on) | Editing `.claude/workflows/design-review.js`. |
 | `gus-writing` (the owner's own, not shared) | Anything written as the owner: commit messages, READMEs, release notes. |
 
