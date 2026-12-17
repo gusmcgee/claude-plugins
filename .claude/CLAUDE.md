@@ -9,6 +9,19 @@ type-checks every plugin: run `pyright` from the root.
 The plugins target Claude Code only. Claude Code-specific features (like `argument-hint` in
 SKILL.md) are fine, and portability to claude.ai, the API or other agents is not a goal.
 
+## Rules for every plugin
+
+- Scripts use only the Python 3 standard library. Python 3.9 is the oldest they support, so run
+  the tests with `/usr/bin/python3` (the 3.9 that macOS ships) as well as `python3`.
+- Keyboard characters only in docs and code: no em dashes, curly quotes or arrows. Leave the
+  existing ones alone.
+- Check any claim about how Claude Code works against the current docs with the claude-code-guide
+  agent before building on it.
+- Validate before every release, from the repo root:
+  `claude plugin validate --strict .claude-plugin/marketplace.json`,
+  `claude plugin validate --strict plugins/<name>` and
+  `claude plugin validate --strict plugins/<name>/skills` (the skill's components).
+
 ## knowledge-base
 
 The skill lives in `plugins/knowledge-base/skills/knowledge-base/`.
@@ -65,24 +78,18 @@ left before release. Paths below are relative to `plugins/gooder-writing/`.
 Run from the repo root.
 
 - Tests: `python3 -m unittest discover -s plugins/gooder-writing/tests -t plugins/gooder-writing`
-  (also with `/usr/bin/python3`, the 3.9 that macOS ships, which is the oldest Python the scripts
-  support).
 - Types: `pyright` (the root `pyrightconfig.json` covers this plugin).
 - Diagrams: `python3 plugins/gooder-writing/docs/explainer/render.py` (needs Google Chrome).
-- Validate before every release: `claude plugin validate --strict .claude-plugin/marketplace.json`,
-  `claude plugin validate --strict plugins/gooder-writing` and
-  `claude plugin validate --strict plugins/gooder-writing/skills` (the skill's components).
 - Skill evals: `claude plugin eval plugins/gooder-writing` (each case runs real model calls).
 - Run it in place: `claude --plugin-dir plugins/gooder-writing`.
 
 ### Rules that aren't obvious from the code
 
-- Scripts use only the Python 3 standard library, plus git and the `claude` CLI.
+- Besides the standard library, scripts may call git and the `claude` CLI.
 - Never write state under `${CLAUDE_PLUGIN_ROOT}`. Updates replace it. The profile lives in its
   own git repo at `~/.claude/gooder-writing/` by default.
-- Keyboard characters only in docs and code: no em dashes, curly quotes or arrows. Leave the
-  existing ones alone (the `≥`/`≤` in `DESIGN.md`, the `—`-style escapes in the
-  `charset.json` example).
+- The existing non-keyboard characters to leave alone include the `≥`/`≤` in `DESIGN.md` and the
+  `—`-style escapes in the `charset.json` example.
 - `DESIGN.md` prose wraps at 100 columns. Table rows stay on one line, since a line break inside a
   row breaks the table.
 
