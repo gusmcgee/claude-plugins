@@ -95,12 +95,11 @@ Run from the repo root.
 ## Skills
 
 `.claude/settings.json` turns on the plugins for developing this repo, but it doesn't install them.
-Install each one once per clone:
+Install each one once per clone, but skip `skill-creator` if you have claude.ai's copy, so you
+don't end up with two:
 
 ```
-claude plugin install plugin-dev@claude-plugins-official --scope project
 claude plugin install pyright-lsp@claude-plugins-official --scope project
-claude plugin install claude-md-management@claude-plugins-official --scope project
 claude plugin install skill-creator@claude-plugins-official --scope project
 ```
 
@@ -110,12 +109,12 @@ call, mention or depend on any of them, or on any other skill.
 | Skill or agent | Use it for |
 |---|---|
 | `skill-creator` | Creating or editing a skill, its description and its evals. Use claude.ai's `anthropic-skills:skill-creator` if you have it, else the `skill-creator` plugin. Either way, write evals in the format below. |
-| `plugin-dev` | The manifest, `userConfig`, hooks and the marketplace. Its `plugin-validator` agent checks a plugin after manifest changes and its `skill-reviewer` agent reviews a skill. Skip its `skill-development` skill so skill-creator stays the one guide for skills. |
 | `pyright-lsp` | Type errors as you edit. Needs `pyright-langserver`, which comes with `pyright` (`brew install pyright` or `npm install -g pyright`). |
-| `claude-md-management` | Auditing this file against the repo. |
 | `claude-code-guide` agent (built in) | Checking any claim about how Claude Code works against the current docs before building on it. |
 | `workflow-authoring` (built in when dynamic workflows are on) | Editing `.claude/workflows/design-review.js`. |
 | `gus-writing` (the owner's own, not shared) | Anything written as the owner: commit messages, READMEs, release notes. |
 
 Skill evals go in the plugin's `evals/` folder in the `claude plugin eval` format, one folder per
-case. The `skill-creator` plugin's copy still says `evals/evals.json`; don't use that.
+case. The `skill-creator` plugin's copy still says `evals/evals.json`; don't use that. If you
+have plugin-dev installed yourself, skip its `skill-development` skill so skill-creator stays the
+one guide for skills.
