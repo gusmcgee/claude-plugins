@@ -9,6 +9,33 @@ type-checks every plugin: run `pyright` from the root.
 The plugins target Claude Code only. Claude Code-specific features (like `argument-hint` in
 SKILL.md) are fine, and portability to claude.ai, the API or other agents is not a goal.
 
+## Skills
+
+`.claude/settings.json` turns on the plugins for developing this repo, but it doesn't install them.
+Install each one once per clone, but skip `skill-creator` if you have claude.ai's copy, so you
+don't end up with two:
+
+```
+claude plugin install pyright-lsp@claude-plugins-official --scope project
+claude plugin install skill-creator@claude-plugins-official --scope project
+```
+
+They're for developing this repo only. A shipped skill must stay self-contained: never make it
+call, mention or depend on any of them, or on any other skill.
+
+| Skill or agent | Use it for |
+|---|---|
+| `skill-creator` | Creating or editing a skill, its description and its evals. Use claude.ai's `anthropic-skills:skill-creator` if you have it, else the `skill-creator` plugin. Either way, write evals in the format below. |
+| `pyright-lsp` | Type errors as you edit. Needs `pyright-langserver`, which comes with `pyright` (`brew install pyright` or `npm install -g pyright`). |
+| `claude-code-guide` agent (built in) | Checking any claim about how Claude Code works against the current docs before building on it. |
+| `workflow-authoring` (built in when dynamic workflows are on) | Editing `.claude/workflows/design-review.js`. |
+| `gus-writing` (the owner's own, not shared) | Anything written as the owner: commit messages, READMEs, release notes. |
+
+Skill evals go in the plugin's `evals/` folder in the `claude plugin eval` format, one folder per
+case. The `skill-creator` plugin's copy still says `evals/evals.json`; don't use that. If you
+have plugin-dev installed yourself, skip its `skill-development` skill so skill-creator stays the
+one guide for skills.
+
 ## Rules for every plugin
 
 - Scripts use only the Python 3 standard library, plus git. Python 3.9 is the oldest they support,
@@ -16,18 +43,25 @@ SKILL.md) are fine, and portability to claude.ai, the API or other agents is not
 - Keyboard characters only in docs and code: no em dashes, curly quotes or arrows. Leave the
   existing ones alone, including any a script parses or writes (like the arrow `manifest.py`
   matches in fact citations).
+- Both plugins set `version` in `.claude-plugin/plugin.json`, so installs keep their cached copy
+  until it changes. Bump it in any commit that changes what an installed plugin does
+  (knowledge-base also keeps it in its SKILL.md's `metadata.version`).
 - Validate before every release, from the repo root:
   `claude plugin validate --strict .claude-plugin/marketplace.json`,
   `claude plugin validate --strict plugins/<name>` and
   `claude plugin validate --strict plugins/<name>/skills` (the skill's components).
+- Each plugin's diagrams live in `docs/explainer/build.py`, and `docs/explainer/render.py`
+  rebuilds the PNGs in `docs/img/` from it (needs Google Chrome). Change the diagrams there, never
+  by editing the PNGs.
+- Skill evals: `claude plugin eval plugins/<name>` (each case runs real model calls).
+- Run a plugin in place: `claude --plugin-dir plugins/<name>`.
 
 ## knowledge-base
 
 The skill lives in `plugins/knowledge-base/skills/knowledge-base/`.
 
 - Tests: `python3 -m unittest discover -s plugins/knowledge-base/tests -t plugins/knowledge-base`
-- Diagrams: `python3 plugins/knowledge-base/docs/explainer/render.py` (needs Google Chrome). It
-  rewrites the PNGs in `plugins/knowledge-base/docs/img/`.
+- Diagrams: `python3 plugins/knowledge-base/docs/explainer/render.py`
 
 ## gooder-writing
 
@@ -58,9 +92,8 @@ left before release. Paths below are relative to `plugins/gooder-writing/`.
   design changes.
 - `docs/contracts.md`: every script's commands and output and every shared file format. Builders
   work from it; change it in the same commit as the code.
-- `docs/explainer/`: `build.py` holds the diagrams and `render.py` rebuilds the README images in
-  `docs/img/` from it. Change the diagrams there, never by editing the PNGs. `render.py` also
-  writes `page.html`, an older explainer page that is no longer maintained.
+- `docs/explainer/render.py` also writes `page.html`, an older explainer page that is no longer
+  maintained.
 - `tests/`: script tests, `tests/support/` (harness and a fake `claude`),
   `tests/fixtures/claude/` (recorded runs on made-up text; never record the owner's writing) and
   `tests/fixtures/corpus/` (a public-domain corpus for end-to-end runs).
@@ -78,9 +111,7 @@ Run from the repo root.
 
 - Tests: `python3 -m unittest discover -s plugins/gooder-writing/tests -t plugins/gooder-writing`
 - Types: `pyright` (the root `pyrightconfig.json` covers this plugin).
-- Diagrams: `python3 plugins/gooder-writing/docs/explainer/render.py` (needs Google Chrome).
-- Skill evals: `claude plugin eval plugins/gooder-writing` (each case runs real model calls).
-- Run it in place: `claude --plugin-dir plugins/gooder-writing`.
+- Diagrams: `python3 plugins/gooder-writing/docs/explainer/render.py`
 
 ### Rules that aren't obvious from the code
 
@@ -91,30 +122,3 @@ Run from the repo root.
   `—`-style escapes in the `charset.json` example.
 - `DESIGN.md` prose wraps at 100 columns. Table rows stay on one line, since a line break inside a
   row breaks the table.
-
-## Skills
-
-`.claude/settings.json` turns on the plugins for developing this repo, but it doesn't install them.
-Install each one once per clone, but skip `skill-creator` if you have claude.ai's copy, so you
-don't end up with two:
-
-```
-claude plugin install pyright-lsp@claude-plugins-official --scope project
-claude plugin install skill-creator@claude-plugins-official --scope project
-```
-
-They're for developing this repo only. A shipped skill must stay self-contained: never make it
-call, mention or depend on any of them, or on any other skill.
-
-| Skill or agent | Use it for |
-|---|---|
-| `skill-creator` | Creating or editing a skill, its description and its evals. Use claude.ai's `anthropic-skills:skill-creator` if you have it, else the `skill-creator` plugin. Either way, write evals in the format below. |
-| `pyright-lsp` | Type errors as you edit. Needs `pyright-langserver`, which comes with `pyright` (`brew install pyright` or `npm install -g pyright`). |
-| `claude-code-guide` agent (built in) | Checking any claim about how Claude Code works against the current docs before building on it. |
-| `workflow-authoring` (built in when dynamic workflows are on) | Editing `.claude/workflows/design-review.js`. |
-| `gus-writing` (the owner's own, not shared) | Anything written as the owner: commit messages, READMEs, release notes. |
-
-Skill evals go in the plugin's `evals/` folder in the `claude plugin eval` format, one folder per
-case. The `skill-creator` plugin's copy still says `evals/evals.json`; don't use that. If you
-have plugin-dev installed yourself, skip its `skill-development` skill so skill-creator stays the
-one guide for skills.
