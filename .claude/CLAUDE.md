@@ -43,6 +43,8 @@ one guide for skills.
 - Keyboard characters only in docs and code: no em dashes, curly quotes or arrows. Leave the
   existing ones alone, including any a script parses or writes (like the arrow `manifest.py`
   matches in fact citations).
+- Before changing a plugin's `plugin.json` (including `userConfig`), hooks or the marketplace
+  manifest, check the change against the current docs with the claude-code-guide agent.
 - Both plugins set `version` in `.claude-plugin/plugin.json`, so installs keep their cached copy
   until it changes. Bump it in any commit that changes what an installed plugin does
   (knowledge-base also keeps it in its SKILL.md's `metadata.version`).
