@@ -2,11 +2,12 @@
 """Track a skill-workshop run: its steps, exit gates, decisions and per-pass scorecard.
 
 State lives in <root>/.dev-runs/<YYYY-MM-DD-slug>/run.json, and <root>/.dev-runs/ACTIVE holds the
-open run's id. <root> is $CLAUDE_PROJECT_DIR, else the main checkout of the cwd's git repo.
+open run's id. <root> is the main checkout of the git repo holding $CLAUDE_PROJECT_DIR, else the
+cwd, so a session in a linked worktree still finds the run.
 
 Usage:
   run.py init <slug> --task "<text>" --mode new|improve|fix [--budget N] [--plugin plugins/<name>]
-  run.py status [--active]
+  run.py status [--hook]
   run.py next
   run.py advance
   run.py goto <step>
@@ -19,7 +20,8 @@ Usage:
   run.py close [--abandon]
   run.py report
 
-Every command but status prints one JSON line. Exit codes: 0 ok, 1 check failed or nothing to do,
+Every command but plain status prints one JSON line; status --hook prints SessionStart hook
+JSON, or nothing when no run is open. Exit codes: 0 ok, 1 check failed or nothing to do,
 2 usage or input error.
 """
 from __future__ import annotations
@@ -43,7 +45,7 @@ STEPS = {
 SKILL_LIMIT = 1000
 REFERENCE_LIMIT = 800
 DEFAULT_BUDGET = 6
-RESUME = "Resuming? Read skill-workshop's SKILL.md, then run.py next."
+RESUME = "If the owner asks to continue it, read skill-workshop's SKILL.md, then run.py next."
 
 
 def fail(message: str, code: int = 1) -> NoReturn:
@@ -60,17 +62,12 @@ def emit(obj: object) -> None:
 
 
 def find_root() -> Path:
-    env = os.environ.get("CLAUDE_PROJECT_DIR")
-    if env:
-        return Path(env).resolve()
-    r = subprocess.run(["git", "rev-parse", "--show-toplevel", "--git-dir", "--git-common-dir"],
+    start = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
+    r = subprocess.run(["git", "-C", str(start), "rev-parse", "--git-common-dir"],
                        capture_output=True, text=True)
     if r.returncode != 0:
-        fail("not inside a git repo and CLAUDE_PROJECT_DIR is unset", 2)
-    top, git_dir, common = r.stdout.splitlines()[:3]
-    git_dir_path, common_path = (Path.cwd() / git_dir).resolve(), (Path.cwd() / common).resolve()
-    # A linked worktree has its own git dir; its runs belong to the main checkout.
-    return common_path.parent if git_dir_path != common_path else Path(top).resolve()
+        fail(f"{start} is not inside a git repo", 2)
+    return (start / r.stdout.strip()).resolve().parent
 
 
 def repo_rel(root: Path, path: str) -> str:
@@ -129,10 +126,10 @@ def cmd_init(runs: Runs, a: argparse.Namespace) -> None:
         pdir = runs.root / plugin
         if not pdir.is_dir():
             fail(f"{a.plugin} is not a folder", 2)
-        for p in sorted(pdir.glob("skills/*/SKILL.md")):
-            limits[repo_rel(runs.root, str(p))] = SKILL_LIMIT
-        for p in sorted(pdir.glob("skills/*/references/*.md")):
-            limits[repo_rel(runs.root, str(p))] = REFERENCE_LIMIT
+        for pattern, default in (("skills/*/SKILL.md", SKILL_LIMIT),
+                                 ("skills/*/references/*.md", REFERENCE_LIMIT)):
+            for p in sorted(pdir.glob(pattern)):
+                limits[repo_rel(runs.root, str(p))] = max(default, len(read(p).split()))
     run = {"id": rid, "task": a.task, "mode": a.mode, "step": STEPS[a.mode][0],
            "budget_passes": a.budget, "plugin": plugin, "opened": now(), "closed": None,
            "abandoned": False, "gates": [], "word_limits": limits, "passes": [], "decisions": []}
@@ -146,7 +143,7 @@ def status_text(run: dict) -> str:
     passing = sum(g["status"] == "pass" for g in run["gates"])
     verdict = run["passes"][-1]["verdict"] if run["passes"] else "none"
     owner = [(i, d) for i, d in enumerate(run["decisions"]) if d["kind"] == "owner" and d["open"]]
-    lines = [f"Run {run['id']} ({run['mode']}): {run['task']}",
+    lines = [f"An open skill-workshop run: {run['id']} ({run['mode']}): {run['task']}",
              f"Step: {run['step'] or 'all steps done'}",
              f"Budget: {len(run['passes'])}/{run['budget_passes']} passes used",
              f"Gates: {passing}/{len(run['gates'])} passing",
@@ -157,12 +154,16 @@ def status_text(run: dict) -> str:
 
 
 def cmd_status(runs: Runs, a: argparse.Namespace) -> None:
-    if a.active and not runs.active_id():
+    if a.hook and not runs.active_id():
         return
     run = runs.active()
     text = status_text(run)
     (runs.base / run["id"] / "STATUS.md").write_text(text, encoding="utf-8")
-    sys.stdout.write(text)
+    if a.hook:
+        # Plain stdout from a SessionStart hook never reaches the model on resume.
+        emit({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}})
+    else:
+        sys.stdout.write(text)
 
 
 def cmd_next(runs: Runs, a: argparse.Namespace) -> None:
@@ -263,11 +264,11 @@ def cmd_record_pass(runs: Runs, a: argparse.Namespace) -> None:
            "docs_words": sum(words.values()), "script_lines": lines,
            "over_limit": sorted(p for p, limit in limits.items() if words[p] > limit)}
     history = run["passes"] + [row]
-    if len(history) == 1:
-        row["verdict"] = "first"
-    elif row["over_limit"] or (len(history) >= 3 and not improved(history[-2], history[-3])
-                               and not improved(history[-1], history[-3])):
+    if row["over_limit"] or (len(history) >= 3 and not improved(history[-2], history[-3])
+                             and not improved(history[-1], history[-3])):
         row["verdict"] = "stalled"
+    elif len(history) == 1:
+        row["verdict"] = "first"
     else:
         row["verdict"] = "improved"
     run["passes"].append(row)
@@ -345,7 +346,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--mode", required=True, choices=sorted(STEPS))
     s.add_argument("--budget", type=int, default=DEFAULT_BUDGET)
     s.add_argument("--plugin")
-    add("status", cmd_status).add_argument("--active", action="store_true")
+    add("status", cmd_status).add_argument("--hook", action="store_true")
     add("next", cmd_next)
     add("advance", cmd_advance)
     add("goto", cmd_goto).add_argument("step")

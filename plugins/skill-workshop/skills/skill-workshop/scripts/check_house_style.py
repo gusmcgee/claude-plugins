@@ -117,8 +117,9 @@ def check_readme_sections(root: Path, plugin: Path, manifest: dict) -> list[str]
 
 
 def check_evals(root: Path, plugin: Path, manifest: dict) -> list[str]:
-    if not any((plugin / "evals").glob("*/prompt.md")):
-        return ["no evals/<case>/prompt.md"]
+    evals = plugin / "evals"
+    if not any(evals.glob("*/prompt.md")) and not any(evals.glob("*/case.yaml")):
+        return ["no evals/<case>/ with prompt.md or case.yaml"]
     return []
 
 

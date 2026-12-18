@@ -170,6 +170,11 @@ class HouseStyleTest(unittest.TestCase):
         (self.root / "plugins/demo/evals/basic/prompt.md").unlink()
         self.assert_fails("evals")
 
+    def test_evals_case_yaml_counts(self) -> None:
+        (self.root / "plugins/demo/evals/basic/prompt.md").unlink()
+        self.write("plugins/demo/evals/basic/case.yaml", 'schema_version: "1.0"\n')
+        self.assertEqual(self.run_check()[0], 0)
+
     def test_pyright_include_inside_plugin(self) -> None:
         self.write("pyrightconfig.json", json.dumps({"include": ["plugins/demo/tests"]}))
         self.assertEqual(self.run_check()[0], 0)

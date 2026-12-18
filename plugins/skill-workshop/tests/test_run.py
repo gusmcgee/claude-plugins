@@ -120,6 +120,15 @@ class InitTests(Base):
             "plugins/p/skills/p/references/loop.md": 800,
         })
 
+    def test_plugin_limits_never_below_current_size(self) -> None:
+        self.write("plugins/p/skills/p/SKILL.md", "w " * 1200)
+        self.write("plugins/p/skills/p/references/big.md", "w " * 900)
+        self.init("improve", "--plugin", "plugins/p")
+        self.assertEqual(self.run_json()["word_limits"], {
+            "plugins/p/skills/p/SKILL.md": 1200,
+            "plugins/p/skills/p/references/big.md": 900,
+        })
+
 
 class RootTests(Base):
     def test_project_dir_wins_over_cwd(self) -> None:
@@ -144,6 +153,14 @@ class RootTests(Base):
         self.assertTrue((self.root / ".dev-runs" / "ACTIVE").exists())
         self.assertFalse((wt / ".dev-runs").exists())
 
+    def test_project_dir_in_linked_worktree_uses_main_checkout(self) -> None:
+        wt = Path(self._tmp.name).resolve() / "wt"
+        git("worktree", "add", "-q", str(wt), cwd=self.root)
+        r = self.run_py("init", "demo", "--task", "x", "--mode", "fix", cwd=wt, project=wt)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((self.root / ".dev-runs" / "ACTIVE").exists())
+        self.assertFalse((wt / ".dev-runs").exists())
+
     def test_outside_git_without_project_dir_fails(self) -> None:
         bare = Path(self._tmp.name).resolve() / "plain"
         bare.mkdir()
@@ -152,8 +169,8 @@ class RootTests(Base):
 
 
 class StatusTests(Base):
-    def test_active_with_no_run_prints_nothing(self) -> None:
-        r = self.run_py("status", "--active")
+    def test_hook_with_no_run_prints_nothing(self) -> None:
+        r = self.run_py("status", "--hook")
         self.assertEqual((r.returncode, r.stdout), (0, ""))
 
     def test_status_without_run_fails(self) -> None:
@@ -166,18 +183,29 @@ class StatusTests(Base):
         self.ok("gate", "tests", "pass", "--evidence", "12 ok")
         self.ok("decide", "Ship it?", "--owner")
         self.record()
-        r = self.run_py("status", "--active")
+        r = self.run_py("status")
         self.assertEqual(r.returncode, 0)
         text = r.stdout
-        for part in (rid, "new", "plan", "1/5", "1/2", "first", "Ship it?",
-                     "Resuming? Read skill-workshop's SKILL.md, then run.py next."):
+        self.assertTrue(text.startswith(f"An open skill-workshop run: {rid}"), text)
+        for part in ("new", "plan", "1/5", "1/2", "first", "Ship it?",
+                     "If the owner asks to continue it, read skill-workshop's SKILL.md, then "
+                     "run.py next."):
             self.assertIn(part, text)
+        self.assertNotIn("Resuming?", text)
         self.assertEqual((self.root / ".dev-runs" / rid / "STATUS.md").read_text(), text)
 
-    def test_status_after_close_with_active_prints_nothing(self) -> None:
+    def test_hook_wraps_status_as_additional_context(self) -> None:
+        self.init()
+        text = self.run_py("status").stdout
+        r = self.run_py("status", "--hook")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), {"hookSpecificOutput": {
+            "hookEventName": "SessionStart", "additionalContext": text}})
+
+    def test_hook_after_close_prints_nothing(self) -> None:
         self.init()
         self.ok("close")
-        r = self.run_py("status", "--active")
+        r = self.run_py("status", "--hook")
         self.assertEqual((r.returncode, r.stdout), (0, ""))
 
 
@@ -303,8 +331,7 @@ class RecordPassTests(Base):
         self.init()
         self.ok("limit", "doc.md", "3")
         first = self.record(blocker=3)
-        self.assertEqual(first["over_limit"], ["doc.md"])
-        self.assertEqual(first["verdict"], "first")
+        self.assertEqual((first["over_limit"], first["verdict"]), (["doc.md"], "stalled"))
         row = self.record(blocker=0)
         self.assertEqual((row["over_limit"], row["verdict"]), (["doc.md"], "stalled"))
         self.ok("limit", "doc.md", "4")
@@ -390,11 +417,11 @@ class HooksTests(unittest.TestCase):
     def test_hooks_json(self) -> None:
         hooks = json.loads((RUN.parents[3] / "hooks" / "hooks.json").read_text())
         entry = hooks["hooks"]["SessionStart"][0]
-        self.assertEqual(entry["matcher"], "startup|resume|compact")
+        self.assertEqual(entry["matcher"], "startup|resume|clear|compact")
         self.assertEqual(entry["hooks"], [{
             "type": "command", "command": "python3",
             "args": ["${CLAUDE_PLUGIN_ROOT}/skills/skill-workshop/scripts/run.py", "status",
-                     "--active"]}])
+                     "--hook"]}])
 
 
 if __name__ == "__main__":
