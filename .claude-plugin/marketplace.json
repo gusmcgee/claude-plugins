@@ -5,6 +5,9 @@
   "owner": {
     "name": "Gus McGee"
   },
+  "allowCrossMarketplaceDependenciesOn": [
+    "claude-plugins-official"
+  ],
   "plugins": [
     {
       "name": "knowledge-base",
@@ -25,6 +28,16 @@
       "source": "./plugins/gooder-writing",
       "category": "productivity",
       "homepage": "https://github.com/gusmcgee/claude-plugins/tree/main/plugins/gooder-writing"
+    },
+    {
+      "name": "skill-workshop",
+      "description": "Runs the development loop for this marketplace's skill plugins: plan, build, review and test, from a quick fix to a whole new plugin.",
+      "author": {
+        "name": "Gus McGee"
+      },
+      "source": "./plugins/skill-workshop",
+      "category": "development",
+      "homepage": "https://github.com/gusmcgee/claude-plugins/tree/main/plugins/skill-workshop"
     }
   ]
 }

@@ -24,6 +24,8 @@ You can also browse for them in `/plugin`.
   base for any body of material.
 - [gooder-writing](plugins/gooder-writing) - Drafts and edits in your own voice, checks each draft
   with a blind judge, and learns from what you send.
+- [skill-workshop](plugins/skill-workshop) - Runs the development loop for this marketplace's skill
+  plugins: plan, build, review and test, from a quick fix to a whole new plugin.
 
 ## License
 
