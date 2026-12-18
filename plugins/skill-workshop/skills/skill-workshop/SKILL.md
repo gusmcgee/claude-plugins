@@ -37,7 +37,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/run.py" init <slug> --task "<one line>" --m
 Use `--mode improve` or `--mode new` as needed, and `--budget N` for passes. `--plugin` may name a
 folder that doesn't exist yet. This creates `.dev-runs/<date>-<slug>/run.json` at the repo root
 and marks it active. When the edits happen in another checkout, like a worktree, add `--work
-<path>` (or run `work <path>` later) so gates, word counts and diffs measure it. Only one run is
+<path>` (or run `work <path>` later) so gates and diffs measure it. Only one run is
 open at a time; `park` sets it aside. A quick fix asked for meanwhile is a plain edit, without
 run.py.
 
@@ -65,11 +65,11 @@ they happen.
 | `gate run [<id>]` | Runs one stored command, or all, and records results |
 | `gate <id> pass\|fail --evidence "<text>"` | A gate without a command, like an owner check |
 | `verify` | Re-runs every command gate, at Done and ship |
-| `limit <path> <words>` | Setting a file's word limit |
+
 | `decide "<text>" --provisional` | A call you made yourself |
 | `decide "<text>" --owner` | A call only the owner can make; queues an owner item |
 | `decide --resolve <n> [answer]` | The owner answered item n |
-| `record-pass [--eval-json <file>]` | End of each pass, after committing: reruns the command gates, measures words, changed files and evals, prints flags and a verdict |
+| `record-pass [--eval-json <file>]` | End of each pass, after committing |
 | `budget <n>` | The owner changed the budget in passes |
 | `park` / `resume <id>` | Setting the open run aside / reopening one |
 | `advance` / `goto <step>` | A step is finished / another pass after `stop`, or back to `plan` |
@@ -87,11 +87,11 @@ budget, using the owner's data they didn't clear, destructive actions, or anythi
 pushing to main. Queue one with `decide --owner`, notify the owner once when the first is queued,
 and keep working on anything it doesn't block.
 
-## Word limits
+## Writing lean
 
-Word counts are a signal of the LEAN tendencies (briefs.md), which apply to your own writing as much
-as to reviewers', not a target. `init --plugin` sets each SKILL.md to 1,000 words and each reference
-to 800, or its current size if larger; set others with `limit`.
+The LEAN block in briefs.md names the tendencies that produce statements nobody needs. It applies to
+your own writing as much as to reviewers'. Judge text by what it says; word counts are a very
+imperfect signal, and nothing here has a word limit.
 
 ## References
 

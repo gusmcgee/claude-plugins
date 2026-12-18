@@ -20,7 +20,7 @@ fire and can hang the run. Remove any worktree a `claude -p --worktree` run leav
    the default is public or made-up data), and the exit gates. Add each gate with `gate add`, with
    `--cmd` wherever a command proves it. Gates cover the cheap checks in `implement`, as command
    gates `tests`, `types`, `style` and `validate`, the tests to add, cold-run cases with answer
-   keys, the docs touched, word limits per file (`limit`), and the budget in passes.
+   keys, the docs touched, and the budget in passes.
 3. In new mode the plan is the plugin's `DESIGN.md`, reviewed with the new-mode lenses until a
    round finds only wording.
 4. Before touchpoint 1, spike any Claude Code behavior the plan leans on with headless runs in a
@@ -32,7 +32,7 @@ fire and can hang the run. Remove any worktree a `claude -p --worktree` run leav
 
 ## touchpoint-1
 
-Send one plain message of about 400 words, with a concrete example of what the person using the
+Send one plain message, with a concrete example of what the person using the
 plugin will see. Ask only calls that are hard to reverse, depend on taste, or need consent. Every
 other call gets one line, "I'll do X unless you say otherwise", and goes in the report.
 
@@ -130,8 +130,7 @@ env -u ANTHROPIC_API_KEY claude plugin eval plugins/<name> --case <glob> --ablat
 
 Unsetting `ANTHROPIC_API_KEY` keeps runs on the subscription. Raise each case's `max_turns` and
 `timeout_seconds` past the defaults (10 turns, 300 seconds). Pass the `--json` file to
-`record-pass --eval-json`. Keep the same cases from pass to pass: the eval flags compare passes
-only when the case set matches. A plugin with `dependencies` won't load in the sandbox unless each
+`record-pass --eval-json`. Keep the same cases from pass to pass. A plugin with `dependencies` won't load in the sandbox unless each
 one is copied into the case's gitignored `.deps/` folder and listed in its `plugins` field
 (`["../..", ".deps/<name>"]`); links outside the plugin folder are refused. Copy it from
 `~/.claude/plugins/marketplaces/<marketplace>/plugins/<name>` before the first run in a clone.
@@ -144,20 +143,17 @@ only if a plan decision breaks, and then only that decision goes to the owner.
 
 ## stop
 
-Commit in the work checkout, then run `record-pass --eval-json <file>`. It reruns the command
-gates, measures words, changed files and the eval's pass rate, turns, cost and duration, and
-prints `flags` and a verdict. Progress means a command gate newly passing, or a better eval rate;
-manual gates and gates added this pass don't count.
+Commit in the work checkout, then run `record-pass --eval-json <file>` and act on its verdict and
+flags:
 
 - **first or improved:** if not Done, start the next pass with `goto review`.
-- **uncommitted:** you skipped the commit; those changes count toward the next pass. Commit now.
-- **no_gate_progress** alone: carry on. A second pass without progress comes back `stalled`.
-- **A growth, churn, eval or cost flag,** or every third pass: run the assessor (briefs.md) and
+- **uncommitted:** commit now; those changes count toward the next pass.
+- **no_gate_progress** alone: carry on.
+- **A churn, eval or cost flag,** or every third pass: run the assessor (briefs.md) and
   act on what it finds.
-- **over_limit:** a signal, not a verdict. The assessor decides whether the added words carry
-  something needed; if so, raise the limit with `limit` and log why with `decide --provisional`.
-- **stalled** (two passes with no gate or eval progress): run the
-  assessor and the critics, and log the change of approach with `decide --provisional`.
+
+- **stalled** (two passes with no gate or eval progress): run the assessor and the critics, and
+  log the change of approach with `decide --provisional`.
 - **Escalate** with `decide --owner` if the new approach stalls too. When the budget runs out,
   start no new pass; queue an owner item.
 - **Done:** `run.py verify` passes and the last review, with the full lenses, found only wording.
@@ -171,8 +167,8 @@ manual gates and gates added this pass don't count.
    and one cold run.
 2. Run the critics once more.
 3. Bump `version` in plugin.json if installed behavior changed, as CLAUDE.md says.
-4. Run `run.py verify`, mark the manual gates with their evidence, then `run.py close`, which
-   refuses while any gate isn't passing.
+4. Mark the manual gates with their evidence, then `run.py close`, which reruns the command gates
+   and refuses while any gate isn't passing.
 5. Run the privacy audit (briefs.md) when it applies.
 6. Merge the run's branches into `main` and push.
 

@@ -53,7 +53,7 @@ disagree, delete one.
 ```
 A list, most severe first. Each item: severity; location (file:line); what's wrong, with evidence
 (file:line, doc URL or command output); a fix in one or two sentences. End with one line: your
-verdict on your lens. Under 900 words.
+verdict on your lens.
 ```
 
 ## Plan reviewer
@@ -69,7 +69,7 @@ task: the owner's request as they gave it. "Ignore the plan's framing, but not i
 decisions. From your vantage point, name the 1-3 decisions most likely to be wrong, most likely
 first. For each: the decision, what you'd build instead, what it costs, what it buys, a cheap test
 that would settle it, and whether it's wrong-design (the plugin or the run should change shape).
-Under 700 words, as your reply." Save each reply in the run folder as `critic-<vantage point>.md`.
+Reply with the list." Save each reply in the run folder as `critic-<vantage point>.md`.
 
 - **The vehicle:** is each part carried by the right thing: skill text, script, workflow or hook?
 - **The product:** does it do the job for the person using it, in real use?
