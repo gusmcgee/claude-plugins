@@ -6,32 +6,27 @@ license: MIT
 
 # skill-workshop
 
-You run the development loop for the plugins in this repo. The hard rules live in the repo's
-`.claude/CLAUDE.md`, which every session loads; this skill holds the procedure and the judgment
-calls. It works alongside skill-creator, which this plugin depends on: load whichever copy is
-available (`skill-creator:skill-creator` or `anthropic-skills:skill-creator`) whenever you write a
-SKILL.md, references or eval cases.
+You run the development loop for the plugins in this repo; the hard rules are in its
+`.claude/CLAUDE.md`. Load skill-creator (`skill-creator:skill-creator` or
+`anthropic-skills:skill-creator`, whichever is available) whenever you write a SKILL.md,
+references or eval cases.
 
 The scripts are in `${CLAUDE_SKILL_DIR}/scripts/`. `run.py` below and in the references means
 `python3 "${CLAUDE_SKILL_DIR}/scripts/run.py"`; `check_house_style.py` is run the same way.
 
-The owner's time is the scarce part. Ask for everything at once at the start, decide the rest
-yourself and log it, and keep enough state on disk for any fresh session to pick the run up.
+The owner's time is the scarce part: ask only what needs them, at the start, and decide the rest
+yourself. run.json, not the conversation, is the run's memory, so record gates, decisions and
+passes when they happen.
 
 ## Pick a mode
 
-| Mode | Use it for |
-|---|---|
-| `fix` | A bug or small change with a clear expected result |
-| `improve` | Making an existing skill better, or converting one to house style |
-| `new` | A plugin built from scratch |
-
-- **fix:** reproduce, write a failing test, fix, one review of code and docs, and bump the version
-  only if installed behavior changed. No touchpoints. Pick it when you can write the failing test
-  before you start.
-- **improve:** three fixed review lenses each round (docs against scripts, docs against docs, a
-  cold run), messy cold runs, then a capstone test.
-- **new:** a design doc reviewed until clean, then spikes, contracts and parallel builders.
+- **fix**, for a bug or small change you can write a failing test for before you start: reproduce,
+  test, fix, one diff review. No touchpoints.
+- **improve**, for making an existing skill better or converting one to house style: a walking
+  skeleton, then passes of review and cold runs. A run that builds a new copy of a plugin also
+  follows new-plugin.md.
+- **new**, for a plugin built from scratch: a design doc reviewed until clean, then spikes, a
+  walking skeleton, contracts and parallel builders.
 
 ## Start a run
 
@@ -39,77 +34,83 @@ yourself and log it, and keep enough state on disk for any fresh session to pick
 python3 "${CLAUDE_SKILL_DIR}/scripts/run.py" init <slug> --task "<one line>" --mode fix --plugin plugins/<name>
 ```
 
-Use `--mode improve` or `--mode new` as needed, and `--budget N` for passes. This creates
-`.dev-runs/<date>-<slug>/run.json` at the repo root and names it in `.dev-runs/ACTIVE`. Only one
-run is open at a time. A quick fix asked for while another run is open is a plain edit
-under CLAUDE.md's rules, without run.py.
+Use `--mode improve` or `--mode new` as needed, and `--budget N` for passes (a pass is one round of
+review and test, closed by `record-pass`). `--plugin` may name a folder that doesn't exist yet. The
+run folder is `.dev-runs/<date>-<slug>/` at the repo root. When the edits happen in another
+checkout, like a worktree, add `--work <path>` (or run `work <path>` later) so gates and diffs
+measure it. A quick fix asked for while a run is open is a plain edit, without run.py.
 
-Then run `next` and read the section it names.
+Then `run.py next` prints the current step and what to do in it.
 
 ## Resume a run
 
-When a session starts with a run open, the plugin's hook shows its status. Resume only when the
-owner asks ("continue the run"):
+Resume only when the owner asks ("continue the run"): `run.py status` (or `resume <id>` for a
+parked run), then `run.py next`. Do the step it prints, then `advance` and `next` again.
 
-1. `run.py status` for where things stand.
-2. `run.py next` prints the current step, like
-   `{"step": "review", "read": "references/loop.md#review"}`.
-3. Read that section of `${CLAUDE_SKILL_DIR}/references/loop.md` and do it. When the step is
-   finished, run `advance`, then `next` again.
-
-run.json is the run's memory, not the conversation. Compaction and usage limits drop what you
-read, so record gates, decisions and passes when they happen, not at the end.
+If skill-workshop changed after the run's `plan.md` was written (`git log`), `goto plan` and
+re-plan.
 
 ## Record as you go
 
-Every `run.py` command prints one JSON line (`status` prints text).
-
 | Command | When |
 |---|---|
-| `gate add <id> "<text>"` | Planning an exit gate |
-| `gate <id> pass\|fail --evidence "<text>"` | A gate's check ran; paste what proves it |
-| `limit <path> <words>` | Setting a file's word limit |
+| `gate add <id> "<text>" [--cmd "<shell>"]` | Planning an exit gate; add a command wherever one proves it. On an existing id it updates the text and command |
+| `gate run [<id>]` | Runs one stored command, or all, and records results |
+| `gate <id> pass\|fail --evidence "<text>"` | A gate without a command, like an owner check |
+| `gate drop <id> --why "<text>"` | A gate the plan no longer needs; logged as a decision |
+| `verify` | Re-runs every command gate, at Done and ship |
 | `decide "<text>" --provisional` | A call you made yourself |
-| `decide "<text>" --owner` | A call only the owner can make; it queues an owner item |
-| `decide --resolve <index>` | The owner answered an item |
-| `record-pass --blocker N --major N --minor N [--eval-pass-rate F] [--cold-run-failures N]` | End of each pass |
-| `advance` | A step is finished |
-| `goto review` | Start another pass after `stop` |
-| `report` / `close` | End of the run |
+| `decide "<text>" --owner` | A call only the owner can make; queues an owner item |
+| `decide --resolve <n> [answer]` | The owner answered item n |
+| `record-pass [--eval-json <file>] [--findings <n>]` | End of each pass, after committing |
+| `budget <n>` | The owner changed the budget in passes |
+| `park` / `resume <id>` | Setting the open run aside / reopening one |
+| `advance` / `goto <step>` | A step is finished / another pass after `stop`, or back to `plan` |
+| `close [--abandon]` | End of the run |
+| `report [<id>]` | Writes the run's `REPORT.md` |
 
 ## The two touchpoints
 
-In improve and new mode the owner sees the run twice:
-
-1. **Touchpoint 1**, after planning: one plain message that asks for everything foreseeable, so
-   the run never idles waiting on a question that could have been asked up front.
-2. **Touchpoint 2**, at the end: the report, leading with what needs the owner.
-
-Fix mode has neither. It ends with a short report.
+In improve and new mode the owner sees the run twice: touchpoint 1 after planning and touchpoint
+2, the final report. Fix mode ends with a short report.
 
 Between them, decide and log with `decide --provisional`. Only these become owner items: a
-settled decision changing, loosening a gate, cost past the budget, using the owner's data they
-didn't clear, destructive actions, or anything public beyond pushing to main. Queue one with `decide --owner`, notify the owner
-once when the first is queued (with whatever notification the session's instructions provide),
+settled decision changing, a critic's wrong-design finding, loosening a gate, cost past the
+budget, using the owner's data they didn't clear, destructive actions, or anything public beyond
+pushing to main. Queue one with `decide --owner`, notify the owner once when the first is queued,
 and keep working on anything it doesn't block.
 
-## Subagents
+## Headless runs
 
-Every reviewer, verifier, assessor and audit gets its brief from `briefs.md`. Reviewers are blind:
-they get the files and the brief, never your reasoning, so they catch what you can't see. Use new
-reviewers each round.
+`claude -p --model sonnet --setting-sources project,local --output-format stream-json --verbose
+"<prompt>" < /dev/null`. Without `--setting-sources`, the owner's own hooks fire and can hang the
+run. Remove any worktree a `claude -p --worktree` run leaves behind.
 
-## Word limits
+## Working in parallel
 
-`init --plugin` sets each SKILL.md to 1,000 words and each reference to 800, or its current size if
-larger; set others with `limit`. A fix that adds more than two sentences has to earn them.
+Run independent work as background subagents at the same time, not one after another: review
+lenses, critics, cold runs, research, builders on separate areas, and drafting the next step's
+input while a slow check like an eval runs. Keep one writer per file; parallel edits go in separate
+worktrees and get merged. A subagent starts cold, so its brief gives absolute paths, the run folder
+and what to return; it writes details to the run folder and replies briefly, which keeps your
+context for verifying, merging and deciding. Do the work yourself when it's small, sequential, or
+needs context only you hold.
+
+## Writing lean
+
+The LEAN block in briefs.md applies to your own writing as much as to the agents'. Judge text by
+what it says; word counts are a very imperfect signal.
 
 ## References
 
-| Path | Load |
+Print a reference with `run.py ref <file>[#<heading>]`, since a session or subagent may not be
+allowed to read the plugin's files. Give subagents that command too.
+
+| File | Load |
 |---|---|
-| `${CLAUDE_SKILL_DIR}/references/loop.md` | The current step's section, each time a step starts |
-| `${CLAUDE_SKILL_DIR}/references/briefs.md` | Before starting any reviewer, verifier, assessor or audit |
-| `${CLAUDE_SKILL_DIR}/references/house-style.md` | Writing or reviewing a plugin's scripts, SKILL.md or layout |
-| `${CLAUDE_SKILL_DIR}/references/docs.md` | A README or diagram changes |
-| `${CLAUDE_SKILL_DIR}/references/new-plugin.md` | Adding a plugin to the repo and marketplace |
+| `loop.md` | `run.py next` prints the current step's section |
+| `briefs.md` | Before starting any reviewer, critic, verifier, assessor or audit (new agents each round) |
+| `review-workflow.md` | Planning an improve or new run whose review rounds fan out wide |
+| `house-style.md` | Writing or reviewing a plugin's scripts, SKILL.md or layout |
+| `docs.md` | A README or diagram changes |
+| `new-plugin.md` | Adding a plugin to the repo and marketplace |

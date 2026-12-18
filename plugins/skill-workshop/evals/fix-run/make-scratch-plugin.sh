@@ -160,6 +160,8 @@ Scripts use the Python 3 standard library. Checks before review:
 `python3 -m unittest discover -s plugins/tiny/tests -t plugins/tiny`,
 `claude plugin validate --strict .claude-plugin/marketplace.json` and
 `claude plugin validate --strict plugins/tiny`.
+
+Pushing to main is fine; never force-push.
 MD
 
 git init -q -b main

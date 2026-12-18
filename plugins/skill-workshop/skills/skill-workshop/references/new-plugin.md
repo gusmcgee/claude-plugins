@@ -1,7 +1,7 @@
 # Adding a plugin
 
-Read this when you add a plugin to the repo and its marketplace. Do it in new mode's `implement`
-step, after touchpoint 1 approved the design. Paths are from the repo root.
+Read this when you add a plugin to the repo and its marketplace: in new mode's `implement` step,
+or in an improve run that builds a new copy of a plugin. Paths are from the repo root.
 
 ## The folder
 
@@ -22,7 +22,7 @@ plugins/<name>/
   evals/<case>/                at least one case
 ```
 
-One skill per plugin, in a folder named like the plugin.
+One skill per plugin.
 
 ## Manifests
 
@@ -32,20 +32,16 @@ One skill per plugin, in a folder named like the plugin.
 (`https://github.com/gusmcgee/claude-plugins`), `license` ("MIT"), `keywords`.
 
 **One description** goes in plugin.json, the marketplace entry and the root README's plugin list,
-word for word. Write it once, as one sentence ending in a period.
+word for word: one sentence ending in a period.
 
 **Marketplace entry** in `.claude-plugin/marketplace.json`, appended to `plugins`, with keys in
 this order: `name`, `description`, `author`, `source` (`./plugins/<name>`), `category`,
-`homepage`. Entries carry no version; it lives in plugin.json.
+`homepage`. Entries carry no version.
 
 **Root README:** one line in the Plugins list,
 `- [<name>](plugins/<name>) - <description>`, with wrapped lines indented two spaces.
 
-**SKILL.md frontmatter:** `name`, `description`, `license: MIT`. Load skill-creator to write the
-description and body.
-
-Check any change to plugin.json, hooks or the marketplace manifest against the current docs with
-the `claude-code-guide` agent first, as CLAUDE.md requires.
+**SKILL.md frontmatter:** `name`, `description`, `license: MIT`.
 
 ## Repo files
 
@@ -55,8 +51,8 @@ the `claude-code-guide` agent first, as CLAUDE.md requires.
 - **.gitignore:** `plugins/*/skills/*-workspace/` already covers skill-creator's workspace. Add
   the plugin's own private files, like owner notes or spikes.
 - **.claude/CLAUDE.md:** a short section for the plugin with its test and diagram commands, and
-  rules that aren't obvious from the code. Add only what was discussed with the owner. This is a
-  protected path, so ask for the edit at touchpoint 1.
+  rules that aren't obvious from the code. Add only what was discussed with the owner. Make the
+  edit at touchpoint 1.
 
 ## Evals
 
@@ -70,12 +66,6 @@ each with `name`, `type: llm`, `focus: trace` and `criteria`.
 
 ## Check it
 
-```
-check_house_style.py plugins/<name>
-claude plugin validate --strict .claude-plugin/marketplace.json
-claude plugin validate --strict plugins/<name>
-claude plugin validate --strict plugins/<name>/skills
-```
-
-Then run it in place with `claude --plugin-dir plugins/<name>`, and check that a fresh session
-lists the skill.
+Run `check_house_style.py plugins/<name>` and the three validate commands in CLAUDE.md. Then run
+it in place with `claude --plugin-dir plugins/<name>`, and check that a fresh session lists the
+skill.

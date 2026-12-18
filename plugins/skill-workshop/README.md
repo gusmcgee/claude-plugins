@@ -1,9 +1,9 @@
 # skill-workshop
 
 A Claude Code plugin that runs the development loop for the skill plugins in this repo. It plans
-the work with exit gates, builds tests first, sends blind reviewers over the result, tests it with
-cold runs, and stops when the gates pass and a review finds only wording. You see it twice: once to
-approve the plan, and once for the final report.
+the work with exit gates that run as commands, gets a walking skeleton running early, builds tests
+first, sends blind reviewers and critics over the result, tests it with cold runs, and stops when
+the gates pass and a review finds only wording.
 
 It's built for working on this monorepo, not as a general plugin. It depends on Anthropic's
 skill-creator plugin, which gets installed with it.
@@ -13,6 +13,7 @@ skill-creator plugin, which gets installed with it.
 From the repo root, once per clone:
 
 ```text
+claude plugin marketplace add ./ --scope local
 claude plugin install skill-workshop@gusmcgee --scope project
 ```
 
@@ -35,10 +36,11 @@ ignores, so "continue the run" picks it up in a fresh session.
 
 - `skills/skill-workshop/SKILL.md` is the skill: the modes, how to start and resume a run, and
   when to load each reference.
-- `skills/skill-workshop/references/` holds the loop step by step, the briefs for every reviewer
-  and auditor, the house style's judgment calls, the docs pipeline and how to add a plugin.
-- `skills/skill-workshop/scripts/run.py` keeps the run's state; `check_house_style.py` checks the
-  mechanical house-style rules.
+- `skills/skill-workshop/references/` holds the loop step by step, the briefs for every reviewer,
+  critic and auditor, how to write a run's review workflow, the house style's judgment calls, the
+  docs pipeline and how to add a plugin.
+- `skills/skill-workshop/scripts/run.py` keeps the run's state, runs its gates and measures each
+  pass; `check_house_style.py` checks the mechanical house-style rules.
 - `evals/` has a cold-run case for a fix-mode run.
 
 ## License
