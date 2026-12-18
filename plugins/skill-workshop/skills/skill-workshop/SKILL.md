@@ -41,14 +41,13 @@ and marks it active. When the edits happen in another checkout, like a worktree,
 open at a time; `park` sets it aside. A quick fix asked for meanwhile is a plain edit, without
 run.py.
 
-Then run `next` and read the section it names.
+Then run `next`, which prints the current step and what to do in it.
 
 ## Resume a run
 
 The plugin's hook shows an open run's status at session start. Resume only when the owner asks
-("continue the run"): `run.py status` (or `resume <id>` for a parked run), then `run.py next`, which
-prints the current step, like `{"step": "review", "read": "references/loop.md#review"}`. Do that
-section of `${CLAUDE_SKILL_DIR}/references/loop.md`, then `advance` and `next` again.
+("continue the run"): `run.py status` (or `resume <id>` for a parked run), then `run.py next`.
+Do the step it prints, then `advance` and `next` again.
 
 If skill-workshop changed after the run's `plan.md` was written (`git log`), `goto plan` and
 re-plan.
@@ -84,6 +83,16 @@ settled decision changing, a critic's wrong-design finding, loosening a gate, co
 budget, using the owner's data they didn't clear, destructive actions, or anything public beyond
 pushing to main. Queue one with `decide --owner`, notify the owner once when the first is queued,
 and keep working on anything it doesn't block.
+
+## Working in parallel
+
+Run independent work as background subagents at the same time, not one after another: review
+lenses, critics, cold runs, research, builders on separate areas, and drafting the next step's
+input while a slow check like an eval runs. Keep one writer per file; parallel edits go in separate
+worktrees and get merged. A subagent starts cold, so its brief gives absolute paths, the run folder
+and what to return; it writes details to the run folder and replies briefly, which keeps your
+context for verifying, merging and deciding. Do the work yourself when it's small, sequential, or
+needs context only you hold.
 
 ## Writing lean
 

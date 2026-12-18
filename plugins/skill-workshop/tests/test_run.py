@@ -52,6 +52,11 @@ class Base(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return json.loads(r.stdout)
 
+    def next_step(self) -> str | None:
+        r = self.run_py("next")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return json.loads(r.stdout.splitlines()[0])["step"]
+
     def write(self, rel: str, text: str) -> Path:
         p = self.root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -289,7 +294,11 @@ class StatusTests(Base):
 class StepTests(Base):
     def test_next_and_advance_through_fix(self) -> None:
         self.init("fix")
-        self.assertEqual(self.ok("next"), {"step": "reproduce", "read": "references/loop.md#reproduce"})
+        r = self.run_py("next")
+        first, _, section = r.stdout.partition("\n")
+        self.assertEqual(json.loads(first), {"step": "reproduce", "read": "references/loop.md#reproduce"})
+        self.assertIn("fails for that reason", section)
+        self.assertNotIn("## fix", section)
         seen = []
         while True:
             out = self.ok("advance")
@@ -305,9 +314,9 @@ class StepTests(Base):
         self.init("improve")
         for _ in range(5):
             self.ok("advance")
-        self.assertEqual(self.ok("next")["step"], "stop")
+        self.assertEqual(self.next_step(), "stop")
         self.assertEqual(self.ok("goto", "review"), {"step": "review", "read": "references/loop.md#review"})
-        self.assertEqual(self.ok("next")["step"], "review")
+        self.assertEqual(self.next_step(), "review")
         self.assertEqual(self.run_py("goto", "reproduce").returncode, 2)
 
     def test_new_mode_steps(self) -> None:
@@ -471,7 +480,7 @@ class BudgetAndParkTests(Base):
         rid = self.init()
         (self.root / ".dev-runs" / "ACTIVE").write_text("")
         self.ok("resume", rid)
-        self.assertEqual(self.ok("next")["step"], "reproduce")
+        self.assertEqual(self.next_step(), "reproduce")
 
     def test_resume_refuses_closed_or_unknown(self) -> None:
         rid = self.init()

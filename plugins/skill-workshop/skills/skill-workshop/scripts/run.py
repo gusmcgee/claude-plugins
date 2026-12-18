@@ -217,8 +217,19 @@ def cmd_status(runs: Runs, a: argparse.Namespace) -> None:
         sys.stdout.write(text)
 
 
+def step_section(step: str) -> str:
+    text = (Path(__file__).resolve().parent.parent / "references" / "loop.md").read_text(encoding="utf-8")
+    m = re.search(rf"^## {re.escape(step)}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return m.group(1).strip() if m else ""
+
+
 def cmd_next(runs: Runs, a: argparse.Namespace) -> None:
-    emit(step_out(runs.active()["step"]))
+    step = runs.active()["step"]
+    emit(step_out(step))
+    # Printed here because a sandboxed or prompting session may not be allowed to read the
+    # plugin's files from outside the project.
+    if step:
+        print("\n" + step_section(step))
 
 
 def cmd_advance(runs: Runs, a: argparse.Namespace) -> None:
