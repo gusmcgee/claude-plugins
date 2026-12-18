@@ -2,7 +2,8 @@
   "include": [
     "plugins/gooder-writing/skills/gooder-writing/scripts",
     "plugins/gooder-writing/tests",
-    "plugins/knowledge-base"
+    "plugins/knowledge-base",
+    "plugins/skill-workshop"
   ],
   "exclude": [
     "**/test-runs",
