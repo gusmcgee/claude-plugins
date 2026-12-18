@@ -32,7 +32,7 @@ call, mention or depend on any of them, or on any other skill.
 | `pyright-lsp` | Type errors as you edit. Needs `pyright-langserver`, which comes with `pyright` (`brew install pyright` or `npm install -g pyright`). |
 | `claude-code-guide` agent (built in) | Checking any claim about how Claude Code works against the current docs before building on it. |
 | `workflow-authoring` (built in when dynamic workflows are on) | Editing `.claude/workflows/design-review.js`. |
-| `gus-writing` (the owner's own, not shared) | Anything written as the owner: commit messages, READMEs, release notes. |
+| `gooder-writing` (the owner's install of this repo's plugin) | Anything written as the owner: commit messages, READMEs, release notes. |
 
 Skill evals go in the plugin's `evals/` folder in the `claude plugin eval` format, one folder per
 case. The `skill-creator` plugin's copy still says `evals/evals.json`; don't use that. If you
