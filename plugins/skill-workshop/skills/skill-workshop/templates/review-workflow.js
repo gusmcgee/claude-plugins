@@ -10,7 +10,8 @@ export const meta = {
 
 // Agents start in the repo root, so a relative run path keeps the owner's home folder out of the prompts.
 // The briefs stay in briefs.md and the moving parts in the run folder, so this script rarely changes.
-const RUN = (args && args.run) || '.dev-runs/{{RUN_ID}}'
+const RUN = args && args.run
+if (!RUN) throw new Error('pass args.run: the absolute path of the run folder')
 const PASS = (args && args.pass) || 1
 const BRIEFS = args && args.briefs
 if (!BRIEFS) throw new Error('pass args.briefs: the absolute path of skill-workshop references/briefs.md')

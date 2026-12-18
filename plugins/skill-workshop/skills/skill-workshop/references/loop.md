@@ -15,12 +15,13 @@ fire and can hang the run. Remove any worktree a `claude -p --worktree` run leav
    if it has them. In improve mode, also read how the skill is really used (its session
    transcripts under `~/.claude/projects/`, the folders it works in) if the owner has cleared
    that, else ask at touchpoint 1. Real requests become gates and eval cases.
-2. Write `plan.md` in the run folder: the owner's request as they gave it, what changes and why,
-   the files touched, the settled decisions, an owner-data line (which of their data is cleared;
-   the default is public or made-up data), and the exit gates. Add each gate with `gate add`, with
-   `--cmd` wherever a command proves it. Gates cover the cheap checks in `implement`, as command
-   gates `tests`, `types`, `style` and `validate`, the tests to add, cold-run cases with answer
-   keys, the docs touched, and the budget in passes.
+2. Write `plan.md` in the run folder: the owner's request as they gave it, what changes and why, the
+   files touched, the settled decisions, an owner-data line (which of their data is cleared; the
+   default is public or made-up data), and the exit gates. Add each gate with `gate add`, with
+   `--cmd` wherever a cheap command proves it. Cold-run cases stay manual gates, marked from the
+   eval's `--json` file: run.py reruns command gates often, and an eval costs model calls. Gates
+   cover the cheap checks in `implement`, as command gates `tests`, `types`, `style` and `validate`,
+   the tests to add, cold-run cases with answer keys, the docs touched, and the budget in passes.
 3. In new mode the plan is the plugin's `DESIGN.md`, reviewed with the new-mode lenses until a
    round finds only wording.
 4. Before touchpoint 1, spike any Claude Code behavior the plan leans on with headless runs in a
@@ -148,11 +149,10 @@ Commit in the work checkout, then run `record-pass --eval-json <file>` and act o
 flags:
 
 - **first or improved:** if not Done, start the next pass with `goto review`.
-- **uncommitted:** commit now; those changes count toward the next pass.
+- **uncommitted:** commit now.
 - **no_gate_progress** alone: carry on.
 - **A churn, eval or cost flag,** or every third pass: run the assessor (briefs.md) and
   act on what it finds.
-
 - **stalled** (two passes with no gate or eval progress): run the assessor and the critics, and
   log the change of approach with `decide --provisional`.
 - **Escalate** with `decide --owner` if the new approach stalls too. When the budget runs out,

@@ -46,10 +46,9 @@ Then run `next` and read the section it names.
 ## Resume a run
 
 The plugin's hook shows an open run's status at session start. Resume only when the owner asks
-("continue the run"): `run.py status` (with no active run, it lists the parked ones; `resume <id>`
-reopens one), then `run.py next`, which prints the current step, like
-`{"step": "review", "read": "references/loop.md#review"}`. Do that section of
-`${CLAUDE_SKILL_DIR}/references/loop.md`, then `advance` and `next` again.
+("continue the run"): `run.py status` (or `resume <id>` for a parked run), then `run.py next`, which
+prints the current step, like `{"step": "review", "read": "references/loop.md#review"}`. Do that
+section of `${CLAUDE_SKILL_DIR}/references/loop.md`, then `advance` and `next` again.
 
 If skill-workshop changed after the run's `plan.md` was written (`git log`), `goto plan` and
 re-plan.
@@ -65,7 +64,6 @@ they happen.
 | `gate run [<id>]` | Runs one stored command, or all, and records results |
 | `gate <id> pass\|fail --evidence "<text>"` | A gate without a command, like an owner check |
 | `verify` | Re-runs every command gate, at Done and ship |
-
 | `decide "<text>" --provisional` | A call you made yourself |
 | `decide "<text>" --owner` | A call only the owner can make; queues an owner item |
 | `decide --resolve <n> [answer]` | The owner answered item n |
@@ -73,8 +71,8 @@ they happen.
 | `budget <n>` | The owner changed the budget in passes |
 | `park` / `resume <id>` | Setting the open run aside / reopening one |
 | `advance` / `goto <step>` | A step is finished / another pass after `stop`, or back to `plan` |
-| `close [--abandon]` | End of the run; refuses while any gate, manual ones included, isn't passing |
-| `report [<id>]` | Writes `REPORT.md` for the named run, else the active one, else the last closed one |
+| `close [--abandon]` | End of the run |
+| `report [<id>]` | Writes the run's `REPORT.md` |
 
 ## The two touchpoints
 
@@ -91,7 +89,7 @@ and keep working on anything it doesn't block.
 
 The LEAN block in briefs.md names the tendencies that produce statements nobody needs. It applies to
 your own writing as much as to reviewers'. Judge text by what it says; word counts are a very
-imperfect signal, and nothing here has a word limit.
+imperfect signal.
 
 ## References
 
