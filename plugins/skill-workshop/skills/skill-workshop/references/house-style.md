@@ -1,19 +1,17 @@
 # House style: the judgment calls
 
 Read this when you write or review a plugin's scripts, SKILL.md or layout. The hard rules are in
-`.claude/CLAUDE.md`. The mechanical ones are checked by `check_house_style.py`, with each plugin's
-known exceptions in `house-style-exceptions.json` next to SKILL.md. Don't restate those here or in a plugin. This
-file covers what a script can't check.
+`.claude/CLAUDE.md`. `check_house_style.py` checks the mechanical ones, with each plugin's known
+exceptions in `house-style-exceptions.json` next to SKILL.md. Don't restate either in a plugin.
 
 ## Paths
 
 In SKILL.md, use `${CLAUDE_SKILL_DIR}`, in double quotes:
-`python3 "${CLAUDE_SKILL_DIR}/scripts/x.py"`. It's shorter than
-`${CLAUDE_PLUGIN_ROOT}/skills/<name>/`, and the quotes survive spaces in install paths. The
-variable is filled in only in SKILL.md, not in references read with Read, so SKILL.md names the
-scripts folder once and references just name the script. gooder-writing still uses
-`${CLAUDE_PLUGIN_ROOT}`. Before converting it, check with the `claude-code-guide` agent that
-`allowed-tools` patterns expand `${CLAUDE_SKILL_DIR}`.
+`python3 "${CLAUDE_SKILL_DIR}/scripts/x.py"`. The variable is filled in only in SKILL.md, not in
+references read with Read, so SKILL.md names the scripts folder once and references just name the
+script.
+gooder-writing still uses `${CLAUDE_PLUGIN_ROOT}`. Before converting it, check with the
+`claude-code-guide` agent that `allowed-tools` patterns expand `${CLAUDE_SKILL_DIR}`.
 
 Scripts copied into the person's own folder are exempt from the full-path rule. knowledge-base's
 `tools/` copies run as `python3 tools/kb_audit.py`, since they have to keep working without the
@@ -21,10 +19,9 @@ plugin.
 
 ## Script output
 
-A new script the model reads prints one JSON line on stdout that the model can parse, and errors
-to stderr. Exit 0 for ok, 1 for a handled failure, 2 for bad usage. Free text invites the model to
-guess. Plain text is fine for output a person reads, and for scripts copied into the person's
-folder.
+A new script the model reads prints one JSON line on stdout that the model can parse, and errors to
+stderr. Exit 0 for ok, 1 for a handled failure, 2 for bad usage. Plain text is fine for output a
+person reads, and for scripts copied into the person's folder.
 
 ## templates/ and assets/
 
@@ -45,15 +42,3 @@ or memory. A shipped skill holds only what any installer needs.
 Standard library by default, plus git and the `claude` CLI where needed. A plugin that needs more
 (pymupdf, say) settles three things at its touchpoint 1: where its runtime venv lives, how tests
 skip when the package is missing, and how pyright finds it.
-
-## Spec documents
-
-A plugin with several scripts or its own state keeps a `DESIGN.md` (what it does and why, settled
-decisions, layout) and a `docs/contracts.md` (every command's input and output and every shared
-file format). Builders work from contracts.md, and it changes in the same commit as the code. A
-single-script plugin doesn't need either.
-
-## Versions
-
-Bump `version` in plugin.json in any commit that changes what an installed plugin does.
-knowledge-base also bumps `metadata.version` in its SKILL.md, until it's converted.
