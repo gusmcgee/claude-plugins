@@ -129,11 +129,11 @@ env -u ANTHROPIC_API_KEY claude plugin eval plugins/<name> --case <glob> --ablat
 ```
 
 Unsetting `ANTHROPIC_API_KEY` keeps runs on the subscription. Raise each case's `max_turns` and
-`timeout_seconds` past the defaults (10 turns, 300 seconds). Pass the `--json` file to
-`record-pass --eval-json`. Keep the same cases from pass to pass. A plugin with `dependencies` won't load in the sandbox unless each
-one is copied into the case's gitignored `.deps/` folder and listed in its `plugins` field
-(`["../..", ".deps/<name>"]`); links outside the plugin folder are refused. Copy it from
-`~/.claude/plugins/marketplaces/<marketplace>/plugins/<name>` before the first run in a clone.
+`timeout_seconds` past the defaults (10 turns, 300 seconds). Pass the `--json` file to `record-pass
+--eval-json`. Keep the same cases from pass to pass. A plugin with `dependencies` won't load in the
+sandbox unless each one is copied into the case's gitignored `.deps/` folder and listed in its
+`plugins` field (`["../..", ".deps/<name>"]`); links outside the plugin folder are refused. Copy it
+from `~/.claude/plugins/marketplaces/<marketplace>/plugins/<name>` before the first run in a clone.
 
 **A new check or audit** runs on known-good fixtures first. Drop it if it flags them.
 
