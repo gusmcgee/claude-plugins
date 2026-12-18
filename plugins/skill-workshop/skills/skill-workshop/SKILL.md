@@ -72,6 +72,7 @@ All commands are `python3 "${CLAUDE_SKILL_DIR}/scripts/run.py" <command>` and pr
 | `decide --resolve <index>` | The owner answered an item |
 | `record-pass --blocker N --major N --minor N [--eval-pass-rate F] [--cold-run-failures N]` | End of each pass |
 | `advance` | A step is finished |
+| `goto review` | Start another pass after `stop` |
 | `report` / `close` | End of the run |
 
 ## The two touchpoints

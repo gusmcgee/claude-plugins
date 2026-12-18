@@ -146,7 +146,7 @@ only if a plan decision breaks, and then only that decision goes back to the own
 Run `record-pass` with the pass's confirmed findings, eval pass rate and cold-run failures. It
 prints a verdict. Then run `status` so `STATUS.md` stays current.
 
-- **improved:** if not Done, start the next pass with `review`.
+- **improved:** if not Done, start the next pass with `goto review`.
 - **stalled** (two passes with no improvement, or a file over its word limit), or every third pass:
   run the assessor (briefs.md). On a stall it changes the approach: simplify the thing that keeps
   getting patched, narrow a lens that can never come back clean, or cut text. Log the change with

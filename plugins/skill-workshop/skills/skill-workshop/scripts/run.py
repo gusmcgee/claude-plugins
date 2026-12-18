@@ -9,6 +9,7 @@ Usage:
   run.py status [--active]
   run.py next
   run.py advance
+  run.py goto <step>
   run.py gate add <id> "<text>"
   run.py gate <id> pass|fail --evidence "<text>"
   run.py limit <path> <words>
@@ -180,6 +181,15 @@ def cmd_advance(runs: Runs, a: argparse.Namespace) -> None:
     emit(step_out(run["step"]))
 
 
+def cmd_goto(runs: Runs, a: argparse.Namespace) -> None:
+    run = runs.active()
+    if a.step not in STEPS[run["mode"]]:
+        fail(f"{a.step} is not a step of {run['mode']} mode", 2)
+    run["step"] = a.step
+    runs.save(run)
+    emit(step_out(a.step))
+
+
 def cmd_gate(runs: Runs, a: argparse.Namespace) -> None:
     run = runs.active()
     gates = {g["id"]: g for g in run["gates"]}
@@ -338,6 +348,7 @@ def parser() -> argparse.ArgumentParser:
     add("status", cmd_status).add_argument("--active", action="store_true")
     add("next", cmd_next)
     add("advance", cmd_advance)
+    add("goto", cmd_goto).add_argument("step")
     s = add("gate", cmd_gate)
     s.add_argument("args", nargs="+")
     s.add_argument("--evidence")

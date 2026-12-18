@@ -196,6 +196,15 @@ class StepTests(Base):
         self.assertEqual(self.ok("next"), {"step": None})
         self.assertEqual(self.run_py("advance").returncode, 1)
 
+    def test_goto_moves_to_a_step_of_the_mode(self) -> None:
+        self.init("improve")
+        for _ in range(5):
+            self.ok("advance")
+        self.assertEqual(self.ok("next")["step"], "stop")
+        self.assertEqual(self.ok("goto", "review"), {"step": "review", "read": "references/loop.md#review"})
+        self.assertEqual(self.ok("next")["step"], "review")
+        self.assertEqual(self.run_py("goto", "reproduce").returncode, 2)
+
     def test_new_mode_steps(self) -> None:
         self.init("new")
         steps = ["plan"]
