@@ -166,6 +166,7 @@ class RootTests(Base):
         r = self.run_py("init", "demo", "--task", "x", "--mode", "fix", cwd=other)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue((self.root / ".dev-runs" / "ACTIVE").exists())
+        self.assertEqual(self.run_json()["work"], str(self.root))
 
     def test_git_toplevel_from_subdir(self) -> None:
         sub = self.root / "a" / "b"
@@ -201,17 +202,20 @@ class RootTests(Base):
             row = json.loads(r.stdout)
             self.assertEqual(row["docs_words"], 1500)
 
-    def test_work_defaults_to_the_main_checkout(self) -> None:
+    def test_work_defaults_to_the_session_checkout(self) -> None:
         self.write(DOC, "one two")
         self.commit()
         wt = self.worktree()
         (wt / DOC).write_text("one two three four", encoding="utf-8")
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "wt", cwd=wt)
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=wt, check=True,
+                              capture_output=True, text=True).stdout.strip()
         r = self.run_py("init", "demo", "--task", "x", "--mode", "fix", "--plugin", "plugins/p",
-                        cwd=wt, project=wt)
+                        cwd=wt / "plugins", project=self.root)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.run_json()["work"], str(self.root))
-        r = self.run_py("record-pass", cwd=wt, project=wt)
-        self.assertEqual(json.loads(r.stdout)["docs_words"], 2)
+        self.assertEqual(self.run_json()["work"], str(wt))
+        row = self.record()
+        self.assertEqual((row["docs_words"], row["commit"]), (4, head))
 
     def test_init_takes_a_work_checkout(self) -> None:
         wt = self.worktree()
@@ -294,6 +298,7 @@ class StatusTests(Base):
 class StepTests(Base):
     def test_next_and_advance_through_fix(self) -> None:
         self.init("fix")
+        self.ok("gate", "add", "g", "x")
         r = self.run_py("next")
         first, _, section = r.stdout.partition("\n")
         self.assertEqual(json.loads(first), {"step": "reproduce", "read": "references/loop.md#reproduce"})
@@ -312,6 +317,7 @@ class StepTests(Base):
 
     def test_goto_moves_to_a_step_of_the_mode(self) -> None:
         self.init("improve")
+        self.ok("gate", "add", "g", "x")
         for _ in range(5):
             self.ok("advance")
         self.assertEqual(self.next_step(), "stop")
@@ -321,6 +327,7 @@ class StepTests(Base):
 
     def test_new_mode_steps(self) -> None:
         self.init("new")
+        self.ok("gate", "add", "g", "x")
         steps = ["plan"]
         while True:
             step = self.ok("advance")["step"]
@@ -330,8 +337,32 @@ class StepTests(Base):
         self.assertEqual(steps, ["plan", "touchpoint-1", "spikes", "implement", "review", "test",
                                  "stop", "ship", "report"])
 
+    def test_leaving_the_first_step_needs_a_gate(self) -> None:
+        for mode, first in (("fix", "reproduce"), ("improve", "plan"), ("new", "plan")):
+            self.ok("init", mode, "--task", "x", "--mode", mode)
+            r = self.run_py("advance")
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("gate", r.stderr)
+            self.assertEqual(self.next_step(), first)
+            self.ok("gate", "add", "g", "x")
+            self.ok("advance")
+            self.ok("close", "--abandon")
+
     def test_commands_need_open_run(self) -> None:
         self.assertEqual(self.run_py("next").returncode, 1)
+
+    def test_ref_prints_a_reference_or_one_section(self) -> None:
+        loop = RUN.parent.parent / "references" / "loop.md"
+        r = self.run_py("ref", "loop.md")
+        self.assertEqual((r.returncode, r.stdout), (0, loop.read_text(encoding="utf-8")))
+        r = self.run_py("ref", "loop.md#REPRODUCE")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("fails for that reason", r.stdout)
+        self.assertNotIn("## fix", r.stdout)
+        r = self.run_py("ref", "loop.md#nope")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("reproduce", r.stderr)
+        self.assertEqual(self.run_py("ref", "nope.md").returncode, 2)
 
 
 class GateTests(Base):
@@ -353,6 +384,20 @@ class GateTests(Base):
                          [{"id": "g1", "text": "Unit tests pass", "status": "pass",
                            "evidence": "looked fine", "cmd": "true"}])
         self.assertEqual(self.ok("gate", "run", "g1")["gates"][0]["exit"], 0)
+
+    def test_drop_removes_the_gate_and_logs_why(self) -> None:
+        self.init()
+        self.ok("gate", "add", "limits", "Nothing over its word limit")
+        self.ok("gate", "add", "t", "Tests pass", "--cmd", "true")
+        self.assertEqual(self.run_py("gate", "drop", "limits").returncode, 2)
+        self.assertEqual(self.run_py("gate", "drop", "nope", "--why", "x").returncode, 2)
+        self.ok("gate", "drop", "limits", "--why", "contradicts the no-limits decision")
+        run = self.run_json()
+        self.assertEqual([g["id"] for g in run["gates"]], ["t"])
+        d = run["decisions"][-1]
+        self.assertEqual(d["kind"], "provisional")
+        self.assertIn("limits", d["text"])
+        self.assertIn("contradicts the no-limits decision", d["text"])
 
     def test_unknown_and_bad_input(self) -> None:
         self.init()
@@ -529,18 +574,17 @@ class RecordPassTests(Base):
         self.init()
         self.ok("gate", "add", "g", "x", "--cmd", "true")
         head = self.commit()
-        row = self.ok("record-pass", "--blocker", "1", "--major", "2", "--minor", "3",
-                      "--eval-pass-rate", "0.75", "--cold-run-failures", "4")
-        self.assertEqual(row["findings"], {"blocker": 1, "major": 2, "minor": 3})
-        self.assertEqual((row["passing"], row["eval_pass_rate"], row["cold_run_failures"]),
-                         (["g"], 0.75, 4))
+        row = self.ok("record-pass", "--findings", "2", "--cold-run-failures", "4",
+                      "--eval-json", self.eval_file("e.json", 1, 0.75))
+        self.assertEqual((row["blocking_findings"], row["passing"], row["eval_pass_rate"],
+                          row["cold_run_failures"]), (2, ["g"], 0.75, 4))
         self.assertEqual(row["commit"], head)
         self.assertEqual(row["verdict"], "first")
         self.assertEqual(self.run_json()["passes"], [row])
 
-    def test_findings_default_to_zero(self) -> None:
+    def test_findings_default_to_none(self) -> None:
         self.init()
-        self.assertEqual(self.record()["findings"], {"blocker": 0, "major": 0, "minor": 0})
+        self.assertIsNone(self.record()["blocking_findings"])
 
     def test_files_changed_counts_commits_only(self) -> None:
         self.write(DOC, "one two three")
@@ -588,9 +632,18 @@ class RecordPassTests(Base):
         self.write("bad.json", json.dumps({"cases": []}))
         self.assertEqual(self.run_py("record-pass", "--eval-json", "bad.json").returncode, 2)
         self.assertEqual(self.run_py("record-pass", "--eval-json", "missing.json").returncode, 2)
-        r = self.run_py("record-pass", "--eval-json", str(path), "--eval-pass-rate", "0.5")
-        self.assertEqual(r.returncode, 2)
+        self.assertEqual(self.run_py("record-pass", "--eval-pass-rate", "0.5").returncode, 2)
         self.assertEqual(len(self.run_json()["passes"]), 3)
+
+    def test_a_reused_eval_json_is_flagged(self) -> None:
+        self.init()
+        first = self.eval_file("e1.json", 0.5)
+        self.assertNotIn("eval_reused", self.record("--eval-json", first)["flags"])
+        self.assertIn("eval_reused", self.record("--eval-json", first)["flags"])
+        copy = self.write("copy.json", Path(first).read_text())
+        self.assertIn("eval_reused", self.record("--eval-json", str(copy))["flags"])
+        fresh = self.eval_file("e2.json", 0.6)
+        self.assertNotIn("eval_reused", self.record("--eval-json", fresh)["flags"])
 
     def test_eval_flags_need_the_same_cases(self) -> None:
         self.init()
@@ -654,10 +707,10 @@ class VerdictTests(Base):
         self.assertEqual((row["verdict"], row["passing"]), ("stalled", ["g3"]))
 
     def test_an_eval_gain_is_progress(self) -> None:
-        self.edit_pass(10, "a.txt", extra=("--eval-pass-rate", "0.5"))
-        row = self.edit_pass(10, "b.txt", extra=("--eval-pass-rate", "0.75"))
+        self.edit_pass(10, "a.txt", extra=("--eval-json", self.eval_file("1.json", 1, 0.5)))
+        row = self.edit_pass(10, "b.txt", extra=("--eval-json", self.eval_file("2.json", 1, 0.75)))
         self.assertEqual(row["verdict"], "improved")
-        row = self.edit_pass(10, "a.txt", extra=("--eval-pass-rate", "0.5"))
+        row = self.edit_pass(10, "a.txt", extra=("--eval-json", self.eval_file("3.json", 1, 0.5)))
         self.assertEqual(row["verdict"], "improved")
         self.assertIn("eval_rate_down", row["flags"])
         self.assertEqual(self.edit_pass(10, "b.txt")["verdict"], "stalled")
@@ -667,10 +720,12 @@ class VerdictTests(Base):
         row = self.edit_pass(10, "b.txt", extra=("--eval-json", self.eval_file("f.json", 1, 0.9)))
         self.assertEqual(row["verdict"], "stalled")
 
-    def test_findings_no_longer_decide(self) -> None:
-        self.edit_pass(10, "a.txt")
-        self.assertEqual(self.edit_pass(10, "b.txt", extra=("--blocker", "0"))["verdict"],
-                         "stalled")
+    def test_falling_findings_are_progress(self) -> None:
+        flat = self.eval_file("e.json", 1, 1.0)
+        verdicts = [self.edit_pass(10, "a.txt", "g1.ok", "g2.ok",
+                                   extra=("--findings", n, "--eval-json", flat))["verdict"]
+                    for n in ("3", "2", "1", "0", "0", "0")]
+        self.assertEqual(verdicts, ["improved"] * 5 + ["stalled"])
 
 
 class CloseAndReportTests(Base):
@@ -709,6 +764,25 @@ class CloseAndReportTests(Base):
         self.assertEqual(self.run_py("close").returncode, 1)
         self.ok("work", str(wt))
         self.ok("close")
+
+    def test_close_needs_the_latest_eval_passing(self) -> None:
+        self.init()
+        self.record("--eval-json", self.eval_file("low.json", 1, 0.8))
+        self.record()
+        r = self.run_py("close")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("pass 1", r.stderr)
+        self.assertIn("0.8", r.stderr)
+        self.record("--eval-json", self.eval_file("full.json", 1, 1.0))
+        self.ok("close")
+
+    def test_close_needs_owner_items_resolved(self) -> None:
+        self.init()
+        self.ok("decide", "Keep v1?", "--owner")
+        r = self.run_py("close")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Keep v1?", r.stderr)
+        self.assertTrue(self.ok("close", "--abandon")["abandoned"])
 
     def test_abandon_closes_with_failing_gates(self) -> None:
         self.init()
