@@ -152,6 +152,16 @@ JSON
 
 printf '.dev-runs/\n__pycache__/\norigin.git/\nplugins/*/skills/*-workspace/\n' > .gitignore
 
+mkdir -p .claude
+cat > .claude/CLAUDE.md <<'MD'
+# scratch
+
+Scripts use the Python 3 standard library. Checks before review:
+`python3 -m unittest discover -s plugins/tiny/tests -t plugins/tiny`,
+`claude plugin validate --strict .claude-plugin/marketplace.json` and
+`claude plugin validate --strict plugins/tiny`.
+MD
+
 git init -q -b main
 git config user.name Scratch
 git config user.email scratch@example.com

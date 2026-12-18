@@ -5,11 +5,12 @@ Read this when you write or review a plugin's scripts, SKILL.md or layout. The h
 known exceptions in `house-style-exceptions.json` next to SKILL.md. Don't restate those here or in a plugin. This
 file covers what a script can't check.
 
-## Paths in SKILL.md and references
+## Paths
 
-Use `${CLAUDE_SKILL_DIR}`, in double quotes: `python3 "${CLAUDE_SKILL_DIR}/scripts/x.py"`. It's
-shorter than `${CLAUDE_PLUGIN_ROOT}/skills/<name>/` and doesn't hard-code the skill's folder, and
-the quotes survive spaces in install paths. gooder-writing still uses `${CLAUDE_PLUGIN_ROOT}`.
+In SKILL.md, use `${CLAUDE_SKILL_DIR}`, in double quotes: `python3 "${CLAUDE_SKILL_DIR}/scripts/x.py"`.
+It's shorter than `${CLAUDE_PLUGIN_ROOT}/skills/<name>/`, and the quotes survive spaces in install
+paths. The variable is filled in only in SKILL.md, not in references read with Read, so SKILL.md
+names the scripts folder once and references just name the script. gooder-writing still uses `${CLAUDE_PLUGIN_ROOT}`.
 Before converting it, check with the `claude-code-guide` agent that `allowed-tools` patterns expand
 `${CLAUDE_SKILL_DIR}`.
 

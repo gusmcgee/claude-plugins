@@ -125,14 +125,17 @@ a whole course. In improve mode the review's cold-run lens is that run.
 **Cold runs** are `claude plugin eval` cases, in the plugin's `evals/`:
 
 ```
-env -u ANTHROPIC_API_KEY claude plugin eval plugins/<name> --ablation none --runs 1 --no-publish --trust-plugin --model sonnet --scaffold --allow-tools <tools> --json <file>
+env -u ANTHROPIC_API_KEY claude plugin eval plugins/<name> --case <glob> --ablation none --runs 1 --no-publish --trust-plugin --model sonnet --scaffold --allow-tools Bash Write Edit Agent --json <file>
 ```
 
 `--ablation none` skips the no-plugin baseline arm. Each run gets its own config dir, so no user
 settings, CLAUDE.md or personal skills reach it. Unsetting `ANTHROPIC_API_KEY` keeps runs on the
 subscription. Fixtures come from the case's scaffold script. Each case raises `max_turns` and
 `timeout_seconds` past the defaults of 10 turns and 300 seconds. The eval's own graders score the
-runs; take `--eval-pass-rate` from the JSON.
+runs; take `--eval-pass-rate` from the JSON. A case's `allowed_tools` doesn't grant Bash, Write or
+Edit; only `--allow-tools` does. A plugin with `dependencies` won't load in the sandbox unless each
+one is copied into the case's gitignored `.deps/` folder and listed in its `plugins` field
+(`["../..", ".deps/<name>"]`); links outside the plugin folder are refused.
 
 **The installed run** is a headless run in a scratch folder, with the plugin installed the normal
 way, so it sees the real plugin loading and permission prompts.
