@@ -174,8 +174,8 @@ prints a verdict.
 
 ## report
 
-1. `run.py report` writes `REPORT.md` in the run folder: owner items first, then provisional
-   decisions newest first, gates with evidence, and the scorecard.
+1. `run.py close`, then `run.py report`, which writes `REPORT.md` in the run folder: owner
+   items first, then provisional decisions newest first, gates with evidence, and the scorecard.
 2. In improve and new mode this is touchpoint 2. Lead the message with:
    - open owner items
    - the 3-5 provisional decisions most likely to be reversed
@@ -186,7 +186,6 @@ prints a verdict.
 3. In fix mode, run the privacy audit if the owner's data touched the change, merge and push the
    commit to `main`, then report in a few lines: what broke, the test that shows it, the fix, and
    whether the version changed.
-4. `run.py close`.
 
 ## reproduce
 
