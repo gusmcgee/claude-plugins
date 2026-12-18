@@ -12,12 +12,15 @@ fire and can hang the run. Remove any worktree a `claude -p --worktree` run leav
 ## plan
 
 1. Read the plugin first: README, SKILL.md, references, and `DESIGN.md` and `docs/contracts.md`
-   if it has them.
-2. Write `plan.md` in the run folder: what changes and why, the files touched, the settled
-   decisions, an owner-data line (which of their data is cleared; the default is public or
-   made-up data), and the exit gates. Add each gate with `gate add`, with `--cmd` wherever a
-   command proves it. Gates cover the tests to add, cold-run cases with answer keys, the docs
-   touched, word limits per file (`limit`), and the budget in passes.
+   if it has them. In improve mode, also read how the skill is really used (its session
+   transcripts under `~/.claude/projects/`, the folders it works in) if the owner has cleared
+   that, else ask at touchpoint 1. Real requests become gates and eval cases.
+2. Write `plan.md` in the run folder: the owner's request as they gave it, what changes and why,
+   the files touched, the settled decisions, an owner-data line (which of their data is cleared;
+   the default is public or made-up data), and the exit gates. Add each gate with `gate add`, with
+   `--cmd` wherever a command proves it. Gates cover the cheap checks in `implement`, as command
+   gates `tests`, `types`, `style` and `validate`, the tests to add, cold-run cases with answer
+   keys, the docs touched, word limits per file (`limit`), and the budget in passes.
 3. In new mode the plan is the plugin's `DESIGN.md`, reviewed with the new-mode lenses until a
    round finds only wording.
 4. Before touchpoint 1, spike any Claude Code behavior the plan leans on with headless runs in a
@@ -64,8 +67,9 @@ doesn't touch.
 
 1. Commit first. Project settings set `worktree.baseRef: "head"`, so worktrees branch from that
    commit. Each builder confirms it with `git merge-base --is-ancestor <commit> HEAD` and stops if
-   it fails. When the run works on skill-workshop itself, edit in a worktree and merge into the
-   main checkout only at `ship`, so the session keeps loading the last good version.
+   it fails. When the run works on skill-workshop itself, edit in a worktree, point the run at it
+   with `run.py work <path>`, and merge into the main checkout only at `ship`, so the session keeps
+   loading the last good version.
 2. Where scripts share formats, write the contracts first in the plugin's `docs/contracts.md`:
    every command's input and output, and every shared file format.
 3. In improve and new mode, build a walking skeleton first: the smallest version that runs end to
@@ -75,25 +79,27 @@ doesn't touch.
    the files the builder owns and pastes the rules it needs from CLAUDE.md and house-style.md, plus
    the LEAN block. It also gives absolute paths to any gitignored inputs.
 5. Tests come first, and every bug gets a failing regression test before its fix.
-6. Before merging a branch, run the cheap checks (`gate run`):
-   - `python3 -m unittest discover -s plugins/<name>/tests -t plugins/<name>`, and the same with
-     `/usr/bin/python3`
-   - `pyright` from the repo root
-   - `check_house_style.py plugins/<name>`
-   - the three `claude plugin validate --strict` commands in CLAUDE.md
+6. Before merging a branch, run the cheap checks with `gate run <id>` for each of these gates.
+   The eval gate runs in `test`, not here:
+   - `tests`: `python3 -m unittest discover -s plugins/<name>/tests -t plugins/<name>`, and the
+     same with `/usr/bin/python3`
+   - `types`: `pyright` from the repo root
+   - `style`: `check_house_style.py plugins/<name>`
+   - `validate`: the three `claude plugin validate --strict` commands in CLAUDE.md
 7. Merge, then run the cheap checks again on the result.
 
 ## review
 
-Every pass, through the run's review workflow if it has one (review-workflow.md). Mid-run passes
-review the diff since the last pass and the cold run, and a finding counts only if a command or
-transcript line reproduces it. The last pass before Done runs the mode's full lenses (briefs.md).
+Mid-run passes start two subagents directly: a diff reviewer over the diff since the last pass,
+and the cold run. A finding counts only if a command or transcript line reproduces it. Once a
+mid-run pass comes back clean, the next pass runs the mode's full lenses (briefs.md), through the
+run's review workflow if it has one (review-workflow.md).
 
 - **fix mode:** one diff reviewer over the code and docs diff. Check its findings against the
   files yourself, fix the confirmed ones, run `record-pass`, then `advance` to `report`.
 
-In new and improve mode, merge duplicates, drop what's below the bar and verify the rest in one
-batch (the workflow does this). Then:
+In new and improve mode, merge duplicates, drop what's below the bar and verify what a command
+doesn't already reproduce (the workflow does this for its rounds). Then:
 
 1. Fix what survived under the LEAN block (briefs.md). Text a fix adds names the gate or
    transcript line it answers.
@@ -124,8 +130,9 @@ env -u ANTHROPIC_API_KEY claude plugin eval plugins/<name> --case <glob> --ablat
 
 Unsetting `ANTHROPIC_API_KEY` keeps runs on the subscription. Raise each case's `max_turns` and
 `timeout_seconds` past the defaults (10 turns, 300 seconds). Pass the `--json` file to
-`record-pass --eval-json`. A plugin with `dependencies` won't load in the sandbox unless each one
-is copied into the case's gitignored `.deps/` folder and listed in its `plugins` field
+`record-pass --eval-json`. Keep the same cases from pass to pass: the eval flags compare passes
+only when the case set matches. A plugin with `dependencies` won't load in the sandbox unless each
+one is copied into the case's gitignored `.deps/` folder and listed in its `plugins` field
 (`["../..", ".deps/<name>"]`); links outside the plugin folder are refused. Copy it from
 `~/.claude/plugins/marketplaces/<marketplace>/plugins/<name>` before the first run in a clone.
 
@@ -137,10 +144,14 @@ only if a plan decision breaks, and then only that decision goes to the owner.
 
 ## stop
 
-Run `record-pass --eval-json <file>`. It measures words, changed files and the eval's pass rate,
-turns, cost and duration, and prints `flags` and a verdict.
+Commit in the work checkout, then run `record-pass --eval-json <file>`. It reruns the command
+gates, measures words, changed files and the eval's pass rate, turns, cost and duration, and
+prints `flags` and a verdict. Progress means a command gate newly passing, or a better eval rate;
+manual gates and gates added this pass don't count.
 
-- **improved:** if not Done, start the next pass with `goto review`.
+- **first or improved:** if not Done, start the next pass with `goto review`.
+- **uncommitted:** you skipped the commit; those changes count toward the next pass. Commit now.
+- **no_gate_progress** alone: carry on. A second pass without progress comes back `stalled`.
 - **A growth, churn, eval or cost flag,** or every third pass: run the assessor (briefs.md) and
   act on what it finds.
 - **over_limit:** a signal, not a verdict. The assessor decides whether the added words carry
@@ -150,22 +161,25 @@ turns, cost and duration, and prints `flags` and a verdict.
 - **Escalate** with `decide --owner` if the new approach stalls too. When the budget runs out,
   start no new pass; queue an owner item.
 - **Done:** `run.py verify` passes and the last review, with the full lenses, found only wording.
-  Then `advance`.
+  A lens that didn't return (the workflow lists it in `missing`) isn't clean: run it again. Then
+  `advance`.
 
 ## ship
 
 1. Trim each skill file the run touched: delete text that restates another file, history,
    rationale longer than its rule, and edge cases a competent model handles. Then rerun `verify`
    and one cold run.
-2. Run the critics once more. A wrong-design finding becomes an owner item.
+2. Run the critics once more.
 3. Bump `version` in plugin.json if installed behavior changed, as CLAUDE.md says.
-4. Run `run.py verify`.
+4. Run `run.py verify`, mark the manual gates with their evidence, then `run.py close`, which
+   refuses while any gate isn't passing.
 5. Run the privacy audit (briefs.md) when it applies.
 6. Merge the run's branches into `main` and push.
 
 ## report
 
-1. `run.py close`, then `run.py report`, which writes `REPORT.md` in the run folder.
+1. In fix mode, `run.py close` first; ship closed the others. Then `run.py report`, which writes
+   `REPORT.md` in the run folder.
 2. In improve and new mode this is touchpoint 2. Lead the message with:
    - open owner items
    - touchpoint 1's defaults and the 3-5 provisional decisions most likely to be reversed
@@ -190,5 +204,5 @@ If it won't reproduce, tell the owner what you tried and close with `run.py clos
 
 Fix mode. Make the smallest change that makes the test pass, and fix the cause, not the symptom.
 On skill-workshop itself, work in a worktree as in `implement` and merge at `report`. Update every
-doc that describes the changed behavior in the same commit, `docs/contracts.md` included. Run the
-cheap checks with `gate run`, and commit.
+doc that describes the changed behavior in the same commit, `docs/contracts.md` included, and bump
+the version if installed behavior changed. Run the gates with `gate run`, and commit.

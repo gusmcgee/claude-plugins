@@ -14,6 +14,7 @@ skill-creator plugin, which gets installed with it.
 From the repo root, once per clone:
 
 ```text
+claude plugin marketplace add ./ --scope local
 claude plugin install skill-workshop@gusmcgee --scope project
 ```
 
@@ -40,7 +41,7 @@ ignores, so "continue the run" picks it up in a fresh session.
   critic and auditor, how to write a run's review workflow, the house style's judgment calls, the
   docs pipeline and how to add a plugin.
 - `skills/skill-workshop/templates/review-workflow.js` is the skeleton a run fills in for its own
-  review workflow.
+  review workflow, for the review rounds that fan out to many agents.
 - `skills/skill-workshop/scripts/run.py` keeps the run's state, runs its gates and measures each
   pass; `check_house_style.py` checks the mechanical house-style rules.
 - `evals/` has a cold-run case for a fix-mode run.

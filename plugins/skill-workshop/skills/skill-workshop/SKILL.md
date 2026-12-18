@@ -36,40 +36,45 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/run.py" init <slug> --task "<one line>" --m
 
 Use `--mode improve` or `--mode new` as needed, and `--budget N` for passes. `--plugin` may name a
 folder that doesn't exist yet. This creates `.dev-runs/<date>-<slug>/run.json` at the repo root
-and marks it active. Only one run is open at a time; `park` sets it aside. A quick
-fix asked for meanwhile is a plain edit, without run.py.
+and marks it active. When the edits happen in another checkout, like a worktree, add `--work
+<path>` (or run `work <path>` later) so gates, word counts and diffs measure it. Only one run is
+open at a time; `park` sets it aside. A quick fix asked for meanwhile is a plain edit, without
+run.py.
 
 Then run `next` and read the section it names.
 
 ## Resume a run
 
 The plugin's hook shows an open run's status at session start. Resume only when the owner asks
-("continue the run"): `run.py status`, then `run.py next`, which prints the current step, like
+("continue the run"): `run.py status` (with no active run, it lists the parked ones; `resume <id>`
+reopens one), then `run.py next`, which prints the current step, like
 `{"step": "review", "read": "references/loop.md#review"}`. Do that section of
 `${CLAUDE_SKILL_DIR}/references/loop.md`, then `advance` and `next` again.
+
+If skill-workshop changed after the run's `plan.md` was written (`git log`), `goto plan` and
+re-plan.
 
 run.json is the run's memory, not the conversation, so record gates, decisions and passes when
 they happen.
 
 ## Record as you go
 
-Every `run.py` command but `status` prints one JSON line.
-
 | Command | When |
 |---|---|
-| `gate add <id> "<text>" [--cmd "<shell>"]` | Planning an exit gate; add a command wherever one proves it |
-| `gate run [<id>]` | Runs the stored commands and records the results |
+| `gate add <id> "<text>" [--cmd "<shell>"]` | Planning an exit gate; add a command wherever one proves it. On an existing id it updates the text and command |
+| `gate run [<id>]` | Runs one stored command, or all, and records results |
 | `gate <id> pass\|fail --evidence "<text>"` | A gate without a command, like an owner check |
 | `verify` | Re-runs every command gate, at Done and ship |
 | `limit <path> <words>` | Setting a file's word limit |
 | `decide "<text>" --provisional` | A call you made yourself |
 | `decide "<text>" --owner` | A call only the owner can make; queues an owner item |
 | `decide --resolve <n> [answer]` | The owner answered item n |
-| `record-pass [--eval-json <file>]` | End of each pass; it measures words, changed files and eval results and prints flags and a verdict |
+| `record-pass [--eval-json <file>]` | End of each pass, after committing: reruns the command gates, measures words, changed files and evals, prints flags and a verdict |
 | `budget <n>` | The owner changed the budget in passes |
 | `park` / `resume <id>` | Setting the open run aside / reopening one |
-| `advance` / `goto review` | A step is finished / another pass after `stop` |
-| `report` / `close` | End of the run; `close` refuses while a command gate fails |
+| `advance` / `goto <step>` | A step is finished / another pass after `stop`, or back to `plan` |
+| `close [--abandon]` | End of the run; refuses while any gate, manual ones included, isn't passing |
+| `report [<id>]` | Writes `REPORT.md` for the named run, else the active one, else the last closed one |
 
 ## The two touchpoints
 
@@ -86,8 +91,7 @@ and keep working on anything it doesn't block.
 
 Word counts are a signal of the LEAN tendencies (briefs.md), which apply to your own writing as much
 as to reviewers', not a target. `init --plugin` sets each SKILL.md to 1,000 words and each reference
-to 800, or its current size if larger; set others with `limit`. When a file shrinks below its limit,
-its limit drops to the new size, but never below the default.
+to 800, or its current size if larger; set others with `limit`.
 
 ## References
 
