@@ -139,6 +139,12 @@ class HouseStyleTest(unittest.TestCase):
                    SKILL_MD + '\npython3 "${HOME}/scripts/tool.py"\n')
         self.assert_fails("script-paths")
 
+    def test_script_path_in_frontmatter_allowed_tools_is_fine(self) -> None:
+        text = SKILL_MD.replace("license: MIT\n", "license: MIT\nallowed-tools: "
+                                "Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/tool.py *)\n", 1)
+        self.write("plugins/demo/skills/demo/SKILL.md", text)
+        self.assertEqual(self.run_check()[0], 0)
+
     def test_script_path_prose_mention_is_fine(self) -> None:
         self.write("plugins/demo/skills/demo/SKILL.md",
                    SKILL_MD + "\nSee `scripts/tool.py` for details.\n")

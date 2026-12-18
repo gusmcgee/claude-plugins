@@ -82,7 +82,11 @@ def check_license(root: Path, plugin: Path, manifest: dict) -> list[str]:
 def check_script_paths(root: Path, plugin: Path, manifest: dict) -> list[str]:
     problems = []
     for skill in skill_files(plugin):
-        for number, line in enumerate(skill.read_text().splitlines(), 1):
+        lines = skill.read_text().splitlines()
+        # Frontmatter is skipped: allowed-tools must list the unquoted form too, to match how
+        # Claude Code compares commands against it.
+        start = lines.index("---", 1) + 1 if lines[:1] == ["---"] and "---" in lines[1:] else 0
+        for number, line in enumerate(lines[start:], start + 1):
             for match in INVOCATION.finditer(line):
                 token = match.group(1)
                 if re.search(r"(^|/)scripts/", token) and not GOOD_SCRIPT_PATH.match(token):

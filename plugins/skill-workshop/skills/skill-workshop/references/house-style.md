@@ -10,6 +10,9 @@ In SKILL.md, use `${CLAUDE_SKILL_DIR}`, in double quotes:
 `python3 "${CLAUDE_SKILL_DIR}/scripts/x.py"`. The variable is filled in only in SKILL.md, not in
 references read with Read, so SKILL.md names the scripts folder once and references just name the
 script.
+Have the skill call each script directly by that path, never through a shell variable, function
+or loop, and list it in `allowed-tools` both quoted and unquoted: Claude Code matches the command
+as typed, and an installed run prompted on every other form.
 gooder-writing still uses `${CLAUDE_PLUGIN_ROOT}`. Before converting it, check with the
 `claude-code-guide` agent that `allowed-tools` patterns expand `${CLAUDE_SKILL_DIR}`.
 
