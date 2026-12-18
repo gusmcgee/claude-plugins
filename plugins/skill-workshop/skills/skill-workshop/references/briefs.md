@@ -56,6 +56,17 @@ A list, most severe first. Each item: severity; location (file:line); what's wro
 verdict on your lens.
 ```
 
+## Prior art
+
+Find what already does this plugin's job, before the plan settles. Look in this repo's other
+plugins, the installed marketplaces under `~/.claude/plugins/marketplaces/` (official skills
+included), and the open internet: any open-source repo or tool that does part of the job, not only
+Claude skills and MCP servers. Search GitHub directly (`gh search repos "<terms>" --sort stars`)
+as well as the web, read the best READMEs, and note stars and last activity. Keep queries generic:
+never put the owner's names, places or data in one. Write `prior-art.md` in the run folder: each
+relevant find, what to borrow, whether to reuse it instead of building, and any overlap with the
+repo's own plugins in plain terms for the owner.
+
 ## Plan reviewer
 
 Give it the plan and its sources. Check for gates that prove what they claim, a budget that fits the

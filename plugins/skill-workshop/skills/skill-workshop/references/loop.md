@@ -6,7 +6,8 @@
 1. Read the plugin first, `DESIGN.md` and `docs/contracts.md` included if it has them. In improve
    mode, also read how the skill is really used (its session transcripts under
    `~/.claude/projects/`, the folders it works in) if the owner has cleared that, else ask at
-   touchpoint 1. Real requests become gates and eval cases.
+   touchpoint 1. Real requests become gates and eval cases. In new and improve mode, start the
+   prior-art agent (briefs.md) at the same time; the plan and the critics read its `prior-art.md`.
 2. Write `plan.md` in the run folder: the owner's request as they gave it, what changes and why, the
    files touched, the settled decisions, an owner-data line (which of their data is cleared; the
    default is public or made-up data), and the exit gates. Add each gate with `gate add`. Cold-run

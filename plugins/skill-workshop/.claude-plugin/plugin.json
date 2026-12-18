@@ -1,6 +1,6 @@
 {
   "name": "skill-workshop",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Runs the development loop for this marketplace's skill plugins: plan, build, review and test, from a quick fix to a whole new plugin.",
   "author": {
     "name": "Gus McGee"
