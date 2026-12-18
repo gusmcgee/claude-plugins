@@ -589,11 +589,12 @@ class VerdictTests(Base):
         self.assertEqual(self.edit_pass(10, "b.txt", extra=("--blocker", "0"))["verdict"],
                          "stalled")
 
-    def test_over_limit_stalls(self) -> None:
+    def test_over_limit_is_a_flag_not_a_stall(self) -> None:
         self.ok("limit", "references/doc.md", "10")
         self.write("references/doc.md", "w " * 11)
         row = self.record()
-        self.assertEqual((row["over_limit"], row["verdict"]), (["references/doc.md"], "stalled"))
+        self.assertEqual(row["over_limit"], ["references/doc.md"])
+        self.assertNotEqual(row["verdict"], "stalled")
         self.assertIn("over_limit", row["flags"])
 
 

@@ -72,8 +72,8 @@ doesn't touch.
    end, as the installed run in `test` on one real request, plus any live check the owner agreed
    to. Then run the critics on what it showed.
 4. Run builders in parallel, one per independent area, each in its own worktree. Each brief names
-   the files the builder owns and pastes the rules it needs from CLAUDE.md and house-style.md. It
-   also gives absolute paths to any gitignored inputs.
+   the files the builder owns and pastes the rules it needs from CLAUDE.md and house-style.md, plus
+   the LEAN block. It also gives absolute paths to any gitignored inputs.
 5. Tests come first, and every bug gets a failing regression test before its fix.
 6. Before merging a branch, run the cheap checks (`gate run`):
    - `python3 -m unittest discover -s plugins/<name>/tests -t plugins/<name>`, and the same with
@@ -95,11 +95,8 @@ transcript line reproduces it. The last pass before Done runs the mode's full le
 In new and improve mode, merge duplicates, drop what's below the bar and verify the rest in one
 batch (the workflow does this). Then:
 
-1. Fix what survived, leanly:
-   - Try deleting first. A fix that removes the cause beats one that adds a sentence.
-   - When two copies disagree, delete one and point to the other; never sync both.
-   - When two versions do the job equally, the shorter wins.
-   - Text a fix adds names the gate or transcript line it answers.
+1. Fix what survived under the LEAN block (briefs.md). Text a fix adds names the gate or
+   transcript line it answers.
 2. Have one diff reviewer check the fixes.
 
 ## test
@@ -146,7 +143,9 @@ turns, cost and duration, and prints `flags` and a verdict.
 - **improved:** if not Done, start the next pass with `goto review`.
 - **A growth, churn, eval or cost flag,** or every third pass: run the assessor (briefs.md) and
   act on what it finds.
-- **stalled** (a file over its limit, or two passes with no gate or eval progress): run the
+- **over_limit:** a signal, not a verdict. The assessor decides whether the added words carry
+  something needed; if so, raise the limit with `limit` and log why with `decide --provisional`.
+- **stalled** (two passes with no gate or eval progress): run the
   assessor and the critics, and log the change of approach with `decide --provisional`.
 - **Escalate** with `decide --owner` if the new approach stalls too. When the budget runs out,
   start no new pass; queue an owner item.

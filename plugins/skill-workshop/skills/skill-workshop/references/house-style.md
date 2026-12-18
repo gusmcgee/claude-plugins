@@ -23,6 +23,11 @@ A new script the model reads prints one JSON line on stdout that the model can p
 stderr. Exit 0 for ok, 1 for a handled failure, 2 for bad usage. Plain text is fine for output a
 person reads, and for scripts copied into the person's folder.
 
+## Prose a skill writes for people
+
+It leads with what the person needs, includes the details that matter and leaves out the rest. A
+cold-run lens checks it.
+
 ## templates/ and assets/
 
 `templates/` holds files to fill in. Name a rendered one `<target>.tmpl` with `{{UPPER_SNAKE}}`

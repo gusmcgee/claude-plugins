@@ -17,6 +17,7 @@ Every prompt contains, in this order:
 5. The SETTLED block, filled in for this plugin and run.
 6. The role's brief.
 7. Except for critics, the BAR block and the output format below.
+8. The LEAN block, which builders and fixers also get.
 
 Keep agents blind: never include your reasoning, the plan's history or earlier findings, except
 for the verifier and the diff reviewer, who need the findings.
@@ -30,9 +31,19 @@ plan.md.
 ```
 BAR FOR A FINDING: report something only if it causes a realistic failure for the person using
 the plugin, changes runtime cost, or breaks something. Wording, style, and edge cases a competent
-model would handle on its own are not findings. Prefer fixes that delete text; when two copies
-disagree, the fix deletes one. Severity: blocker = wrong or broken as written; major = a real gap
-that changes behavior, cost or the person's experience; minor = small but real.
+model would handle on its own are not findings. Severity: blocker = wrong or broken as written;
+major = a real gap that changes behavior, cost or the person's experience; minor = small but real.
+```
+
+**LEAN block:**
+
+```
+LEAN: models tend to write statements nobody needs: restating what another file says, explaining
+what the reader already knows, rationale longer than its rule, hedges, history and edge cases a
+competent model handles. They also tend to rate longer text as better and to answer feedback by
+adding text. Every sentence should carry something the reader needs; include the details that
+matter and leave out the rest. Add text when it carries something needed. When two copies
+disagree, delete one.
 ```
 
 **Output format:**
@@ -45,10 +56,9 @@ verdict on your lens. Under 900 words.
 
 ## Plan reviewer
 
-Give it the plan and its sources. Check that the plan would produce something that works: gates that
-prove what they claim, a budget that fits the work, steps that lean on unverified Claude Code
-behavior without a spike, and calls the owner must make that the plan makes silently. Quote the plan
-line for each finding.
+Give it the plan and its sources. Check for gates that prove what they claim, a budget that fits the
+work, steps that lean on unverified Claude Code behavior without a spike, and calls the owner must
+make that the plan makes silently. Quote the plan line.
 
 ## Critics
 
@@ -69,7 +79,7 @@ New mode runs correctness, docs, Claude Code claims, the person and cost, and a 
 the design changed. Improve mode runs correctness, docs and a cold run.
 
 - **Correctness:** every command, flag, output and file the docs name, checked against the code.
-  Run the scripts in a scratch folder where that settles it.
+  Run scripts in a scratch folder to settle it.
 - **Docs:** README, SKILL.md, references, CLAUDE.md section and contracts, read as a newcomer
   would, against each other and the files they describe: contradictions, terms used two ways,
   routes to a section that doesn't deliver. Also the rendered diagram PNGs (docs.md), keyboard
@@ -77,52 +87,49 @@ the design changed. Improve mode runs correctness, docs and a cold run.
   decide on, passages repeated across the skill's files.
 - **Claude Code claims** (on the `claude-code-guide` agent): every claim about Claude Code,
   checked against the current docs and local `claude --help`, running nothing that calls a model
-  or changes settings. Report claims that are wrong or would break the build, with the source.
+  or changes settings. Report each wrong claim with its source.
 - **The person and cost:** walk through as the person who installs it: install, first run, the
   common requests, a resume. Count model calls and context per path. Flag friction, surprises,
   silent failures and any cost the docs don't budget.
-- **Build dry run:** write a short file-by-file build plan from the docs alone. List each question
-  you'd need answered first, and mark the ones whose answer changes what the person sees or costs.
+- **Build dry run:** write a short file-by-file build plan from the docs alone. List the questions
+  you'd need answered first, marking those that change what the person sees or pays.
 - **Cold run:** run one fresh eval case (loop.md's `test`) on messy, realistic input, then read the
   transcript. Report each place the skill misled the run, made it guess, or wasted turns, with the
-  transcript line; any grader that passes too easily; and any text the skill writes for people
-  that runs longer than its job needs.
+  transcript line; any grader that passes too easily; and any text the skill writes for people that
+  says what they don't need or misses what they do.
 
 ## Batched verifier
 
 Give it every merged finding with ids. "You are a skeptical verifier. Try hard to refute each
 claim against the actual files: already handled, a misreading, below the bar, or against a
 settled decision. If it survives, confirm it with your own severity and a better fix if you have
-one, preferring cuts. If unsure, refute it with low confidence. Return per id: refuted,
+one. If unsure, refute it with low confidence. Return per id: refuted,
 confidence, severity, reason, better fix."
 
 ## Diff reviewer
 
 Give it the diff (`git diff <base>..HEAD`) and any findings it fixes. Check that each change does
-what it claims, breaks nothing nearby, keeps the docs in step with the code, and deletes where it
-could have added. Mid-run, report only what a command or transcript line reproduces. In fix mode,
-check that the regression test fails without the fix, the fix addresses the cause, and every doc
-describing the behavior changed with it.
+what it claims, breaks nothing nearby, keeps the docs in step with the code. Mid-run, report only
+what a command or transcript line reproduces. In fix mode, check that the regression test fails
+without the fix, the fix addresses the cause, and every doc describing the behavior changed with it.
 
 ## README cold reader
 
 A fresh agent that reads only the README. "Say what this plugin does, how you'd install it and
-what you'd type first. List each place you had to guess, and each claim you couldn't check from
-the README alone."
+what you'd type first. List each place you had to guess."
 
 ## Assessor
 
 Give it run.json, the flags that sent the run to it, and the diffs and cold-run transcripts since
 the last assessment. "The numbers only prompted this look; decide from the diff and transcripts.
 Does added text change behavior a cold run shows? Does the skill still teach what it must? Did the
-user's turns or cost move? Are the references read at all? Did the owner's ask get done? Is the
-run progressing, or do fixes cause the next bug and findings come back? If it's stuck, recommend
-one change: simplify what keeps getting patched, narrow a lens that never comes back clean, or cut
-text. You may tighten a gate; never loosen one."
+user's turns or cost move? Are the references read at all? Did the owner's ask get done? Is the run
+progressing or circling? If it's stuck, recommend one change: simplify what keeps getting patched,
+narrow a lens that never comes back clean, or cut text. You may tighten a gate; never loosen one."
 
 ## Privacy audit
 
 Before anything the owner's data touched leaves the machine, or before going public. "Check every
 file and commit about to be pushed, fixtures and recorded runs included, for the owner's personal
 data: names, emails, their own writing, course material, account names, home-folder paths, tokens
-and keys. List each hit with file:line and whether it must go or is fine."
+and keys. List each hit with file:line."

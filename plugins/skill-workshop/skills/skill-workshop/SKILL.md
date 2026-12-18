@@ -84,9 +84,10 @@ and keep working on anything it doesn't block.
 
 ## Word limits
 
-`init --plugin` sets each SKILL.md to 1,000 words and each reference to 800, or its current size if
-larger; set others with `limit`. When a file shrinks below its limit, its limit drops to the new
-size, but never below the default.
+Word counts are a signal of the LEAN tendencies (briefs.md), which apply to your own writing as much
+as to reviewers', not a target. `init --plugin` sets each SKILL.md to 1,000 words and each reference
+to 800, or its current size if larger; set others with `limit`. When a file shrinks below its limit,
+its limit drops to the new size, but never below the default.
 
 ## References
 

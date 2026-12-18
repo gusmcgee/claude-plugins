@@ -355,8 +355,7 @@ def new_gate(old: dict, new: dict) -> bool:
 
 
 def assess(rows: list[dict]) -> tuple[str, list[str]]:
-    """Only an over-limit file or two passes without progress stall; the flags send the
-    rest to a reasoned look."""
+    """Only two passes without progress stall; the flags send the rest to a reasoned look."""
     cur = rows[-1]
     flags = ["over_limit"] if cur["over_limit"] else []
     if len(rows) >= 2:
@@ -373,7 +372,7 @@ def assess(rows: list[dict]) -> tuple[str, list[str]]:
             flags.append("cost_up")
     stuck = len(rows) >= 3 and not any(new_gate(o, n) or rose(o, n, "eval_pass_rate")
                                        for o, n in zip(rows[-3:-1], rows[-2:]))
-    verdict = "stalled" if cur["over_limit"] or stuck else "first" if len(rows) == 1 else "improved"
+    verdict = "stalled" if stuck else "first" if len(rows) == 1 else "improved"
     return verdict, sorted(flags)
 
 
