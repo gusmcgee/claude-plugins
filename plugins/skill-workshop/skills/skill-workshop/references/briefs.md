@@ -1,8 +1,9 @@
 # Briefs
 
 Read this when you start any reviewer, critic, verifier, assessor or audit. Each brief is the role's
-part: add the shared parts, or paste both into the run's review workflow. Verifiers run on Sonnet
-(the Agent tool's `model: "sonnet"`); every other role uses the session's model.
+part: add the shared parts. Agents in the run's review workflow read both from this file instead.
+Verifiers run on Sonnet (the Agent tool's `model: "sonnet"`); every other role uses the session's
+model.
 
 ## Shared parts
 
@@ -20,7 +21,8 @@ Every prompt contains, in this order:
 8. The LEAN block, which builders and fixers also get.
 
 Keep agents blind: never include your reasoning, the plan's history or earlier findings, except
-for the verifier and the diff reviewer, who need the findings.
+for the verifier and the diff reviewer, who need the findings, and critics, who may get earlier
+critiques to check, not to repeat.
 
 **SETTLED block:** "SETTLED decisions (don't argue against these; flag only text that contradicts
 them):", then the plugin's owner decisions, from its DESIGN.md if it has one, and this run's from
@@ -62,10 +64,12 @@ make that the plan makes silently. Quote the plan line.
 
 ## Critics
 
-Four critics, one per vantage point. Each gets the plugin, the task and `plan.md`. "Ignore the
-plan's framing. From your vantage point, name the 1-3 decisions most likely to be wrong. For each:
-what you'd build instead, what it costs, what it buys, and a cheap test that would settle it. Mark
-it wrong-design if the plugin or the run should change shape."
+Four critics, one per vantage point. Each gets the plugin and `plan.md`, whose first part is the
+task: the owner's request as they gave it. "Ignore the plan's framing, but not its SETTLED
+decisions. From your vantage point, name the 1-3 decisions most likely to be wrong, most likely
+first. For each: the decision, what you'd build instead, what it costs, what it buys, a cheap test
+that would settle it, and whether it's wrong-design (the plugin or the run should change shape).
+Under 700 words, as your reply." Save each reply in the run folder as `critic-<vantage point>.md`.
 
 - **The vehicle:** is each part carried by the right thing: skill text, script, workflow or hook?
 - **The product:** does it do the job for the person using it, in real use?
