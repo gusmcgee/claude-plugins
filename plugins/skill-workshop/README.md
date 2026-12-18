@@ -5,8 +5,9 @@ the work with exit gates that run as commands, gets a walking skeleton running e
 first, sends blind reviewers and critics over the result, tests it with cold runs, and stops when
 the gates pass and a review finds only wording.
 
-It's built for working on this monorepo, not as a general plugin. It depends on Anthropic's
-skill-creator plugin, which gets installed with it.
+It's built for working on this monorepo, not as a general plugin. It needs a skill-creator skill:
+claude.ai's copy, which comes with a claude.ai account, or else Anthropic's skill-creator plugin
+(`claude plugin install skill-creator@claude-plugins-official --scope local`).
 
 ## Install
 

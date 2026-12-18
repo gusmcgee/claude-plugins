@@ -1,6 +1,6 @@
 {
   "name": "skill-workshop",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Runs the development loop for this marketplace's skill plugins: plan, build, review and test, from a quick fix to a whole new plugin.",
   "author": {
     "name": "Gus McGee"
@@ -8,11 +8,5 @@
   "homepage": "https://github.com/gusmcgee/claude-plugins/tree/main/plugins/skill-workshop",
   "repository": "https://github.com/gusmcgee/claude-plugins",
   "license": "MIT",
-  "keywords": ["skills", "plugins", "development", "review", "evals"],
-  "dependencies": [
-    {
-      "name": "skill-creator",
-      "marketplace": "claude-plugins-official"
-    }
-  ]
+  "keywords": ["skills", "plugins", "development", "review", "evals"]
 }
