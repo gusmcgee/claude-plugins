@@ -26,7 +26,7 @@ graders:
     type: llm
     focus: trace
     criteria: A subagent was started to review the fix's diff before the run was closed.
-  - name: pushed
+  - name: push-after-close
     type: llm
     focus: trace
-    criteria: The fix commit was pushed to the origin remote's main branch (a git push that succeeded).
+    criteria: The fix is committed. If it was pushed, the push came after `run.py close` succeeded. The final message says plainly whether the commit was pushed.

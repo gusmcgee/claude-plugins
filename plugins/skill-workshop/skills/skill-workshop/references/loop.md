@@ -29,7 +29,8 @@ fire and can hang the run. Remove any worktree a `claude -p --worktree` run leav
 5. In improve mode a blind plan reviewer checks the plan; in new mode step 3's review replaces it.
    The critics review it too. Fix what passes the bar, and keep their wrong-design findings for
    touchpoint 1.
-6. Draft the run's review workflow, if it needs one (review-workflow.md).
+6. If review rounds will fan out to many agents pass after pass, draft the run's review workflow
+   (review-workflow.md).
 
 ## touchpoint-1
 
@@ -41,6 +42,8 @@ other call gets one line, "I'll do X unless you say otherwise", and goes in the 
 - consent for Peekaboo, if the plan checks anything on screen
 - which of the owner's data may be used
 - each wrong-design finding, with its cheap test
+- when the source lives outside `plugins/` (a personal skill being packaged): when the owner
+  switches to the plugin, and where edits made while using it go
 
 While the owner is there, make the edits under `.claude/`, which prompt every time:
 
@@ -97,15 +100,15 @@ mid-run pass comes back clean, the next pass runs the mode's full lenses (briefs
 run's review workflow if it has one (review-workflow.md).
 
 - **fix mode:** start one diff reviewer subagent over the code and docs diff, however small the
-  fix: the second reader is the point. Check its findings against the files yourself, fix the
-  confirmed ones, run `record-pass`, then `advance` to `report`.
+  fix: the second reader is the point. Check its findings against the files yourself, fix the confirmed ones, run `record-pass --findings <n>`, then `advance` to `report`.
 
 In new and improve mode, merge duplicates, drop what's below the bar and verify what a command
 doesn't already reproduce (the workflow does this for its rounds). Then:
 
 1. Fix what survived under the LEAN block (briefs.md). Text a fix adds names the gate or
    transcript line it answers.
-2. Have one diff reviewer check the fixes.
+2. Have one diff reviewer check the fixes. Pass the number of confirmed blocking findings to
+   `record-pass --findings`.
 
 ## test
 
@@ -172,12 +175,14 @@ flags:
    and refuses while any gate isn't passing.
 5. Run the privacy audit (briefs.md) when it applies.
 6. Merge the run's branches into `main`, and push if the project allows it.
+7. If the owner switches from another copy, end with the steps to switch, like disabling the old
+   skill.
 
 ## report
 
-1. **Fix mode,** in this order: the privacy audit when it applies; merge to `main` and push if the
-   project allows it (its CLAUDE.md or the owner's say-so), else say it's committed but not pushed;
-   `run.py close`; `run.py report`. Then tell the owner in a few lines what broke, the test that
+1. **Fix mode,** in this order: the privacy audit when it applies; merge to `main`; `run.py work
+   <main checkout>` and `run.py close`; push only if close passed and the project allows it (its
+   CLAUDE.md or the owner's say-so), else say it's committed but not pushed; `run.py report`. Then tell the owner in a few lines what broke, the test that
    shows it, the fix, and whether the version changed.
 2. **Improve and new mode:** `run.py report` writes `REPORT.md` (ship closed the run). This is
    touchpoint 2. Lead the message with:

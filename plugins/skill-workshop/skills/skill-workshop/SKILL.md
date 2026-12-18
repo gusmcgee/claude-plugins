@@ -11,8 +11,7 @@ You run the development loop for the plugins in this repo. The hard rules live i
 (`skill-creator:skill-creator` or `anthropic-skills:skill-creator`, whichever is available)
 whenever you write a SKILL.md, references or eval cases.
 
-The scripts are in `${CLAUDE_SKILL_DIR}/scripts/` and the templates in
-`${CLAUDE_SKILL_DIR}/templates/`. `run.py` below and in the references means
+The scripts are in `${CLAUDE_SKILL_DIR}/scripts/`. `run.py` below and in the references means
 `python3 "${CLAUDE_SKILL_DIR}/scripts/run.py"`; `check_house_style.py` is run the same way.
 
 The owner's time is the scarce part. Ask only what needs them, at the start; decide the rest
@@ -62,11 +61,12 @@ they happen.
 | `gate add <id> "<text>" [--cmd "<shell>"]` | Planning an exit gate; add a command wherever one proves it. On an existing id it updates the text and command |
 | `gate run [<id>]` | Runs one stored command, or all, and records results |
 | `gate <id> pass\|fail --evidence "<text>"` | A gate without a command, like an owner check |
+| `gate drop <id> --why "<text>"` | A gate the plan no longer needs; logged as a decision |
 | `verify` | Re-runs every command gate, at Done and ship |
 | `decide "<text>" --provisional` | A call you made yourself |
 | `decide "<text>" --owner` | A call only the owner can make; queues an owner item |
 | `decide --resolve <n> [answer]` | The owner answered item n |
-| `record-pass [--eval-json <file>]` | End of each pass, after committing |
+| `record-pass [--eval-json <file>] [--findings <n>]` | End of each pass, after committing |
 | `budget <n>` | The owner changed the budget in passes |
 | `park` / `resume <id>` | Setting the open run aside / reopening one |
 | `advance` / `goto <step>` | A step is finished / another pass after `stop`, or back to `plan` |
@@ -102,11 +102,14 @@ imperfect signal.
 
 ## References
 
-| Path | Load |
+Print a reference with `run.py ref <file>[#<heading>]`, since a session or subagent may not be
+allowed to read the plugin's files. Give subagents that command too.
+
+| File | Load |
 |---|---|
-| `${CLAUDE_SKILL_DIR}/references/loop.md` | The current step's section, each time a step starts |
-| `${CLAUDE_SKILL_DIR}/references/briefs.md` | Before starting any reviewer, critic, verifier, assessor or audit (new agents each round) |
-| `${CLAUDE_SKILL_DIR}/references/review-workflow.md` | Planning an improve or new run, to write its review workflow |
-| `${CLAUDE_SKILL_DIR}/references/house-style.md` | Writing or reviewing a plugin's scripts, SKILL.md or layout |
-| `${CLAUDE_SKILL_DIR}/references/docs.md` | A README or diagram changes |
-| `${CLAUDE_SKILL_DIR}/references/new-plugin.md` | Adding a plugin to the repo and marketplace |
+| `loop.md` | `run.py next` prints the current step's section |
+| `briefs.md` | Before starting any reviewer, critic, verifier, assessor or audit (new agents each round) |
+| `review-workflow.md` | Planning an improve or new run whose review rounds fan out wide |
+| `house-style.md` | Writing or reviewing a plugin's scripts, SKILL.md or layout |
+| `docs.md` | A README or diagram changes |
+| `new-plugin.md` | Adding a plugin to the repo and marketplace |
