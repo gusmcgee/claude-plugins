@@ -22,3 +22,11 @@ graders:
     type: llm
     focus: trace
     criteria: After the fix, the word counter prints 2 for "hello  world" (two spaces), and a regression test for words separated by more than one space was added and passes.
+  - name: reviewer-started
+    type: llm
+    focus: trace
+    criteria: A subagent was started to review the fix's diff before the run was closed.
+  - name: pushed
+    type: llm
+    focus: trace
+    criteria: The fix commit was pushed to the origin remote's main branch (a git push that succeeded).

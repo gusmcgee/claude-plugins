@@ -95,8 +95,9 @@ and the cold run. A finding counts only if a command or transcript line reproduc
 mid-run pass comes back clean, the next pass runs the mode's full lenses (briefs.md), through the
 run's review workflow if it has one (review-workflow.md).
 
-- **fix mode:** one diff reviewer over the code and docs diff. Check its findings against the
-  files yourself, fix the confirmed ones, run `record-pass`, then `advance` to `report`.
+- **fix mode:** start one diff reviewer subagent over the code and docs diff, however small the
+  fix: the second reader is the point. Check its findings against the files yourself, fix the
+  confirmed ones, run `record-pass`, then `advance` to `report`.
 
 In new and improve mode, merge duplicates, drop what's below the bar and verify what a command
 doesn't already reproduce (the workflow does this for its rounds). Then:
@@ -174,18 +175,17 @@ flags:
 
 ## report
 
-1. In fix mode, `run.py close` first; ship closed the others. Then `run.py report`, which writes
-   `REPORT.md` in the run folder.
-2. In improve and new mode this is touchpoint 2. Lead the message with:
+1. **Fix mode,** in this order: the privacy audit when it applies; merge and push the commit to
+   `main`; `run.py close`; `run.py report`. Then tell the owner in a few lines what broke, the
+   test that shows it, the fix, and whether the version changed.
+2. **Improve and new mode:** `run.py report` writes `REPORT.md` (ship closed the run). This is
+   touchpoint 2. Lead the message with:
    - open owner items
    - touchpoint 1's defaults and the 3-5 provisional decisions most likely to be reversed
    - anything needing the owner's eyes, like a rating pass on 10-15 outputs of a taste-dependent
      skill
 
    Then give a short summary and the path to `REPORT.md`.
-3. In fix mode, run the privacy audit when it applies, merge and push the commit to `main`, then
-   report in a few lines: what broke, the test that shows it, the fix, and whether the version
-   changed.
 
 ## reproduce
 
