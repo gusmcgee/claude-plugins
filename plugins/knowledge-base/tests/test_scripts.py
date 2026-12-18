@@ -442,13 +442,13 @@ class AuditTests(Base):
         self.assertIn("docs/a.md is not pointed at", self.audit())
 
 
-
 class ShippedScriptTests(unittest.TestCase):
     def test_every_script_with_a_shebang_is_executable(self) -> None:
         for script in sorted(SCRIPTS.glob("*.py")):
             if script.read_text(encoding="utf-8").startswith("#!"):
                 with self.subTest(script=script.name):
                     self.assertTrue(os.access(script, os.X_OK))
+
 
 if __name__ == "__main__":
     unittest.main()
