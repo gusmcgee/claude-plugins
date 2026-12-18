@@ -18,6 +18,7 @@ don't end up with two:
 ```
 claude plugin install pyright-lsp@claude-plugins-official --scope project
 claude plugin install skill-creator@claude-plugins-official --scope project
+claude plugin install plugin-dev@claude-plugins-official --scope project
 claude plugin marketplace add ./ --scope local
 claude plugin install skill-workshop@gusmcgee --scope project
 ```
@@ -29,15 +30,14 @@ call, mention or depend on any of them, or on any other skill.
 |---|---|
 | `skill-workshop` (this repo's own plugin) | Any work on a plugin here: the house style, adding a plugin, the docs pipeline and the dev loop (new, improve, fix). It brings in `skill-creator`. |
 | `skill-creator` | Creating or editing a skill, its description and its evals. Use claude.ai's `anthropic-skills:skill-creator` if you have it, else the `skill-creator` plugin. Either way, write evals in the format below. |
+| `plugin-dev` | Claude Code reference for the plugin pieces skill-workshop doesn't teach: hooks, MCP servers, agents, slash commands and plugin settings. Skip its `skill-development` skill and `skill-reviewer` agent (skill-creator and skill-workshop's review lenses cover those), its `create-plugin` command and `plugin-structure` skill (skill-workshop's new-plugin steps and house style win), and its `plugin-validator` agent (run the validate commands below instead). |
 | `pyright-lsp` | Type errors as you edit. Needs `pyright-langserver`, which comes with `pyright` (`brew install pyright` or `npm install -g pyright`). |
 | `claude-code-guide` agent (built in) | Checking any claim about how Claude Code works against the current docs before building on it. |
 | `workflow-authoring` (built in when dynamic workflows are on) | Editing `.claude/workflows/design-review.js`. |
 | `gooder-writing` (the owner's install of this repo's plugin) | Anything written as the owner: commit messages, READMEs, release notes. |
 
 Skill evals go in the plugin's `evals/` folder in the `claude plugin eval` format, one folder per
-case. The `skill-creator` plugin's copy still says `evals/evals.json`; don't use that. If you
-have plugin-dev installed yourself, skip its `skill-development` skill so skill-creator stays the
-one guide for skills.
+case. The `skill-creator` plugin's copy still says `evals/evals.json`; don't use that.
 
 ## Rules for every plugin
 
