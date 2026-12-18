@@ -1,9 +1,10 @@
 {
-  "enabledPlugins": {
-    "pyright-lsp@claude-plugins-official": true,
-    "skill-creator@claude-plugins-official": true
-  },
   "worktree": {
     "baseRef": "head"
+  },
+  "enabledPlugins": {
+    "pyright-lsp@claude-plugins-official": true,
+    "skill-creator@claude-plugins-official": true,
+    "skill-workshop@gusmcgee": true
   }
 }

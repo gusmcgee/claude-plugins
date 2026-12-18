@@ -18,6 +18,8 @@ don't end up with two:
 ```
 claude plugin install pyright-lsp@claude-plugins-official --scope project
 claude plugin install skill-creator@claude-plugins-official --scope project
+claude plugin marketplace add ./ --scope local
+claude plugin install skill-workshop@gusmcgee --scope project
 ```
 
 They're for developing this repo only. A shipped skill must stay self-contained: never make it
@@ -25,6 +27,7 @@ call, mention or depend on any of them, or on any other skill.
 
 | Skill or agent | Use it for |
 |---|---|
+| `skill-workshop` (this repo's own plugin) | Any work on a plugin here: the house style, adding a plugin, the docs pipeline and the dev loop (new, improve, fix). It brings in `skill-creator`. |
 | `skill-creator` | Creating or editing a skill, its description and its evals. Use claude.ai's `anthropic-skills:skill-creator` if you have it, else the `skill-creator` plugin. Either way, write evals in the format below. |
 | `pyright-lsp` | Type errors as you edit. Needs `pyright-langserver`, which comes with `pyright` (`brew install pyright` or `npm install -g pyright`). |
 | `claude-code-guide` agent (built in) | Checking any claim about how Claude Code works against the current docs before building on it. |
