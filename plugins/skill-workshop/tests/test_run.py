@@ -161,6 +161,21 @@ class RootTests(Base):
         self.assertTrue((self.root / ".dev-runs" / "ACTIVE").exists())
         self.assertFalse((wt / ".dev-runs").exists())
 
+    def test_record_pass_counts_the_worktree_being_edited(self) -> None:
+        self.write("plugins/demo/skills/demo/SKILL.md", "short\n")
+        git("add", "-A", cwd=self.root)
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "demo", cwd=self.root)
+        self.init("fix", "--plugin", "plugins/demo")
+        wt = Path(self._tmp.name).resolve() / "wt"
+        git("worktree", "add", "-q", str(wt), cwd=self.root)
+        (wt / "plugins/demo/skills/demo/SKILL.md").write_text("word " * 1500, encoding="utf-8")
+        r = self.run_py("record-pass", "--blocker", "0", "--major", "0", "--minor", "0",
+                        cwd=wt, project=wt)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        row = json.loads(r.stdout)
+        self.assertEqual(row["docs_words"], 1500)
+        self.assertEqual(row["over_limit"], ["plugins/demo/skills/demo/SKILL.md"])
+
     def test_outside_git_without_project_dir_fails(self) -> None:
         bare = Path(self._tmp.name).resolve() / "plain"
         bare.mkdir()

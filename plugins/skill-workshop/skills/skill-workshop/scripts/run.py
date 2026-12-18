@@ -70,6 +70,14 @@ def find_root() -> Path:
     return (start / r.stdout.strip()).resolve().parent
 
 
+def work_root() -> Path:
+    """The checkout being edited, which is a linked worktree when the loop works in one."""
+    start = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
+    r = subprocess.run(["git", "-C", str(start), "rev-parse", "--show-toplevel"],
+                       capture_output=True, text=True)
+    return Path(r.stdout.strip()).resolve() if r.returncode == 0 else find_root()
+
+
 def repo_rel(root: Path, path: str) -> str:
     rel = os.path.relpath(Path(path).resolve() if Path(path).is_absolute() else root / path, root)
     if rel.startswith(".."):
@@ -252,10 +260,11 @@ def improved(new: dict, old: dict) -> bool:
 def cmd_record_pass(runs: Runs, a: argparse.Namespace) -> None:
     run = runs.active()
     limits = run["word_limits"]
-    words = {p: len(read(runs.root / p).split()) for p in limits}
+    work = work_root()
+    words = {p: len(read(work / p).split()) for p in limits}
     lines = 0
     if run.get("plugin"):
-        lines = sum(len(read(f).splitlines()) for f in (runs.root / run["plugin"]).rglob("*.py")
+        lines = sum(len(read(f).splitlines()) for f in (work / run["plugin"]).rglob("*.py")
                     if not any(part.endswith("-workspace") for part in f.parts))
     row = {"n": len(run["passes"]) + 1, "at": now(),
            "gates_passing": sum(g["status"] == "pass" for g in run["gates"]),
