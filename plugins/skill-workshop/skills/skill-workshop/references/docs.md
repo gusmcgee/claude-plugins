@@ -42,7 +42,7 @@ Each figure goes in the README like this, with the `<img>` tag on one line:
 
 The paragraph after a figure explains solid versus dashed lines and any example numbers in it.
 
-Start from knowledge-base's `docs/explainer/build.py` and `render.py`. render.py imports `FIGS`
+Start from its `build.py` and `render.py`. render.py imports `FIGS`
 and `STYLE`, so keep build.py an importable module with no side effects: one function per figure,
 `FIGS = [(name, fn), ...]`, an `ALT` dict, and `STYLE` with the light colors on `:root` and dark
 overrides on `:root[data-theme="dark"]`. Lane colors: you `#b88a00`, Claude `#3345b5`, a script

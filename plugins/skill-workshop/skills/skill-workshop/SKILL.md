@@ -20,11 +20,13 @@ passes when they happen.
 
 ## Pick a mode
 
-- **fix**, for a bug or small change you can write a failing test for before you start. No
-  touchpoints.
-- **improve**, for making an existing skill better or converting one to house style. A run that
-  builds a new copy of a plugin also follows new-plugin.md.
-- **new**, for a plugin built from scratch, starting from a design doc.
+- **fix**, for a bug or small change you can write a failing test for before you start: reproduce,
+  test, fix, one diff review. No touchpoints.
+- **improve**, for making an existing skill better or converting one to house style: a walking
+  skeleton, then passes of review and cold runs. A run that builds a new copy of a plugin also
+  follows new-plugin.md.
+- **new**, for a plugin built from scratch: a design doc reviewed until clean, then spikes, a
+  walking skeleton, contracts and parallel builders.
 
 ## Start a run
 
@@ -32,10 +34,11 @@ passes when they happen.
 python3 "${CLAUDE_SKILL_DIR}/scripts/run.py" init <slug> --task "<one line>" --mode fix --plugin plugins/<name>
 ```
 
-Use `--mode improve` or `--mode new` as needed, and `--budget N` for passes. The run folder is
-`.dev-runs/<date>-<slug>/` at the repo root. When the edits happen in another checkout, like a
-worktree, add `--work <path>` (or run `work <path>` later) so gates and diffs measure it. A quick
-fix asked for while a run is open is a plain edit, without run.py.
+Use `--mode improve` or `--mode new` as needed, and `--budget N` for passes (a pass is one round of
+review and test, closed by `record-pass`). `--plugin` may name a folder that doesn't exist yet. The
+run folder is `.dev-runs/<date>-<slug>/` at the repo root. When the edits happen in another
+checkout, like a worktree, add `--work <path>` (or run `work <path>` later) so gates and diffs
+measure it. A quick fix asked for while a run is open is a plain edit, without run.py.
 
 Then `run.py next` prints the current step and what to do in it.
 

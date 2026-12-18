@@ -1,6 +1,5 @@
 # The loop, step by step
 
-A pass is one round of review and test, closed by `record-pass`.
 
 ## plan
 
