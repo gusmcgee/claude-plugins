@@ -13,3 +13,6 @@ plugins/*/skills/*-workspace/
 # gooder-writing: private owner notes and throwaway spikes
 plugins/gooder-writing/NOTES.md
 plugins/gooder-writing/spikes/
+
+# Dev-loop runs and baselines (skill-workshop), kept locally
+.dev-runs/
