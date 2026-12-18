@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -73,6 +74,21 @@ class Base(unittest.TestCase):
             "-m", "c", cwd=self.root)
         return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.root, check=True,
                               capture_output=True, text=True).stdout.strip()
+
+    def worktree(self) -> Path:
+        wt = Path(self._tmp.name).resolve() / "wt"
+        git("worktree", "add", "-q", str(wt), cwd=self.root)
+        return wt
+
+    def eval_file(self, name: str, cost: float, rate: float = 0.8,
+                  cases: tuple[str, ...] = ("a", "b")) -> str:
+        runs = [{"turns": 4, "costUsd": cost, "durationSeconds": 30},
+                {"turns": 6, "costUsd": cost * 3, "durationSeconds": 50}]
+        doc = {"aggregates": {"overallPassRate": rate},
+               "cases": [{"name": cases[0],
+                          "arms": {"with": runs[:1], "without": [{"turns": 99}]}}]
+               + [{"name": c, "arms": {"with": runs[1:]}} for c in cases[1:]]}
+        return str(self.write(name, json.dumps(doc)))
 
 
 class InitTests(Base):
@@ -167,34 +183,53 @@ class RootTests(Base):
         self.assertTrue((self.root / ".dev-runs" / "ACTIVE").exists())
 
     def test_linked_worktree_uses_main_checkout(self) -> None:
-        wt = Path(self._tmp.name).resolve() / "wt"
-        git("worktree", "add", "-q", str(wt), cwd=self.root)
+        wt = self.worktree()
         r = self.run_py("init", "demo", "--task", "x", "--mode", "fix", cwd=wt, project=None)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue((self.root / ".dev-runs" / "ACTIVE").exists())
         self.assertFalse((wt / ".dev-runs").exists())
 
     def test_project_dir_in_linked_worktree_uses_main_checkout(self) -> None:
-        wt = Path(self._tmp.name).resolve() / "wt"
-        git("worktree", "add", "-q", str(wt), cwd=self.root)
+        wt = self.worktree()
         r = self.run_py("init", "demo", "--task", "x", "--mode", "fix", cwd=wt, project=wt)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue((self.root / ".dev-runs" / "ACTIVE").exists())
         self.assertFalse((wt / ".dev-runs").exists())
 
-    def test_record_pass_counts_the_worktree_being_edited(self) -> None:
+    def test_work_checkout_is_measured_from_anywhere(self) -> None:
         self.write("plugins/demo/skills/demo/SKILL.md", "short\n")
-        git("add", "-A", cwd=self.root)
-        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "demo", cwd=self.root)
+        self.commit()
         self.init("fix", "--plugin", "plugins/demo")
-        wt = Path(self._tmp.name).resolve() / "wt"
-        git("worktree", "add", "-q", str(wt), cwd=self.root)
+        wt = self.worktree()
+        self.assertEqual(self.ok("work", str(wt)), {"work": str(wt)})
+        self.ok("limit", str(wt / "plugins/demo/README.md"), "50")
         (wt / "plugins/demo/skills/demo/SKILL.md").write_text("word " * 1500, encoding="utf-8")
-        r = self.run_py("record-pass", cwd=wt, project=wt)
+        for cwd in (self.root, wt):
+            r = self.run_py("record-pass", cwd=cwd, project=cwd)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            row = json.loads(r.stdout)
+            self.assertEqual(row["docs_words"], 1500)
+            self.assertEqual(row["over_limit"], ["plugins/demo/skills/demo/SKILL.md"])
+        self.assertIn("plugins/demo/README.md", self.run_json()["word_limits"])
+
+    def test_work_defaults_to_the_main_checkout(self) -> None:
+        self.write("doc.md", "one two")
+        self.commit()
+        wt = self.worktree()
+        (wt / "doc.md").write_text("one two three four", encoding="utf-8")
+        r = self.run_py("init", "demo", "--task", "x", "--mode", "fix", cwd=wt, project=wt)
         self.assertEqual(r.returncode, 0, r.stderr)
-        row = json.loads(r.stdout)
-        self.assertEqual(row["docs_words"], 1500)
-        self.assertEqual(row["over_limit"], ["plugins/demo/skills/demo/SKILL.md"])
+        self.assertEqual(self.run_json()["work"], str(self.root))
+        self.ok("limit", "doc.md", "100")
+        r = self.run_py("record-pass", cwd=wt, project=wt)
+        self.assertEqual(json.loads(r.stdout)["docs_words"], 2)
+
+    def test_init_takes_a_work_checkout(self) -> None:
+        wt = self.worktree()
+        (wt / "sub").mkdir()
+        self.init("fix", "--work", str(wt / "sub"))
+        self.assertEqual(self.run_json()["work"], str(wt))
+        self.assertEqual(self.run_py("work", str(self.root.parent / "nope")).returncode, 2)
 
     def test_outside_git_without_project_dir_fails(self) -> None:
         bare = Path(self._tmp.name).resolve() / "plain"
@@ -224,6 +259,7 @@ class StatusTests(Base):
         self.commit()
         self.record()
         self.write("references/doc.md", "one two three")
+        self.commit()
         self.record()
         r = self.run_py("status")
         self.assertEqual(r.returncode, 0)
@@ -251,6 +287,20 @@ class StatusTests(Base):
         self.ok("close")
         r = self.run_py("status", "--hook")
         self.assertEqual((r.returncode, r.stdout), (0, ""))
+
+    def test_status_without_run_lists_parked_runs(self) -> None:
+        first = self.init()
+        self.ok("park")
+        second = self.ok("init", "other", "--task", "Other task", "--mode", "improve")["id"]
+        self.ok("park")
+        closed = self.ok("init", "gone", "--task", "Closed task", "--mode", "fix")["id"]
+        self.ok("close")
+        r = self.run_py("status")
+        self.assertEqual(r.returncode, 1)
+        for part in (first, "reproduce", "Do the thing", second, "plan", "Other task"):
+            self.assertIn(part, r.stdout)
+        self.assertNotIn(closed, r.stdout)
+        self.assertEqual(self.run_py("status", "--hook").stdout, "")
 
 
 class StepTests(Base):
@@ -302,10 +352,19 @@ class GateTests(Base):
                          [{"id": "g1", "text": "Tests pass", "status": "pass",
                            "evidence": "all green", "cmd": None}])
 
-    def test_duplicate_and_unknown(self) -> None:
+    def test_add_on_an_existing_id_updates_it(self) -> None:
+        self.init()
+        self.ok("gate", "add", "g1", "Tests pass")
+        self.ok("gate", "g1", "pass", "--evidence", "looked fine")
+        self.ok("gate", "add", "g1", "Unit tests pass", "--cmd", "true")
+        self.assertEqual(self.run_json()["gates"],
+                         [{"id": "g1", "text": "Unit tests pass", "status": "pass",
+                           "evidence": "looked fine", "cmd": "true"}])
+        self.assertEqual(self.ok("gate", "run", "g1")["gates"][0]["exit"], 0)
+
+    def test_unknown_and_bad_input(self) -> None:
         self.init()
         self.ok("gate", "add", "g1", "x")
-        self.assertEqual(self.run_py("gate", "add", "g1", "y").returncode, 2)
         self.assertEqual(self.run_py("gate", "nope", "pass", "--evidence", "e").returncode, 2)
         self.assertEqual(self.run_py("gate", "g1", "maybe", "--evidence", "e").returncode, 2)
         self.assertEqual(self.run_py("gate", "g1", "pass").returncode, 2)
@@ -355,12 +414,12 @@ class GateTests(Base):
     def test_run_uses_the_checkout_being_edited(self) -> None:
         self.init()
         self.ok("gate", "add", "m", "Marker exists", "--cmd", "test -f marker")
-        wt = Path(self._tmp.name).resolve() / "wt"
-        git("worktree", "add", "-q", str(wt), cwd=self.root)
+        wt = self.worktree()
         (wt / "marker").write_text("")
-        r = self.run_py("gate", "run", "m", cwd=wt, project=wt)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.run_py("gate", "run", "m").returncode, 1)
+        self.assertEqual(self.run_py("gate", "run", "m", cwd=wt, project=wt).returncode, 1)
+        self.ok("work", str(wt))
+        self.ok("gate", "run", "m")
+        self.ok("verify")
 
     def test_verify_reruns_command_gates(self) -> None:
         self.init()
@@ -429,8 +488,8 @@ class BudgetAndParkTests(Base):
         self.ok("park")
         self.assertEqual(self.ok("resume", first), {"id": first, "parked": False})
         self.assertEqual(self.run_json()["id"], first)
-        self.assertTrue(json.loads(
-            (self.root / ".dev-runs" / second / "run.json").read_text())["parked"])
+        self.ok("park")
+        self.assertIn(second, self.run_py("status").stdout)
 
     def test_resume_a_run_parked_by_hand(self) -> None:
         rid = self.init()
@@ -451,6 +510,9 @@ class RecordPassTests(Base):
         self.write("plugins/p/skills/p/references/a.md", "alpha\tbeta\n\ngamma")
         self.write("plugins/p/skills/p/scripts/x.py", "a = 1\nb = 2\n\nc = 3\n")
         self.write("plugins/p/tests/t.py", "pass\n")
+        self.write("plugins/p/evals/case/.deps/other/big.py", "x = 1\n" * 50)
+        self.write("plugins/p/evals/check.py", "x = 1\n")
+        self.write("plugins/p/skills/p-workspace/iter.py", "x = 1\n")
         self.init("improve", "--plugin", "plugins/p")
         row = self.record()
         self.assertEqual(row["words"], {"plugins/p/skills/p/SKILL.md": 9,
@@ -472,8 +534,7 @@ class RecordPassTests(Base):
 
     def test_row_fields(self) -> None:
         self.init()
-        self.ok("gate", "add", "g", "x")
-        self.ok("gate", "g", "pass", "--evidence", "e")
+        self.ok("gate", "add", "g", "x", "--cmd", "true")
         head = self.commit()
         row = self.ok("record-pass", "--blocker", "1", "--major", "2", "--minor", "3",
                       "--eval-pass-rate", "0.75", "--cold-run-failures", "4")
@@ -488,13 +549,13 @@ class RecordPassTests(Base):
         self.init()
         self.assertEqual(self.record()["findings"], {"blocker": 0, "major": 0, "minor": 0})
 
-    def test_words_delta_and_files_changed(self) -> None:
+    def test_files_changed_counts_commits_only(self) -> None:
         self.write("doc.md", "one two three")
         self.write("other.txt", "x")
         self.init()
         self.ok("limit", "doc.md", "100")
         self.commit()
-        self.record()
+        self.assertEqual(self.record()["flags"], [])
         self.write("doc.md", "one")
         self.write("other.txt", "y")
         self.commit()
@@ -502,21 +563,31 @@ class RecordPassTests(Base):
         git("add", "new.txt", cwd=self.root)
         row = self.record()
         self.assertEqual(row["words_delta"], -2)
-        self.assertEqual(row["files_changed"], ["doc.md", "new.txt", "other.txt"])
+        self.assertEqual(row["files_changed"], ["doc.md", "other.txt"])
+        self.assertIn("uncommitted", row["flags"])
+        self.commit()
+        row = self.record()
+        self.assertEqual(row["files_changed"], ["new.txt"])
+        self.assertNotIn("uncommitted", row["flags"])
 
-    def eval_file(self, name: str, cost: float) -> str:
-        runs = [{"turns": 4, "costUsd": cost, "durationSeconds": 30},
-                {"turns": 6, "costUsd": cost * 3, "durationSeconds": 50}]
-        doc = {"aggregates": {"overallPassRate": 0.8},
-               "cases": [{"arms": {"with": runs[:1], "without": [{"turns": 99}]}},
-                         {"arms": {"with": runs[1:]}}]}
-        return str(self.write(name, json.dumps(doc)))
+    def test_record_pass_reruns_command_gates(self) -> None:
+        self.init()
+        self.ok("gate", "add", "t", "Tests pass", "--cmd", "test -f ok")
+        self.ok("gate", "add", "owner", "Owner checks it")
+        self.ok("gate", "owner", "pass", "--evidence", "looks fine")
+        self.write("ok", "")
+        self.ok("gate", "run", "t")
+        (self.root / "ok").unlink()
+        row = self.record()
+        self.assertEqual((row["passing"], row["failing"]), ([], ["t"]))
+        self.assertEqual(self.run_json()["gates"][0]["status"], "fail")
 
     def test_eval_json(self) -> None:
         self.init()
         row = self.record("--eval-json", self.eval_file("eval.json", 0.5))
         self.assertEqual((row["eval_pass_rate"], row["eval_turns"], row["eval_cost_usd"],
-                          row["eval_seconds"]), (0.8, 5.0, 1.0, 40.0))
+                          row["eval_seconds"], row["eval_cases"]),
+                         (0.8, 5.0, 1.0, 40.0, ["a", "b"]))
         row = self.record("--eval-json", self.eval_file("dearer.json", 1.0))
         self.assertIn("cost_up", row["flags"])
         self.assertNotIn("eval_rate_down", row["flags"])
@@ -529,6 +600,16 @@ class RecordPassTests(Base):
         self.assertEqual(r.returncode, 2)
         self.assertEqual(len(self.run_json()["passes"]), 3)
 
+    def test_eval_flags_need_the_same_cases(self) -> None:
+        self.init()
+        self.record("--eval-json", self.eval_file("full.json", 0.5, 0.8, ("a", "b")))
+        row = self.record("--eval-json", self.eval_file("slice.json", 2.0, 0.5, ("a",)))
+        self.assertNotIn("eval_rate_down", row["flags"])
+        self.assertNotIn("cost_up", row["flags"])
+        row = self.record("--eval-json", self.eval_file("slice2.json", 3.0, 0.4, ("a",)))
+        self.assertIn("eval_rate_down", row["flags"])
+        self.assertIn("cost_up", row["flags"])
+
 
 class VerdictTests(Base):
     def setUp(self) -> None:
@@ -538,8 +619,8 @@ class VerdictTests(Base):
         self.write("b.txt", "0")
         self.init()
         self.ok("limit", "references/doc.md", "100")
-        self.ok("gate", "add", "g1", "x")
-        self.ok("gate", "add", "g2", "y")
+        self.ok("gate", "add", "g1", "x", "--cmd", "test -f g1.ok")
+        self.ok("gate", "add", "g2", "y", "--cmd", "test -f g2.ok")
         self.commit()
         row = self.record()
         self.assertEqual((row["verdict"], row["flags"]), ("first", []))
@@ -557,10 +638,8 @@ class VerdictTests(Base):
         self.assertEqual(row["flags"], ["no_gate_progress", "words_grew_no_gate"])
 
     def test_same_files_churning_is_a_flag(self) -> None:
-        self.ok("gate", "g1", "pass", "--evidence", "e")
-        self.edit_pass(10, "a.txt")
-        self.ok("gate", "g2", "pass", "--evidence", "e")
-        row = self.edit_pass(10, "a.txt")
+        self.edit_pass(10, "a.txt", "g1.ok")
+        row = self.edit_pass(10, "a.txt", "g2.ok")
         self.assertEqual((row["verdict"], row["flags"]), ("improved", ["same_files_churned"]))
 
     def test_two_passes_without_progress_stall(self) -> None:
@@ -570,10 +649,17 @@ class VerdictTests(Base):
 
     def test_a_newly_passing_gate_is_progress(self) -> None:
         self.assertEqual(self.edit_pass(11, "a.txt")["verdict"], "improved")
-        self.ok("gate", "g1", "pass", "--evidence", "e")
-        self.assertEqual(self.edit_pass(12, "a.txt")["verdict"], "improved")
+        self.assertEqual(self.edit_pass(12, "a.txt", "g1.ok")["verdict"], "improved")
         self.assertEqual(self.edit_pass(13, "a.txt")["verdict"], "improved")
         self.assertEqual(self.edit_pass(14, "a.txt")["verdict"], "stalled")
+
+    def test_manual_and_new_gates_are_not_progress(self) -> None:
+        self.ok("gate", "add", "owner", "Owner checks it")
+        self.edit_pass(10, "a.txt")
+        self.ok("gate", "owner", "pass", "--evidence", "looks fine")
+        self.ok("gate", "add", "g3", "z", "--cmd", "true")
+        row = self.edit_pass(10, "b.txt")
+        self.assertEqual((row["verdict"], row["passing"]), ("stalled", ["g3"]))
 
     def test_an_eval_gain_is_progress(self) -> None:
         self.edit_pass(10, "a.txt", extra=("--eval-pass-rate", "0.5"))
@@ -583,6 +669,11 @@ class VerdictTests(Base):
         self.assertEqual(row["verdict"], "improved")
         self.assertIn("eval_rate_down", row["flags"])
         self.assertEqual(self.edit_pass(10, "b.txt")["verdict"], "stalled")
+
+    def test_an_eval_gain_on_other_cases_is_not_progress(self) -> None:
+        self.edit_pass(10, "a.txt", extra=("--eval-json", self.eval_file("s.json", 1, 0.5, ("a",))))
+        row = self.edit_pass(10, "b.txt", extra=("--eval-json", self.eval_file("f.json", 1, 0.9)))
+        self.assertEqual(row["verdict"], "stalled")
 
     def test_findings_no_longer_decide(self) -> None:
         self.edit_pass(10, "a.txt")
@@ -599,21 +690,23 @@ class VerdictTests(Base):
 
 
 class RatchetTests(Base):
-    def test_limits_fall_with_the_file_but_not_below_default(self) -> None:
+    def test_limits_fall_only_when_the_file_shrinks(self) -> None:
         self.write("plugins/p/skills/p/SKILL.md", "w " * 1500)
         self.write("plugins/p/skills/p/references/r.md", "w " * 900)
         self.write("README.md", "w " * 50)
         self.init("improve", "--plugin", "plugins/p")
         self.ok("limit", "README.md", "300")
-        self.ok("limit", "gone.md", "40")
+        self.record()
+        self.record()
+        self.assertEqual(self.run_json()["word_limits"]["README.md"], 300)
         self.write("plugins/p/skills/p/SKILL.md", "w " * 1200)
         self.write("plugins/p/skills/p/references/r.md", "w " * 500)
+        self.write("README.md", "w " * 40)
         self.record()
         self.assertEqual(self.run_json()["word_limits"], {
             "plugins/p/skills/p/SKILL.md": 1200,
             "plugins/p/skills/p/references/r.md": 800,
-            "README.md": 50,
-            "gone.md": 40,
+            "README.md": 40,
         })
         self.write("plugins/p/skills/p/SKILL.md", "w " * 1300)
         row = self.record()
@@ -624,6 +717,8 @@ class RatchetTests(Base):
         self.write("plugins/p/skills/p/SKILL.md", "w " * 10)
         self.init("improve", "--plugin", "plugins/p")
         self.ok("limit", "plugins/p/skills/p/SKILL.md", "400")
+        self.record()
+        self.write("plugins/p/skills/p/SKILL.md", "w " * 5)
         self.record()
         self.assertEqual(self.run_json()["word_limits"]["plugins/p/skills/p/SKILL.md"], 400)
 
@@ -639,23 +734,36 @@ class CloseAndReportTests(Base):
         self.assertTrue(run["abandoned"])
         self.assertEqual(self.run_py("close").returncode, 1)
 
-    def test_close_refuses_while_a_command_gate_is_not_passing(self) -> None:
+    def test_close_reruns_gates_and_needs_every_gate_passing(self) -> None:
         self.init()
         self.ok("gate", "add", "owner", "Owner checks it")
         self.ok("gate", "add", "t", "Tests pass", "--cmd", "test -f ok")
-        r = self.run_py("close")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("t", r.stderr)
-        self.run_py("gate", "run")
-        self.assertEqual(self.run_py("close").returncode, 1)
         self.write("ok", "")
         self.ok("verify")
+        (self.root / "ok").unlink()
+        r = self.run_py("close")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("owner, t", r.stderr)
+        self.write("ok", "")
+        r = self.run_py("close")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("not passing: owner;", r.stderr)
+        self.ok("gate", "owner", "pass", "--evidence", "owner said yes")
+        self.ok("close")
+
+    def test_close_runs_gates_in_the_work_checkout(self) -> None:
+        self.init()
+        self.ok("gate", "add", "m", "Marker exists", "--cmd", "test -f marker")
+        wt = self.worktree()
+        (wt / "marker").write_text("")
+        self.assertEqual(self.run_py("close").returncode, 1)
+        self.ok("work", str(wt))
         self.ok("close")
 
     def test_abandon_closes_with_failing_gates(self) -> None:
         self.init()
         self.ok("gate", "add", "t", "Tests pass", "--cmd", "false")
-        self.run_py("gate", "run")
+        self.ok("gate", "add", "owner", "Owner checks it")
         self.assertTrue(self.ok("close", "--abandon")["abandoned"])
 
     def test_report_order(self) -> None:
@@ -692,11 +800,21 @@ class CloseAndReportTests(Base):
                      "| 1 |", "no_gate_progress", "| 5 / 0.25 / 40 |"):
             self.assertIn(part, text)
 
-    def test_report_after_close_uses_latest_run(self) -> None:
-        rid = self.init()
+    def test_report_picks_named_then_active_then_last_closed(self) -> None:
+        self.assertEqual(self.run_py("report").returncode, 1)
+        demo = self.init()
+        self.ok("park")
+        other = self.ok("init", "other", "--task", "x", "--mode", "fix")["id"]
         self.ok("close")
-        out = self.ok("report")
-        self.assertEqual(Path(out["path"]), self.root / ".dev-runs" / rid / "REPORT.md")
+        time.sleep(1.1)
+        self.ok("resume", demo)
+        self.ok("close")
+        base = self.root / ".dev-runs"
+        self.assertEqual(Path(self.ok("report")["path"]), base / demo / "REPORT.md")
+        self.assertEqual(Path(self.ok("report", other)["path"]), base / other / "REPORT.md")
+        third = self.ok("init", "third", "--task", "x", "--mode", "fix")["id"]
+        self.assertEqual(Path(self.ok("report")["path"]), base / third / "REPORT.md")
+        self.assertEqual(self.run_py("report", "2020-01-01-nope").returncode, 2)
 
 
 class HooksTests(unittest.TestCase):

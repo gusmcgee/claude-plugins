@@ -4,10 +4,12 @@
 State lives in <root>/.dev-runs/<YYYY-MM-DD-slug>/run.json, and <root>/.dev-runs/ACTIVE holds the
 open run's id. <root> is the main checkout of the git repo holding $CLAUDE_PROJECT_DIR, else the
 cwd, so a session in a linked worktree still finds the run. Gate commands, word counts and diffs
-use the checkout being edited, which is that worktree.
+use the run's work checkout (init --work, or the work command; default <root>).
 
 Usage:
   run.py init <slug> --task "<text>" --mode new|improve|fix [--budget N] [--plugin plugins/<name>]
+              [--work <path>]
+  run.py work <path>
   run.py status [--hook]
   run.py next
   run.py advance
@@ -25,7 +27,7 @@ Usage:
   run.py park
   run.py resume <id>
   run.py close [--abandon]
-  run.py report
+  run.py report [<id>]
 
 Every command but plain status prints one JSON line; status --hook prints SessionStart hook
 JSON, or nothing when no run is open. Exit codes: 0 ok, 1 check failed or nothing to do,
@@ -84,9 +86,9 @@ def find_root() -> Path:
     return (start_dir() / common).resolve().parent
 
 
-def work_root() -> Path:
-    top = git(start_dir(), "rev-parse", "--show-toplevel")
-    return Path(top).resolve() if top else find_root()
+def checkout(path: str) -> str:
+    top = git(Path(path), "rev-parse", "--show-toplevel")
+    return str(Path(top).resolve()) if top else fail(f"{path} is not in a git checkout", 2)
 
 
 def repo_rel(root: Path, path: str) -> str:
@@ -131,6 +133,13 @@ class Runs:
         text = read(self.base / rid / "run.json")
         return json.loads(text) if text else fail(f"run {rid} has no run.json", 2)
 
+    def all(self) -> list[dict]:
+        return [json.loads(p.read_text(encoding="utf-8"))
+                for p in sorted(self.base.glob("*/run.json"))]
+
+    def work(self, run: dict) -> Path:
+        return Path(run.get("work") or self.root)
+
     def active(self) -> dict:
         rid = self.active_id()
         if not rid:
@@ -157,11 +166,12 @@ def cmd_init(runs: Runs, a: argparse.Namespace) -> None:
     rid = f"{datetime.date.today().isoformat()}-{a.slug}"
     if (runs.base / rid).exists():
         fail(f"run {rid} already exists")
+    work = Path(checkout(a.work)) if a.work else runs.root
     run = {"id": rid, "task": a.task, "mode": a.mode, "step": STEPS[a.mode][0],
-           "budget_passes": a.budget, "plugin": a.plugin and repo_rel(runs.root, a.plugin),
-           "opened": now(), "closed": None, "abandoned": False, "parked": False, "gates": [],
+           "budget_passes": a.budget, "plugin": a.plugin and repo_rel(work, a.plugin),
+           "work": str(work), "opened": now(), "closed": None, "abandoned": False, "gates": [],
            "word_limits": {}, "passes": [], "decisions": []}
-    track(run, work_root(), grandfather=True)
+    track(run, work, grandfather=True)
     (runs.base / rid).mkdir(parents=True)
     runs.save(run)
     runs.set_active(rid)
@@ -196,9 +206,21 @@ def status_text(run: dict) -> str:
     return "\n".join(lines + [RESUME]) + "\n"
 
 
+def cmd_work(runs: Runs, a: argparse.Namespace) -> None:
+    run = runs.active()
+    run["work"] = checkout(a.path)
+    runs.save(run)
+    emit({"work": run["work"]})
+
+
 def cmd_status(runs: Runs, a: argparse.Namespace) -> None:
-    if a.hook and not runs.active_id():
-        return
+    if not runs.active_id():
+        if a.hook:
+            return
+        parked = [r for r in runs.all() if not r["closed"]]
+        sys.stdout.write("No open skill-workshop run." + "".join(
+            f"\n  {r['id']} (step {r['step'] or 'done'}): {r['task']}" for r in parked) + "\n")
+        sys.exit(1)
     run = runs.active()
     text = status_text(run)
     (runs.base / run["id"] / "STATUS.md").write_text(text, encoding="utf-8")
@@ -234,14 +256,15 @@ def cmd_goto(runs: Runs, a: argparse.Namespace) -> None:
     emit(step_out(a.step))
 
 
-def run_gates(gates: list[dict]) -> None:
-    work = work_root()
+def run_gates(gates: list[dict], work: Path) -> list[dict]:
+    gates = [g for g in gates if g.get("cmd")]
     for g in gates:
         r = subprocess.run(g["cmd"], shell=True, cwd=work, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, text=True, errors="replace")
         tail = r.stdout.rstrip("\n").splitlines()[-EVIDENCE_LINES:]
         g.update(status="pass" if r.returncode == 0 else "fail", exit=r.returncode,
                  evidence="\n".join(tail))
+    return gates
 
 
 def cmd_gate(runs: Runs, a: argparse.Namespace) -> None:
@@ -257,18 +280,17 @@ def cmd_gate(runs: Runs, a: argparse.Namespace) -> None:
         gate.update(status=a.args[1], evidence=a.evidence)
         out: object = gate
     elif len(a.args) == 3 and a.args[0] == "add":
-        gid, text = a.args[1], a.args[2]
-        if gid in gates:
-            fail(f"gate {gid} already exists", 2)
-        out = {"id": gid, "text": text, "status": "open", "evidence": "", "cmd": a.cmd}
-        run["gates"].append(out)
+        gate = gates.get(a.args[1])
+        if gate is None:
+            gate = {"id": a.args[1], "status": "open", "evidence": ""}
+            run["gates"].append(gate)
+        gate.update(text=a.args[2], cmd=a.cmd)
+        out = gate
     elif a.args[0] == "run" and len(a.args) <= 2:
-        chosen = [g for g in run["gates"] if g.get("cmd")]
-        if len(a.args) == 2:
-            chosen = [g for g in chosen if g["id"] == a.args[1]]
-            if not chosen:
-                fail(f"no gate {a.args[1]} with a command", 2)
-        run_gates(chosen)
+        picked = [g for g in run["gates"] if len(a.args) == 1 or g["id"] == a.args[1]]
+        chosen = run_gates(picked, runs.work(run))
+        if len(a.args) == 2 and not chosen:
+            fail(f"no gate {a.args[1]} with a command", 2)
         out = {"gates": chosen}
         failed = any(g["status"] == "fail" for g in chosen)
     else:
@@ -282,8 +304,7 @@ def cmd_gate(runs: Runs, a: argparse.Namespace) -> None:
 
 def cmd_verify(runs: Runs, a: argparse.Namespace) -> None:
     run = runs.active()
-    chosen = [g for g in run["gates"] if g.get("cmd")]
-    run_gates(chosen)
+    chosen = run_gates(run["gates"], runs.work(run))
     runs.save(run)
     failing = [g["id"] for g in chosen if g["status"] == "fail"]
     emit({"passing": [g["id"] for g in chosen if g["status"] == "pass"], "failing": failing,
@@ -294,7 +315,7 @@ def cmd_verify(runs: Runs, a: argparse.Namespace) -> None:
 
 def cmd_limit(runs: Runs, a: argparse.Namespace) -> None:
     run = runs.active()
-    path = repo_rel(runs.root, a.path)
+    path = repo_rel(runs.work(run), a.path)
     run["word_limits"][path] = a.words
     runs.save(run)
     emit({"path": path, "words": a.words})
@@ -330,12 +351,13 @@ def cmd_decide(runs: Runs, a: argparse.Namespace) -> None:
 
 def eval_measures(a: argparse.Namespace) -> dict:
     out = {"eval_pass_rate": a.eval_pass_rate, "eval_turns": None, "eval_cost_usd": None,
-           "eval_seconds": None}
+           "eval_seconds": None, "eval_cases": None}
     if a.eval_json is None:
         return out
     try:
         doc = json.loads(Path(a.eval_json).read_text(encoding="utf-8"))
         out["eval_pass_rate"] = float(doc["aggregates"]["overallPassRate"])
+        out["eval_cases"] = sorted(str(c.get("name")) for c in doc.get("cases", []))
         runs = [r for c in doc.get("cases", []) for r in c.get("arms", {}).get("with", [])]
         for key, field in (("eval_turns", "turns"), ("eval_cost_usd", "costUsd"),
                            ("eval_seconds", "durationSeconds")):
@@ -347,17 +369,19 @@ def eval_measures(a: argparse.Namespace) -> dict:
 
 
 def rose(old: dict, new: dict, key: str) -> bool:
-    return old.get(key) is not None and new.get(key) is not None and new[key] > old[key]
+    """Eval measures only compare across passes that ran the same cases."""
+    return (old.get("eval_cases") == new.get("eval_cases") and old.get(key) is not None
+            and new.get(key) is not None and new[key] > old[key])
 
 
 def new_gate(old: dict, new: dict) -> bool:
-    return bool(set(new["passing"]) - set(old.get("passing", [])))
+    return bool(set(new["passing"]) & set(old.get("failing", [])))
 
 
 def assess(rows: list[dict]) -> tuple[str, list[str]]:
     """Only two passes without progress stall; the flags send the rest to a reasoned look."""
     cur = rows[-1]
-    flags = ["over_limit"] if cur["over_limit"] else []
+    flags = [k for k in ("over_limit", "uncommitted") if cur[k]]
     if len(rows) >= 2:
         prev = rows[-2]
         if not new_gate(prev, cur):
@@ -379,34 +403,39 @@ def assess(rows: list[dict]) -> tuple[str, list[str]]:
 def cmd_record_pass(runs: Runs, a: argparse.Namespace) -> None:
     run = runs.active()
     measures = eval_measures(a)
-    work = work_root()
+    work = runs.work(run)
+    gates = run_gates(run["gates"], work)
     track(run, work, grandfather=False)
     limits = run["word_limits"]
     words = {p: len(read(work / p).split()) for p in limits}
     lines = 0
     if run["plugin"]:
-        lines = sum(len(read(f).splitlines()) for f in (work / run["plugin"]).rglob("*.py")
-                    if not any(part.endswith("-workspace") for part in f.parts))
+        plugin = work / run["plugin"]
+        lines = sum(len(read(f).splitlines()) for f in plugin.rglob("*.py")
+                    if not any(part == "evals" or part.endswith("-workspace")
+                               for part in f.relative_to(plugin).parts))
     prev = run["passes"][-1] if run["passes"] else None
+    commit = git(work, "rev-parse", "--verify", "-q", "HEAD")
     changed = None
-    if prev and prev.get("commit"):
-        diff = git(work, "diff", "--name-only", prev["commit"])
+    if prev and prev.get("commit") and commit:
+        diff = git(work, "diff", "--name-only", prev["commit"], commit)
         changed = None if diff is None else diff.splitlines()
     docs = sum(words.values())
-    row = {"n": len(run["passes"]) + 1, "at": now(),
-           "commit": git(work, "rev-parse", "--verify", "-q", "HEAD"),
-           "passing": [g["id"] for g in run["gates"] if g["status"] == "pass"],
+    row = {"n": len(run["passes"]) + 1, "at": now(), "commit": commit,
+           "passing": [g["id"] for g in gates if g["status"] == "pass"],
+           "failing": [g["id"] for g in gates if g["status"] == "fail"],
            "words": words, "docs_words": docs,
            "words_delta": None if prev is None else docs - prev["docs_words"],
-           "files_changed": changed, "script_lines": lines,
+           "files_changed": changed, "uncommitted": bool(git(work, "status", "--porcelain")),
+           "script_lines": lines,
            "over_limit": sorted(p for p, limit in limits.items() if words[p] > limit),
            **measures, "cold_run_failures": a.cold_run_failures,
            "findings": {"blocker": a.blocker, "major": a.major, "minor": a.minor}}
     row["verdict"], row["flags"] = assess(run["passes"] + [row])
+    before = prev["words"] if prev else {}
     for p, limit in limits.items():
-        lowered = max(words[p], default_limit(p))
-        if (work / p).is_file() and lowered < limit:
-            limits[p] = lowered
+        if words[p] < before.get(p, 0):
+            limits[p] = min(limit, max(words[p], default_limit(p)))
     run["passes"].append(row)
     runs.save(run)
     emit(row)
@@ -414,8 +443,6 @@ def cmd_record_pass(runs: Runs, a: argparse.Namespace) -> None:
 
 def cmd_park(runs: Runs, a: argparse.Namespace) -> None:
     run = runs.active()
-    run["parked"] = True
-    runs.save(run)
     runs.set_active("")
     emit({"id": run["id"], "parked": True})
 
@@ -426,18 +453,18 @@ def cmd_resume(runs: Runs, a: argparse.Namespace) -> None:
     run = runs.load(a.id)
     if run["closed"]:
         fail(f"run {a.id} is closed")
-    run["parked"] = False
-    runs.save(run)
     runs.set_active(a.id)
     emit({"id": a.id, "parked": False})
 
 
 def cmd_close(runs: Runs, a: argparse.Namespace) -> None:
     run = runs.active()
-    blocking = [g["id"] for g in run["gates"] if g.get("cmd") and g["status"] != "pass"]
-    if blocking and not a.abandon:
-        fail(f"command gates not passing: {', '.join(blocking)}; fix them and run verify, "
-             "or close --abandon")
+    if not a.abandon:
+        run_gates(run["gates"], runs.work(run))
+        runs.save(run)
+        blocking = [g["id"] for g in run["gates"] if g["status"] != "pass"]
+        if blocking:
+            fail(f"gates not passing: {', '.join(blocking)}; fix them, or close --abandon")
     run["closed"], run["abandoned"] = now(), a.abandon
     runs.save(run)
     runs.set_active("")
@@ -497,12 +524,12 @@ def report_text(run: dict) -> str:
 
 
 def cmd_report(runs: Runs, a: argparse.Namespace) -> None:
-    rid = runs.active_id()
+    rid = a.id or runs.active_id()
     if not rid:
-        found = [json.loads(p.read_text(encoding="utf-8")) for p in runs.base.glob("*/run.json")]
-        if not found:
-            fail("no runs found")
-        rid = max(found, key=lambda r: (r["opened"], r["id"]))["id"]
+        closed = [r for r in runs.all() if r["closed"]]
+        if not closed:
+            fail("no open or closed run to report")
+        rid = max(closed, key=lambda r: r["closed"])["id"]
     run = runs.load(rid)
     path = runs.base / rid / "REPORT.md"
     path.write_text(report_text(run), encoding="utf-8")
@@ -524,6 +551,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--mode", required=True, choices=sorted(STEPS))
     s.add_argument("--budget", type=int, default=DEFAULT_BUDGET)
     s.add_argument("--plugin")
+    s.add_argument("--work")
+    add("work", cmd_work).add_argument("path")
     add("status", cmd_status).add_argument("--hook", action="store_true")
     add("next", cmd_next)
     add("advance", cmd_advance)
@@ -552,7 +581,7 @@ def parser() -> argparse.ArgumentParser:
     add("park", cmd_park)
     add("resume", cmd_resume).add_argument("id")
     add("close", cmd_close).add_argument("--abandon", action="store_true")
-    add("report", cmd_report)
+    add("report", cmd_report).add_argument("id", nargs="?")
     return p
 
 
