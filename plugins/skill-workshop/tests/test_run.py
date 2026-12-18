@@ -16,6 +16,7 @@ import unittest
 from pathlib import Path
 
 RUN = Path(__file__).resolve().parent.parent / "skills" / "skill-workshop" / "scripts" / "run.py"
+DOC = "plugins/p/skills/p/SKILL.md"
 
 
 def git(*args: str, cwd: Path) -> None:
@@ -104,7 +105,7 @@ class InitTests(Base):
         self.assertIsNone(run["closed"])
         for key in ("gates", "passes", "decisions"):
             self.assertEqual(run[key], [])
-        self.assertEqual(run["word_limits"], {})
+        self.assertNotIn("word_limits", run)
 
     def test_first_step_per_mode(self) -> None:
         self.init("fix")
@@ -131,40 +132,26 @@ class InitTests(Base):
         r = self.run_py("init", "demo", "--task", "x", "--mode", "nope")
         self.assertEqual(r.returncode, 2)
 
-    def test_plugin_default_word_limits(self) -> None:
-        self.write("plugins/p/skills/p/SKILL.md", "one two")
-        self.write("plugins/p/skills/p/references/loop.md", "a")
-        self.write("plugins/p/skills/p/references/briefs.md", "b")
-        self.write("plugins/p/README.md", "not limited")
-        self.init("improve", "--plugin", "plugins/p")
-        self.assertEqual(self.run_json()["word_limits"], {
-            "plugins/p/skills/p/SKILL.md": 1000,
-            "plugins/p/skills/p/references/briefs.md": 800,
-            "plugins/p/skills/p/references/loop.md": 800,
-        })
-
-    def test_plugin_limits_never_below_current_size(self) -> None:
-        self.write("plugins/p/skills/p/SKILL.md", "w " * 1200)
-        self.write("plugins/p/skills/p/references/big.md", "w " * 900)
-        self.init("improve", "--plugin", "plugins/p")
-        self.assertEqual(self.run_json()["word_limits"], {
-            "plugins/p/skills/p/SKILL.md": 1200,
-            "plugins/p/skills/p/references/big.md": 900,
-        })
-
     def test_plugin_folder_may_not_exist_yet(self) -> None:
         self.init("new", "--plugin", "plugins/later")
-        run = self.run_json()
-        self.assertEqual((run["plugin"], run["word_limits"]), ("plugins/later", {}))
+        self.assertEqual(self.run_json()["plugin"], "plugins/later")
         self.write("plugins/later/skills/later/SKILL.md", "w " * 1100)
         self.write("plugins/later/skills/later/references/r.md", "w " * 10)
+        self.assertEqual(self.record()["docs_words"], 1110)
+
+    def test_old_run_with_word_limits_still_loads(self) -> None:
+        self.write(DOC, "one two")
+        self.init("improve", "--plugin", "plugins/p")
+        rid = self.run_json()["id"]
+        path = self.root / ".dev-runs" / rid / "run.json"
+        run = json.loads(path.read_text())
+        run["word_limits"] = {DOC: 1}
+        path.write_text(json.dumps(run))
         row = self.record()
-        self.assertEqual(self.run_json()["word_limits"], {
-            "plugins/later/skills/later/SKILL.md": 1000,
-            "plugins/later/skills/later/references/r.md": 800,
-        })
-        self.assertEqual(row["docs_words"], 1110)
-        self.assertEqual(row["over_limit"], ["plugins/later/skills/later/SKILL.md"])
+        self.assertEqual(row["words"], {DOC: 2})
+        self.assertNotIn("over_limit", row)
+        self.assertEqual(self.run_py("status").returncode, 0)
+        self.ok("report")
 
 
 class RootTests(Base):
@@ -202,25 +189,22 @@ class RootTests(Base):
         self.init("fix", "--plugin", "plugins/demo")
         wt = self.worktree()
         self.assertEqual(self.ok("work", str(wt)), {"work": str(wt)})
-        self.ok("limit", str(wt / "plugins/demo/README.md"), "50")
         (wt / "plugins/demo/skills/demo/SKILL.md").write_text("word " * 1500, encoding="utf-8")
         for cwd in (self.root, wt):
             r = self.run_py("record-pass", cwd=cwd, project=cwd)
             self.assertEqual(r.returncode, 0, r.stderr)
             row = json.loads(r.stdout)
             self.assertEqual(row["docs_words"], 1500)
-            self.assertEqual(row["over_limit"], ["plugins/demo/skills/demo/SKILL.md"])
-        self.assertIn("plugins/demo/README.md", self.run_json()["word_limits"])
 
     def test_work_defaults_to_the_main_checkout(self) -> None:
-        self.write("doc.md", "one two")
+        self.write(DOC, "one two")
         self.commit()
         wt = self.worktree()
-        (wt / "doc.md").write_text("one two three four", encoding="utf-8")
-        r = self.run_py("init", "demo", "--task", "x", "--mode", "fix", cwd=wt, project=wt)
+        (wt / DOC).write_text("one two three four", encoding="utf-8")
+        r = self.run_py("init", "demo", "--task", "x", "--mode", "fix", "--plugin", "plugins/p",
+                        cwd=wt, project=wt)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.run_json()["work"], str(self.root))
-        self.ok("limit", "doc.md", "100")
         r = self.run_py("record-pass", cwd=wt, project=wt)
         self.assertEqual(json.loads(r.stdout)["docs_words"], 2)
 
@@ -247,18 +231,17 @@ class StatusTests(Base):
         self.assertEqual(self.run_py("status").returncode, 1)
 
     def test_status_text_and_file(self) -> None:
-        rid = self.init("new", "--budget", "5")
+        rid = self.init("new", "--budget", "5", "--plugin", "plugins/p")
         self.ok("gate", "add", "tests", "Tests pass")
         self.ok("gate", "add", "docs", "Docs fit")
         self.ok("gate", "tests", "pass", "--evidence", "12 ok")
         self.ok("gate", "add", "lint", "Lint is clean", "--cmd", "exit 1")
         self.run_py("gate", "run", "lint")
         self.ok("decide", "Ship it?", "--owner")
-        self.write("references/doc.md", "one two")
-        self.ok("limit", "references/doc.md", "100")
+        self.write(DOC, "one two")
         self.commit()
         self.record()
-        self.write("references/doc.md", "one two three")
+        self.write(DOC, "one two three")
         self.commit()
         self.record()
         r = self.run_py("status")
@@ -267,7 +250,7 @@ class StatusTests(Base):
         self.assertTrue(text.startswith(f"An open skill-workshop run: {rid}"), text)
         for part in ("new", "plan", "2/5", "1/3", "failing: lint", "improved", "net words +1",
                      "files changed 1",
-                     "flags: no_gate_progress, words_grew_no_gate", "Ship it?",
+                     "flags: no_gate_progress)", "Ship it?",
                      "If the owner asks to continue it, read skill-workshop's SKILL.md, then "
                      "run.py next."):
             self.assertIn(part, text)
@@ -436,14 +419,7 @@ class GateTests(Base):
         self.assertEqual(self.run_json()["gates"][0]["status"], "fail")
 
 
-class LimitAndDecideTests(Base):
-    def test_limit(self) -> None:
-        self.init()
-        self.ok("limit", "plugins/p/README.md", "300")
-        self.ok("limit", str(self.root / "plugins/p/x.md"), "50")
-        self.assertEqual(self.run_json()["word_limits"],
-                         {"plugins/p/README.md": 300, "plugins/p/x.md": 50})
-
+class DecideTests(Base):
     def test_decide_and_resolve(self) -> None:
         self.init()
         self.ok("decide", "Use JSON", "--provisional")
@@ -519,18 +495,26 @@ class RecordPassTests(Base):
                                         "plugins/p/skills/p/references/a.md": 3})
         self.assertEqual(row["docs_words"], 9 + 3)
         self.assertEqual(row["script_lines"], 5)
-        self.assertEqual(row["over_limit"], [])
         self.assertEqual(row["n"], 1)
         self.assertIsNone(row["eval_pass_rate"])
         self.assertIsNone(row["words_delta"])
         self.assertIsNone(row["files_changed"])
 
-    def test_missing_limited_file_counts_zero(self) -> None:
+    def test_no_plugin_measures_nothing(self) -> None:
+        self.write("doc.md", "one two")
         self.init()
-        self.ok("limit", "nope.md", "10")
         row = self.record()
-        self.assertEqual((row["docs_words"], row["script_lines"], row["over_limit"]), (0, 0, []))
-        self.assertEqual(self.run_json()["word_limits"], {"nope.md": 10})
+        self.assertEqual((row["words"], row["docs_words"], row["script_lines"]), ({}, 0, 0))
+
+    def test_doc_added_after_init_is_counted(self) -> None:
+        self.write(DOC, "one two")
+        self.init("improve", "--plugin", "plugins/p")
+        self.assertEqual(self.record()["words"], {DOC: 2})
+        self.write("plugins/p/skills/p/references/new.md", "a b c")
+        self.write("plugins/p/README.md", "not a skill doc")
+        row = self.record()
+        self.assertEqual(row["words"], {DOC: 2, "plugins/p/skills/p/references/new.md": 3})
+        self.assertEqual((row["docs_words"], row["words_delta"]), (5, 3))
 
     def test_row_fields(self) -> None:
         self.init()
@@ -550,20 +534,19 @@ class RecordPassTests(Base):
         self.assertEqual(self.record()["findings"], {"blocker": 0, "major": 0, "minor": 0})
 
     def test_files_changed_counts_commits_only(self) -> None:
-        self.write("doc.md", "one two three")
+        self.write(DOC, "one two three")
         self.write("other.txt", "x")
-        self.init()
-        self.ok("limit", "doc.md", "100")
+        self.init("fix", "--plugin", "plugins/p")
         self.commit()
         self.assertEqual(self.record()["flags"], [])
-        self.write("doc.md", "one")
+        self.write(DOC, "one")
         self.write("other.txt", "y")
         self.commit()
         self.write("new.txt", "z")
         git("add", "new.txt", cwd=self.root)
         row = self.record()
         self.assertEqual(row["words_delta"], -2)
-        self.assertEqual(row["files_changed"], ["doc.md", "other.txt"])
+        self.assertEqual(row["files_changed"], ["other.txt", DOC])
         self.assertIn("uncommitted", row["flags"])
         self.commit()
         row = self.record()
@@ -614,11 +597,10 @@ class RecordPassTests(Base):
 class VerdictTests(Base):
     def setUp(self) -> None:
         super().setUp()
-        self.write("references/doc.md", "w " * 10)
+        self.write(DOC, "w " * 10)
         self.write("a.txt", "0")
         self.write("b.txt", "0")
-        self.init()
-        self.ok("limit", "references/doc.md", "100")
+        self.init("fix", "--plugin", "plugins/p")
         self.ok("gate", "add", "g1", "x", "--cmd", "test -f g1.ok")
         self.ok("gate", "add", "g2", "y", "--cmd", "test -f g2.ok")
         self.commit()
@@ -626,7 +608,7 @@ class VerdictTests(Base):
         self.assertEqual((row["verdict"], row["flags"]), ("first", []))
 
     def edit_pass(self, words: int, *files: str, extra: tuple[str, ...] = ()) -> dict:
-        self.write("references/doc.md", "w " * words)
+        self.write(DOC, "w " * words)
         for f in files:
             self.write(f, str(len(self.run_json()["passes"])))
         self.commit()
@@ -635,7 +617,8 @@ class VerdictTests(Base):
     def test_second_pass_is_improved_but_flagged(self) -> None:
         row = self.edit_pass(20, "a.txt")
         self.assertEqual(row["verdict"], "improved")
-        self.assertEqual(row["flags"], ["no_gate_progress", "words_grew_no_gate"])
+        self.assertEqual(row["words_delta"], 10)
+        self.assertEqual(row["flags"], ["no_gate_progress"])
 
     def test_same_files_churning_is_a_flag(self) -> None:
         self.edit_pass(10, "a.txt", "g1.ok")
@@ -679,48 +662,6 @@ class VerdictTests(Base):
         self.edit_pass(10, "a.txt")
         self.assertEqual(self.edit_pass(10, "b.txt", extra=("--blocker", "0"))["verdict"],
                          "stalled")
-
-    def test_over_limit_is_a_flag_not_a_stall(self) -> None:
-        self.ok("limit", "references/doc.md", "10")
-        self.write("references/doc.md", "w " * 11)
-        row = self.record()
-        self.assertEqual(row["over_limit"], ["references/doc.md"])
-        self.assertNotEqual(row["verdict"], "stalled")
-        self.assertIn("over_limit", row["flags"])
-
-
-class RatchetTests(Base):
-    def test_limits_fall_only_when_the_file_shrinks(self) -> None:
-        self.write("plugins/p/skills/p/SKILL.md", "w " * 1500)
-        self.write("plugins/p/skills/p/references/r.md", "w " * 900)
-        self.write("README.md", "w " * 50)
-        self.init("improve", "--plugin", "plugins/p")
-        self.ok("limit", "README.md", "300")
-        self.record()
-        self.record()
-        self.assertEqual(self.run_json()["word_limits"]["README.md"], 300)
-        self.write("plugins/p/skills/p/SKILL.md", "w " * 1200)
-        self.write("plugins/p/skills/p/references/r.md", "w " * 500)
-        self.write("README.md", "w " * 40)
-        self.record()
-        self.assertEqual(self.run_json()["word_limits"], {
-            "plugins/p/skills/p/SKILL.md": 1200,
-            "plugins/p/skills/p/references/r.md": 800,
-            "README.md": 40,
-        })
-        self.write("plugins/p/skills/p/SKILL.md", "w " * 1300)
-        row = self.record()
-        self.assertEqual(row["over_limit"], ["plugins/p/skills/p/SKILL.md"])
-        self.assertEqual(self.run_json()["word_limits"]["plugins/p/skills/p/SKILL.md"], 1200)
-
-    def test_never_raises_a_limit(self) -> None:
-        self.write("plugins/p/skills/p/SKILL.md", "w " * 10)
-        self.init("improve", "--plugin", "plugins/p")
-        self.ok("limit", "plugins/p/skills/p/SKILL.md", "400")
-        self.record()
-        self.write("plugins/p/skills/p/SKILL.md", "w " * 5)
-        self.record()
-        self.assertEqual(self.run_json()["word_limits"]["plugins/p/skills/p/SKILL.md"], 400)
 
 
 class CloseAndReportTests(Base):
@@ -783,14 +724,13 @@ class CloseAndReportTests(Base):
         self.assertEqual(positions, sorted(positions), text)
 
     def test_report_shows_commands_and_measures(self) -> None:
-        self.write("doc.md", "one two")
-        self.init()
-        self.ok("limit", "doc.md", "100")
+        self.write(DOC, "one two")
+        self.init("fix", "--plugin", "plugins/p")
         self.ok("gate", "add", "t", "Tests pass", "--cmd", "echo all 7 ok")
         self.ok("verify")
         head = self.commit()
         self.record()
-        self.write("doc.md", "one two three four")
+        self.write(DOC, "one two three four")
         runs = [{"turns": 5, "costUsd": 0.25, "durationSeconds": 40}]
         path = self.write("e.json", json.dumps({"aggregates": {"overallPassRate": 1},
                                                 "cases": [{"arms": {"with": runs}}]}))
