@@ -42,7 +42,7 @@ Each figure goes in the README like this, with the `<img>` tag on one line:
 
 The paragraph after a figure explains solid versus dashed lines and any example numbers in it.
 
-Never edit the PNGs. They're built from two files:
+The PNGs are built from two files:
 
 - `docs/explainer/build.py` is an importable module with no side effects. It has a `Fig` class
   (`box`, `path`, `label`, `lines`, `svg`), a `STYLE` string with the light colors on `:root` and
@@ -58,8 +58,8 @@ README alt text word for word the same as the figure's `ALT` entry, so the two n
 
 ## Checking the rendered PNGs
 
-Reviewers missed visual problems the owner caught, so look at every changed figure yourself after
-rendering. Open both the light and the dark PNG with Read and check:
+Look at every changed figure yourself after rendering. Open both the light and the dark PNG with
+Read and check:
 
 - no clipped or overlapping text, and nothing cut off at the edges
 - every box readable in both themes, with enough contrast in dark mode
