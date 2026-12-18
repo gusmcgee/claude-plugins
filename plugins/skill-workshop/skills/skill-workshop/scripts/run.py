@@ -18,7 +18,6 @@ Usage:
   run.py gate run [<id>]
   run.py gate <id> pass|fail --evidence "<text>"   (gates without a command)
   run.py verify
-  run.py limit <path> <words>
   run.py budget <passes>
   run.py decide "<text>" --provisional|--owner
   run.py decide --resolve <index> ["<answer>"]
@@ -42,7 +41,7 @@ import os
 import re
 import subprocess
 import sys
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import NoReturn
 
 STEPS = {
@@ -102,23 +101,11 @@ def read(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
 
 
-def default_limit(path: str) -> int:
-    p = PurePosixPath(path)
-    return 1000 if p.name == "SKILL.md" else 800 if p.parent.name == "references" else 0
-
-
-def track(run: dict, root: Path, grandfather: bool) -> None:
-    """Give every skill doc in the plugin a word limit; at init, never below its current size."""
+def doc_words(run: dict, work: Path) -> dict[str, int]:
     if not run["plugin"]:
-        return
-    limits = run["word_limits"]
-    for pattern in DOC_PATTERNS:
-        for p in sorted((root / run["plugin"]).glob(pattern)):
-            rel = p.relative_to(root).as_posix()
-            if rel not in limits:
-                limits[rel] = default_limit(rel)
-                if grandfather:
-                    limits[rel] = max(limits[rel], len(read(p).split()))
+        return {}
+    return {p.relative_to(work).as_posix(): len(read(p).split())
+            for pattern in DOC_PATTERNS for p in sorted((work / run["plugin"]).glob(pattern))}
 
 
 class Runs:
@@ -170,12 +157,11 @@ def cmd_init(runs: Runs, a: argparse.Namespace) -> None:
     run = {"id": rid, "task": a.task, "mode": a.mode, "step": STEPS[a.mode][0],
            "budget_passes": a.budget, "plugin": a.plugin and repo_rel(work, a.plugin),
            "work": str(work), "opened": now(), "closed": None, "abandoned": False, "gates": [],
-           "word_limits": {}, "passes": [], "decisions": []}
-    track(run, work, grandfather=True)
+           "passes": [], "decisions": []}
     (runs.base / rid).mkdir(parents=True)
     runs.save(run)
     runs.set_active(rid)
-    emit({"id": rid, "step": run["step"], "word_limits": run["word_limits"]})
+    emit({"id": rid, "step": run["step"]})
 
 
 def status_text(run: dict) -> str:
@@ -313,14 +299,6 @@ def cmd_verify(runs: Runs, a: argparse.Namespace) -> None:
         sys.exit(1)
 
 
-def cmd_limit(runs: Runs, a: argparse.Namespace) -> None:
-    run = runs.active()
-    path = repo_rel(runs.work(run), a.path)
-    run["word_limits"][path] = a.words
-    runs.save(run)
-    emit({"path": path, "words": a.words})
-
-
 def cmd_budget(runs: Runs, a: argparse.Namespace) -> None:
     if a.passes < 1:
         fail("budget must be at least 1", 2)
@@ -381,13 +359,11 @@ def new_gate(old: dict, new: dict) -> bool:
 def assess(rows: list[dict]) -> tuple[str, list[str]]:
     """Only two passes without progress stall; the flags send the rest to a reasoned look."""
     cur = rows[-1]
-    flags = [k for k in ("over_limit", "uncommitted") if cur[k]]
+    flags = ["uncommitted"] if cur["uncommitted"] else []
     if len(rows) >= 2:
         prev = rows[-2]
         if not new_gate(prev, cur):
             flags.append("no_gate_progress")
-            if (cur["words_delta"] or 0) > 0:
-                flags.append("words_grew_no_gate")
         if set(prev.get("files_changed") or []) & set(cur["files_changed"] or []):
             flags.append("same_files_churned")
         if rose(cur, prev, "eval_pass_rate"):
@@ -405,9 +381,7 @@ def cmd_record_pass(runs: Runs, a: argparse.Namespace) -> None:
     measures = eval_measures(a)
     work = runs.work(run)
     gates = run_gates(run["gates"], work)
-    track(run, work, grandfather=False)
-    limits = run["word_limits"]
-    words = {p: len(read(work / p).split()) for p in limits}
+    words = doc_words(run, work)
     lines = 0
     if run["plugin"]:
         plugin = work / run["plugin"]
@@ -428,14 +402,9 @@ def cmd_record_pass(runs: Runs, a: argparse.Namespace) -> None:
            "words_delta": None if prev is None else docs - prev["docs_words"],
            "files_changed": changed, "uncommitted": bool(git(work, "status", "--porcelain")),
            "script_lines": lines,
-           "over_limit": sorted(p for p, limit in limits.items() if words[p] > limit),
            **measures, "cold_run_failures": a.cold_run_failures,
            "findings": {"blocker": a.blocker, "major": a.major, "minor": a.minor}}
     row["verdict"], row["flags"] = assess(run["passes"] + [row])
-    before = prev["words"] if prev else {}
-    for p, limit in limits.items():
-        if words[p] < before.get(p, 0):
-            limits[p] = min(limit, max(words[p], default_limit(p)))
     run["passes"].append(row)
     runs.save(run)
     emit(row)
@@ -503,7 +472,7 @@ def report_text(run: dict) -> str:
         out.append("No passes recorded.")
     else:
         cols = ["Pass", "Commit", "Verdict", "Gates passing", "Net words", "Files changed",
-                "Docs words", "Over limit", "Flags", "Eval pass rate",
+                "Docs words", "Flags", "Eval pass rate",
                 "Eval mean turns / USD / seconds", "Cold-run failures",
                 "Findings (blocker/major/minor)", "Script lines"]
         out += ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
@@ -513,7 +482,7 @@ def report_text(run: dict) -> str:
                      len(p["passing"]) if "passing" in p else p.get("gates_passing"),
                      "-" if delta is None else f"{delta:+d}",
                      "-" if changed is None else len(changed), p["docs_words"],
-                     ", ".join(p["over_limit"]) or "-", ", ".join(p.get("flags", [])) or "-",
+                     ", ".join(p.get("flags", [])) or "-",
                      "-" if p["eval_pass_rate"] is None else f"{p['eval_pass_rate']:g}",
                      " / ".join("-" if p.get(k) is None else f"{p[k]:g}"
                                 for k in ("eval_turns", "eval_cost_usd", "eval_seconds")),
@@ -562,9 +531,6 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--evidence")
     s.add_argument("--cmd")
     add("verify", cmd_verify)
-    s = add("limit", cmd_limit)
-    s.add_argument("path")
-    s.add_argument("words", type=int)
     add("budget", cmd_budget).add_argument("passes", type=int)
     s = add("decide", cmd_decide)
     s.add_argument("text", nargs="?")
