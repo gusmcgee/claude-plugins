@@ -171,13 +171,14 @@ flags:
 4. Mark the manual gates with their evidence, then `run.py close`, which reruns the command gates
    and refuses while any gate isn't passing.
 5. Run the privacy audit (briefs.md) when it applies.
-6. Merge the run's branches into `main` and push.
+6. Merge the run's branches into `main`, and push if the project allows it.
 
 ## report
 
-1. **Fix mode,** in this order: the privacy audit when it applies; merge and push the commit to
-   `main`; `run.py close`; `run.py report`. Then tell the owner in a few lines what broke, the
-   test that shows it, the fix, and whether the version changed.
+1. **Fix mode,** in this order: the privacy audit when it applies; merge to `main` and push if the
+   project allows it (its CLAUDE.md or the owner's say-so), else say it's committed but not pushed;
+   `run.py close`; `run.py report`. Then tell the owner in a few lines what broke, the test that
+   shows it, the fix, and whether the version changed.
 2. **Improve and new mode:** `run.py report` writes `REPORT.md` (ship closed the run). This is
    touchpoint 2. Lead the message with:
    - open owner items
