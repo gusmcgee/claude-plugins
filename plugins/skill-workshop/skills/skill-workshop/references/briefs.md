@@ -80,8 +80,8 @@ Reply with the list." Save each reply in the run folder as `critic-<vantage poin
 ## Review lenses
 
 New mode runs correctness, docs, Claude Code claims, the person and cost, and a build dry run when
-the design changed. Improve mode runs correctness, docs, a cold run, and the person and cost, fed the run's usage
-findings when it has them.
+the design changed. Improve mode runs correctness, docs, a cold run, and the person and cost, fed
+the run's usage findings when it has them.
 
 - **Correctness:** every command, flag, output and file the docs name, checked against the code.
   Run scripts in a scratch folder to settle it.
