@@ -1,22 +1,20 @@
 # The loop, step by step
 
-`run.py next` prints the current step's section. A pass is one round of review and test, closed by
-`record-pass`.
-
+A pass is one round of review and test, closed by `record-pass`.
 
 ## plan
 
-1. Read the plugin first: README, SKILL.md, references, and `DESIGN.md` and `docs/contracts.md`
-   if it has them. In improve mode, also read how the skill is really used (its session
-   transcripts under `~/.claude/projects/`, the folders it works in) if the owner has cleared
-   that, else ask at touchpoint 1. Real requests become gates and eval cases.
+1. Read the plugin first, `DESIGN.md` and `docs/contracts.md` included if it has them. In improve
+   mode, also read how the skill is really used (its session transcripts under
+   `~/.claude/projects/`, the folders it works in) if the owner has cleared that, else ask at
+   touchpoint 1. Real requests become gates and eval cases.
 2. Write `plan.md` in the run folder: the owner's request as they gave it, what changes and why, the
    files touched, the settled decisions, an owner-data line (which of their data is cleared; the
-   default is public or made-up data), and the exit gates. Add each gate with `gate add`, with
-   `--cmd` wherever a cheap command proves it. Cold-run cases stay manual gates, marked from the
-   eval's `--json` file: run.py reruns command gates often, and an eval costs model calls. Gates
-   cover the cheap checks in `implement`, as command gates `tests`, `types`, `style` and `validate`,
-   the tests to add, cold-run cases with answer keys, the docs touched, and the budget in passes.
+   default is public or made-up data), and the exit gates. Add each gate with `gate add`. Cold-run
+   cases stay manual gates, marked from the eval's `--json` file: run.py reruns command gates often,
+   and an eval costs model calls. Gates cover the cheap checks in `implement`, as command gates
+   `tests`, `types`, `style` and `validate`, the tests to add, cold-run cases with answer keys, the
+   docs touched, and the budget in passes.
 3. In new mode the plan is the plugin's `DESIGN.md`, reviewed with the new-mode lenses until a
    round finds only wording.
 4. Before touchpoint 1, spike any Claude Code behavior the plan leans on with headless runs in a
@@ -29,9 +27,9 @@
 
 ## touchpoint-1
 
-Send one plain message, with a concrete example of what the person using the
-plugin will see. Ask only calls that are hard to reverse, depend on taste, or need consent. Every
-other call gets one line, "I'll do X unless you say otherwise", and goes in the report.
+Send one plain message, with a concrete example of what the person using the plugin will see. Ask
+only calls that are hard to reverse, depend on taste, or need consent. Every other call gets one
+line, "I'll do X unless you say otherwise", and goes in the report.
 
 - the plan and its gates (link `plan.md`), and the budget in passes
 - consent for Peekaboo, if the plan checks anything on screen
@@ -57,10 +55,9 @@ While waiting, do independent work: spikes, fixtures, test scaffolding. Put the 
 
 ## spikes
 
-New mode only, before any builder starts. Run the spikes `DESIGN.md` calls for: headless runs, and a
-Peekaboo check of a real prompt only with consent. Record each in `spikes.md`. A spike that changes
-cost, what the person sees or a settled decision becomes an owner item; keep building the parts it
-doesn't touch.
+Run the spikes `DESIGN.md` calls for: headless runs, and a Peekaboo check of a real prompt only with
+consent. Record each in `spikes.md`. A spike that changes cost, what the person sees or a settled
+decision becomes an owner item; keep building the parts it doesn't touch.
 
 ## implement
 
@@ -94,11 +91,11 @@ and the cold run. A finding counts only if a command or transcript line reproduc
 mid-run pass comes back clean, the next pass runs the mode's full lenses (briefs.md), through the
 run's review workflow if it has one (review-workflow.md).
 
-- **fix mode:** start one diff reviewer subagent over the code and docs diff, however small the fix:
-  the second reader is the point. Check its findings against the files yourself, fix the confirmed
-  ones, run `record-pass --findings <n>`, then `advance` to `report`.
+**Fix mode:** start one diff reviewer subagent over the code and docs diff, however small the fix.
+Check its findings against the files yourself, fix the confirmed ones, run `record-pass --findings
+<n>`, then `advance` to `report`.
 
-In new and improve mode, merge duplicates, drop what's below the bar and verify what a command
+**Improve and new mode:** merge duplicates, drop what's below the bar and verify what a command
 doesn't already reproduce (the workflow does this for its rounds). Then:
 
 1. Fix what survived under the LEAN block (briefs.md). Text a fix adds names the gate or
@@ -130,11 +127,11 @@ env -u ANTHROPIC_API_KEY claude plugin eval plugins/<name> --case <glob> --ablat
 ```
 
 Unsetting `ANTHROPIC_API_KEY` keeps runs on the subscription. Raise each case's `max_turns` and
-`timeout_seconds` past the defaults (10 turns, 300 seconds). Pass the `--json` file to `record-pass
---eval-json`. Keep the same cases from pass to pass. A plugin with `dependencies` won't load in the
-sandbox unless each one is copied into the case's gitignored `.deps/` folder and listed in its
-`plugins` field (`["../..", ".deps/<name>"]`); links outside the plugin folder are refused. Copy it
-from `~/.claude/plugins/marketplaces/<marketplace>/plugins/<name>` before the first run in a clone.
+`timeout_seconds` past the defaults (10 turns, 300 seconds). Keep the same cases from pass to pass.
+A plugin with `dependencies` won't load in the sandbox unless each one is copied into the case's
+gitignored `.deps/` folder and listed in its `plugins` field (`["../..", ".deps/<name>"]`); links
+outside the plugin folder are refused. Copy it from
+`~/.claude/plugins/marketplaces/<marketplace>/plugins/<name>` before the first run in a clone.
 
 **A new check or audit** runs on known-good fixtures first. Drop it if it flags them.
 
@@ -150,10 +147,10 @@ flags:
 - **first or improved:** if not Done, start the next pass with `goto review`.
 - **uncommitted:** commit now.
 - **no_gate_progress** alone: carry on.
-- **A churn, eval or cost flag,** or every third pass: run the assessor (briefs.md) and
-  act on what it finds.
-- **stalled** (two passes with no gate passing, eval gain or drop in findings): run the assessor and
-  the critics, and log the change of approach with `decide --provisional`.
+- **A churn, eval or cost flag,** or every third pass: run the assessor (briefs.md) and act on
+  what it finds.
+- **stalled:** run the assessor and the critics, and log the change of approach with
+  `decide --provisional`.
 - **Escalate** with `decide --owner` if the new approach stalls too. When the budget runs out,
   start no new pass; queue an owner item.
 - **Done:** `run.py verify` passes and the last review, with the full lenses, found only wording.
@@ -162,9 +159,8 @@ flags:
 
 ## ship
 
-1. Trim each skill file the run touched: delete text that restates another file, history,
-   rationale longer than its rule, and edge cases a competent model handles. Then rerun `verify`
-   and one cold run.
+1. Trim each skill file the run touched under the LEAN block (briefs.md), then rerun `verify` and
+   one cold run.
 2. Run the critics once more.
 3. Bump `version` in plugin.json if installed behavior changed, as CLAUDE.md says.
 4. Mark the manual gates with their evidence and run the privacy audit (briefs.md) when it applies.
@@ -182,7 +178,7 @@ flags:
    version changed.
 2. **Improve and new mode:** `run.py report` writes `REPORT.md` (ship closed the run). This is
    touchpoint 2. Lead the message with:
-      - touchpoint 1's defaults and the 3-5 provisional decisions most likely to be reversed
+   - touchpoint 1's defaults and the 3-5 provisional decisions most likely to be reversed
    - anything needing the owner's eyes, like a rating pass on 10-15 outputs of a taste-dependent
      skill
 

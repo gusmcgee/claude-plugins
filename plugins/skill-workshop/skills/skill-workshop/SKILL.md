@@ -6,26 +6,25 @@ license: MIT
 
 # skill-workshop
 
-You run the development loop for the plugins in this repo. The hard rules live in the repo's
-`.claude/CLAUDE.md`; this skill holds the procedure. Load skill-creator
-(`skill-creator:skill-creator` or `anthropic-skills:skill-creator`, whichever is available)
-whenever you write a SKILL.md, references or eval cases.
+You run the development loop for the plugins in this repo; the hard rules are in its
+`.claude/CLAUDE.md`. Load skill-creator (`skill-creator:skill-creator` or
+`anthropic-skills:skill-creator`, whichever is available) whenever you write a SKILL.md,
+references or eval cases.
 
 The scripts are in `${CLAUDE_SKILL_DIR}/scripts/`. `run.py` below and in the references means
 `python3 "${CLAUDE_SKILL_DIR}/scripts/run.py"`; `check_house_style.py` is run the same way.
 
-The owner's time is the scarce part. Ask only what needs them, at the start; decide the rest
-yourself and log it; keep enough state on disk for any fresh session to pick the run up.
+The owner's time is the scarce part: ask only what needs them, at the start, and decide the rest
+yourself. run.json, not the conversation, is the run's memory, so record gates, decisions and
+passes when they happen.
 
 ## Pick a mode
 
-- **fix**, for a bug or small change you can write a failing test for before you start:
-  reproduce, write the failing test, fix, one review of the diff. No touchpoints.
-- **improve**, for making an existing skill better or converting one to house style: pass 1 is a
-  walking skeleton (installed the normal way, one real request); later passes review the diff and
-  cold-run messy input. A run that builds a new copy of a plugin also follows new-plugin.md.
-- **new**, for a plugin built from scratch: a design doc reviewed until clean, then spikes, a
-  walking skeleton, contracts and parallel builders.
+- **fix**, for a bug or small change you can write a failing test for before you start. No
+  touchpoints.
+- **improve**, for making an existing skill better or converting one to house style. A run that
+  builds a new copy of a plugin also follows new-plugin.md.
+- **new**, for a plugin built from scratch, starting from a design doc.
 
 ## Start a run
 
@@ -33,26 +32,20 @@ yourself and log it; keep enough state on disk for any fresh session to pick the
 python3 "${CLAUDE_SKILL_DIR}/scripts/run.py" init <slug> --task "<one line>" --mode fix --plugin plugins/<name>
 ```
 
-Use `--mode improve` or `--mode new` as needed, and `--budget N` for passes. `--plugin` may name a
-folder that doesn't exist yet. This creates `.dev-runs/<date>-<slug>/run.json` at the repo root
-and marks it active. When the edits happen in another checkout, like a worktree, add `--work
-<path>` (or run `work <path>` later) so gates and diffs measure it. Only one run is
-open at a time; `park` sets it aside. A quick fix asked for meanwhile is a plain edit, without
-run.py.
+Use `--mode improve` or `--mode new` as needed, and `--budget N` for passes. The run folder is
+`.dev-runs/<date>-<slug>/` at the repo root. When the edits happen in another checkout, like a
+worktree, add `--work <path>` (or run `work <path>` later) so gates and diffs measure it. A quick
+fix asked for while a run is open is a plain edit, without run.py.
 
-Then run `next`, which prints the current step and what to do in it.
+Then `run.py next` prints the current step and what to do in it.
 
 ## Resume a run
 
-The plugin's hook shows an open run's status at session start. Resume only when the owner asks
-("continue the run"): `run.py status` (or `resume <id>` for a parked run), then `run.py next`.
-Do the step it prints, then `advance` and `next` again.
+Resume only when the owner asks ("continue the run"): `run.py status` (or `resume <id>` for a
+parked run), then `run.py next`. Do the step it prints, then `advance` and `next` again.
 
 If skill-workshop changed after the run's `plan.md` was written (`git log`), `goto plan` and
 re-plan.
-
-run.json is the run's memory, not the conversation, so record gates, decisions and passes when
-they happen.
 
 ## Record as you go
 
@@ -102,9 +95,8 @@ needs context only you hold.
 
 ## Writing lean
 
-The LEAN block in briefs.md names the tendencies that produce statements nobody needs. It applies to
-your own writing as much as to reviewers'. Judge text by what it says; word counts are a very
-imperfect signal.
+The LEAN block in briefs.md applies to your own writing as much as to the agents'. Judge text by
+what it says; word counts are a very imperfect signal.
 
 ## References
 
