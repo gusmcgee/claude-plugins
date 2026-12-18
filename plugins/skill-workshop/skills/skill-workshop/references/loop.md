@@ -1,13 +1,8 @@
 # The loop, step by step
 
-Read this when `run.py next` names a step. Read only that step's section, then do it. `run.py`
-and `check_house_style.py` are in the scripts folder SKILL.md names.
+`run.py next` prints the current step's section. A pass is one round of review and test, closed by
+`record-pass`.
 
-A pass is one round of review and test, closed by `record-pass`.
-
-**Headless runs:** `claude -p --model sonnet --setting-sources project,local --output-format
-stream-json --verbose "<prompt>" < /dev/null`. Without `--setting-sources`, the owner's own hooks
-fire and can hang the run. Remove any worktree a `claude -p --worktree` run leaves behind.
 
 ## plan
 
@@ -157,8 +152,8 @@ flags:
 - **no_gate_progress** alone: carry on.
 - **A churn, eval or cost flag,** or every third pass: run the assessor (briefs.md) and
   act on what it finds.
-- **stalled** (two passes with no gate or eval progress): run the assessor and the critics, and
-  log the change of approach with `decide --provisional`.
+- **stalled** (two passes with no gate passing, eval gain or drop in findings): run the assessor and
+  the critics, and log the change of approach with `decide --provisional`.
 - **Escalate** with `decide --owner` if the new approach stalls too. When the budget runs out,
   start no new pass; queue an owner item.
 - **Done:** `run.py verify` passes and the last review, with the full lenses, found only wording.
@@ -172,11 +167,10 @@ flags:
    and one cold run.
 2. Run the critics once more.
 3. Bump `version` in plugin.json if installed behavior changed, as CLAUDE.md says.
-4. Mark the manual gates with their evidence, then `run.py close`, which reruns the command gates
-   and refuses while any gate isn't passing.
-5. Run the privacy audit (briefs.md) when it applies.
-6. Merge the run's branches into `main`, and push if the project allows it.
-7. If the owner switches from another copy, end with the steps to switch, like disabling the old
+4. Mark the manual gates with their evidence and run the privacy audit (briefs.md) when it applies.
+5. Merge the run's branches into `main`, then `run.py work <main checkout>` and `run.py close`,
+   which reruns the command gates there. Push only if close passed and the project allows it.
+6. If the owner switches from another copy, end with the steps to switch, like disabling the old
    skill.
 
 ## report
@@ -188,8 +182,7 @@ flags:
    version changed.
 2. **Improve and new mode:** `run.py report` writes `REPORT.md` (ship closed the run). This is
    touchpoint 2. Lead the message with:
-   - open owner items
-   - touchpoint 1's defaults and the 3-5 provisional decisions most likely to be reversed
+      - touchpoint 1's defaults and the 3-5 provisional decisions most likely to be reversed
    - anything needing the owner's eyes, like a rating pass on 10-15 outputs of a taste-dependent
      skill
 

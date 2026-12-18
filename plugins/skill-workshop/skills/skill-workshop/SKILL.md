@@ -84,6 +84,12 @@ budget, using the owner's data they didn't clear, destructive actions, or anythi
 pushing to main. Queue one with `decide --owner`, notify the owner once when the first is queued,
 and keep working on anything it doesn't block.
 
+## Headless runs
+
+`claude -p --model sonnet --setting-sources project,local --output-format stream-json --verbose
+"<prompt>" < /dev/null`. Without `--setting-sources`, the owner's own hooks fire and can hang the
+run. Remove any worktree a `claude -p --worktree` run leaves behind.
+
 ## Working in parallel
 
 Run independent work as background subagents at the same time, not one after another: review

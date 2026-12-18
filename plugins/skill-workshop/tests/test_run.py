@@ -364,6 +364,12 @@ class StepTests(Base):
         self.assertIn("reproduce", r.stderr)
         self.assertEqual(self.run_py("ref", "nope.md").returncode, 2)
 
+    def test_ref_works_outside_a_repo(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            r = self.run_py("ref", "loop.md#fix", cwd=Path(d), project=None)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("smallest change", r.stdout)
+
 
 class GateTests(Base):
     def test_add_and_set(self) -> None:

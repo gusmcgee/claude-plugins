@@ -543,7 +543,7 @@ def report_text(run: dict) -> str:
     return "\n".join(out) + "\n"
 
 
-def cmd_ref(runs: Runs, a: argparse.Namespace) -> None:
+def cmd_ref(runs: Runs | None, a: argparse.Namespace) -> None:
     name, _, heading = a.target.partition("#")
     text = read(REFERENCES / name)
     if not text:
@@ -619,7 +619,8 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
-    args.func(Runs(), args)
+        # ref reads only the skill's own files, so it works outside a repo too.
+    args.func(None if args.func is cmd_ref else Runs(), args)
     return 0
 
 
