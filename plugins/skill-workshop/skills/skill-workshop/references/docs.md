@@ -42,19 +42,12 @@ Each figure goes in the README like this, with the `<img>` tag on one line:
 
 The paragraph after a figure explains solid versus dashed lines and any example numbers in it.
 
-The PNGs are built from two files:
-
-- `docs/explainer/build.py` is an importable module with no side effects. It has a `Fig` class
-  (`box`, `path`, `label`, `lines`, `svg`), a `STYLE` string with the light colors on `:root` and
-  dark overrides on `:root[data-theme="dark"]`, an `ALT` dict, one function per figure, and
-  `FIGS = [(name, fn), ...]`. Lane colors: you `#b88a00`, Claude `#3345b5`, a script `#0e7a6b`, a
-  file `#7444b0`.
-- `docs/explainer/render.py` imports `FIGS` and `STYLE`, builds a light and a dark page per figure
-  on GitHub's page colors, and has headless Chrome screenshot each at twice the viewBox size into
-  `docs/img/<name>-light.png` and `-dark.png`.
-
-Rebuild with `python3 plugins/<name>/docs/explainer/render.py` (needs Google Chrome). Keep the
-README alt text word for word the same as the figure's `ALT` entry, so the two never drift.
+Start from knowledge-base's `docs/explainer/build.py` and `render.py`. render.py imports `FIGS`
+and `STYLE`, so keep build.py an importable module with no side effects: one function per figure,
+`FIGS = [(name, fn), ...]`, an `ALT` dict, and `STYLE` with the light colors on `:root` and dark
+overrides on `:root[data-theme="dark"]`. Lane colors: you `#b88a00`, Claude `#3345b5`, a script
+`#0e7a6b`, a file `#7444b0`. Keep the README alt text word for word the same as the figure's `ALT`
+entry.
 
 ## Checking the rendered PNGs
 

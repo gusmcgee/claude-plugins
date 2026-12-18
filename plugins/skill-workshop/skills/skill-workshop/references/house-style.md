@@ -25,8 +25,7 @@ person reads, and for scripts copied into the person's folder.
 
 ## Prose a skill writes for people
 
-It leads with what the person needs, includes the details that matter and leaves out the rest. A
-cold-run lens checks it.
+It leads with what the person needs, includes the details that matter and leaves out the rest.
 
 ## templates/ and assets/
 
@@ -35,15 +34,14 @@ placeholders. `assets/` holds files shipped as they are, under their real names.
 
 ## Where state goes
 
-Never write under the plugin root. Updates replace it, so anything written there is lost. State
-goes in the person's own folder or a configured directory, like gooder-writing's `profile_dir`
-setting.
+Never write under the plugin root; updates replace it. State goes in the person's own folder or a
+configured directory, like gooder-writing's `profile_dir` setting.
 
-Keep personal preferences out of the skill. The owner's own habits belong in their own CLAUDE.md
-or memory. A shipped skill holds only what any installer needs.
+Keep the owner's personal habits out of the skill; they belong in their own CLAUDE.md or memory. A
+shipped skill holds only what any installer needs.
 
 ## Dependencies
 
-Standard library by default, plus git and the `claude` CLI where needed. A plugin that needs more
-(pymupdf, say) settles three things at its touchpoint 1: where its runtime venv lives, how tests
-skip when the package is missing, and how pyright finds it.
+Scripts may also call the `claude` CLI. A plugin that needs a package (pymupdf, say) settles three
+things at its touchpoint 1: where its runtime venv lives, how tests skip when the package is
+missing, and how pyright finds it.

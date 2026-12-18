@@ -22,7 +22,7 @@ plugins/<name>/
   evals/<case>/                at least one case
 ```
 
-One skill per plugin, in a folder named like the plugin.
+One skill per plugin.
 
 ## Manifests
 
@@ -32,11 +32,11 @@ One skill per plugin, in a folder named like the plugin.
 (`https://github.com/gusmcgee/claude-plugins`), `license` ("MIT"), `keywords`.
 
 **One description** goes in plugin.json, the marketplace entry and the root README's plugin list,
-word for word. Write it once, as one sentence ending in a period.
+word for word: one sentence ending in a period.
 
 **Marketplace entry** in `.claude-plugin/marketplace.json`, appended to `plugins`, with keys in
 this order: `name`, `description`, `author`, `source` (`./plugins/<name>`), `category`,
-`homepage`. Entries carry no version; it lives in plugin.json.
+`homepage`. Entries carry no version.
 
 **Root README:** one line in the Plugins list,
 `- [<name>](plugins/<name>) - <description>`, with wrapped lines indented two spaces.

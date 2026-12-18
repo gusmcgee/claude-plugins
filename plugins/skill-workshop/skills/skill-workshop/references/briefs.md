@@ -60,7 +60,7 @@ verdict on your lens.
 
 Give it the plan and its sources. Check for gates that prove what they claim, a budget that fits the
 work, steps that lean on unverified Claude Code behavior without a spike, and calls the owner must
-make that the plan makes silently. Quote the plan line.
+make that the plan makes silently.
 
 ## Critics
 
@@ -92,7 +92,7 @@ the run's usage findings when it has them.
   decide on, passages repeated across the skill's files.
 - **Claude Code claims** (on the `claude-code-guide` agent): every claim about Claude Code,
   checked against the current docs and local `claude --help`, running nothing that calls a model
-  or changes settings. Report each wrong claim with its source.
+  or changes settings.
 - **The person and cost:** walk through as the person who installs it: install, first run, the
   common requests, a resume. Count model calls and context per path. Flag friction, surprises,
   silent failures and any cost the docs don't budget.
@@ -108,8 +108,8 @@ the run's usage findings when it has them.
 Give it every merged finding with ids. "You are a skeptical verifier. Try hard to refute each
 claim against the actual files: already handled, a misreading, below the bar, or against a
 settled decision. If it survives, confirm it with your own severity and a better fix if you have
-one. If unsure, refute it with low confidence. Return per id: refuted,
-confidence, severity, reason, better fix."
+one. If unsure, refute it with low confidence. Return per id: refuted, confidence, severity,
+reason, better fix."
 
 ## Diff reviewer
 

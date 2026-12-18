@@ -2,8 +2,7 @@
 
 Read this when review rounds will fan out to many agents pass after pass. Mid-run passes and fix
 mode start their subagents directly. The repo's `.claude/workflows/design-review.js` is a worked
-example; write the run's own as `.claude/workflows/<plugin>-review.js` at touchpoint 1, and
-revise it when the review's shape changes.
+example; write the run's own as `.claude/workflows/<plugin>-review.js` at touchpoint 1.
 
 - Agents get their brief with `run.py ref briefs.md#<role>` and the task, settled decisions and
   owner-data line from the run's `plan.md`. Keep briefs in briefs.md, not in the script.
