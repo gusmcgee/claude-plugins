@@ -135,7 +135,8 @@ subscription. Fixtures come from the case's scaffold script. Each case raises `m
 runs; take `--eval-pass-rate` from the JSON. A case's `allowed_tools` doesn't grant Bash, Write or
 Edit; only `--allow-tools` does. A plugin with `dependencies` won't load in the sandbox unless each
 one is copied into the case's gitignored `.deps/` folder and listed in its `plugins` field
-(`["../..", ".deps/<name>"]`); links outside the plugin folder are refused.
+(`["../..", ".deps/<name>"]`); links outside the plugin folder are refused. Copy it from
+`~/.claude/plugins/marketplaces/<marketplace>/plugins/<name>` before the first run in a clone.
 
 **The installed run** is a headless run in a scratch folder, with the plugin installed the normal
 way, so it sees the real plugin loading and permission prompts.

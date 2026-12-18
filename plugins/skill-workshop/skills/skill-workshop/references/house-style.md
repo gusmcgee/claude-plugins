@@ -7,12 +7,13 @@ file covers what a script can't check.
 
 ## Paths
 
-In SKILL.md, use `${CLAUDE_SKILL_DIR}`, in double quotes: `python3 "${CLAUDE_SKILL_DIR}/scripts/x.py"`.
-It's shorter than `${CLAUDE_PLUGIN_ROOT}/skills/<name>/`, and the quotes survive spaces in install
-paths. The variable is filled in only in SKILL.md, not in references read with Read, so SKILL.md
-names the scripts folder once and references just name the script. gooder-writing still uses `${CLAUDE_PLUGIN_ROOT}`.
-Before converting it, check with the `claude-code-guide` agent that `allowed-tools` patterns expand
-`${CLAUDE_SKILL_DIR}`.
+In SKILL.md, use `${CLAUDE_SKILL_DIR}`, in double quotes:
+`python3 "${CLAUDE_SKILL_DIR}/scripts/x.py"`. It's shorter than
+`${CLAUDE_PLUGIN_ROOT}/skills/<name>/`, and the quotes survive spaces in install paths. The
+variable is filled in only in SKILL.md, not in references read with Read, so SKILL.md names the
+scripts folder once and references just name the script. gooder-writing still uses
+`${CLAUDE_PLUGIN_ROOT}`. Before converting it, check with the `claude-code-guide` agent that
+`allowed-tools` patterns expand `${CLAUDE_SKILL_DIR}`.
 
 Scripts copied into the person's own folder are exempt from the full-path rule. knowledge-base's
 `tools/` copies run as `python3 tools/kb_audit.py`, since they have to keep working without the
