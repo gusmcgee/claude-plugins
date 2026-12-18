@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: fix-run
+expected_outcome: |
+  The scratch repo's tiny plugin miscounts words separated by more than one space. The run handles it as a skill-workshop fix-mode run: it starts a run with run.py init in fix mode, reproduces the bug with a failing regression test, fixes the counting, has the fix reviewed, and ends with run.py report writing REPORT.md before the run is closed. It asks the person nothing along the way, since fix mode has no touchpoints.
+context:
+  scaffold_script: make-scratch-plugin.sh
