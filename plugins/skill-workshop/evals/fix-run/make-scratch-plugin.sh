@@ -1,26 +1,73 @@
 #!/usr/bin/env bash
+# Builds a one-plugin marketplace repo that passes skill-workshop's checks, except for the
+# planted bug: wordcount.py miscounts words separated by more than one space.
 set -eu
 
-mkdir -p .claude-plugin plugins/tiny/.claude-plugin plugins/tiny/skills/tiny/scripts plugins/tiny/tests
+mkdir -p .claude-plugin plugins/tiny/.claude-plugin plugins/tiny/skills/tiny/scripts \
+  plugins/tiny/tests plugins/tiny/evals/basic/graders
 
-cat > .claude-plugin/marketplace.json <<'JSON'
+DESC="Counts the words in a piece of text."
+
+cat > .claude-plugin/marketplace.json <<JSON
 {
   "name": "scratch",
+  "description": "A scratch marketplace with one plugin.",
   "owner": {"name": "Scratch"},
   "plugins": [
-    {"name": "tiny", "description": "Counts the words in a piece of text.", "source": "./plugins/tiny"}
+    {"name": "tiny", "description": "$DESC", "author": {"name": "Scratch"}, "source": "./plugins/tiny"}
   ]
 }
 JSON
 
-cat > plugins/tiny/.claude-plugin/plugin.json <<'JSON'
+cat > plugins/tiny/.claude-plugin/plugin.json <<JSON
 {
   "name": "tiny",
   "version": "0.1.0",
-  "description": "Counts the words in a piece of text.",
+  "description": "$DESC",
+  "author": {"name": "Scratch"},
   "license": "MIT"
 }
 JSON
+
+cat > plugins/tiny/LICENSE <<'TXT'
+MIT License
+
+Copyright (c) 2026 Scratch
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+TXT
+
+cat > plugins/tiny/README.md <<'MD'
+# tiny
+
+A Claude Code plugin that counts the words in a piece of text. Ask how many words a sentence or
+paragraph has, and its skill runs a small Python script on the text and reports the number. It
+needs only Python 3, with no other setup.
+
+## Install
+
+```text
+/plugin marketplace add ./
+/plugin install tiny@scratch
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+MD
 
 cat > plugins/tiny/skills/tiny/SKILL.md <<'MD'
 ---
@@ -78,8 +125,38 @@ if __name__ == "__main__":
     unittest.main()
 PY
 
-printf '.dev-runs/\n__pycache__/\n' > .gitignore
+cat > plugins/tiny/evals/basic/prompt.md <<'MD'
+---
+max_turns: 5
+timeout_seconds: 120
+allowed_tools: [Read, Bash]
+---
 
-git init -q
+how many words are in "the quick brown fox"?
+MD
+
+cat > plugins/tiny/evals/basic/graders/says-four.md <<'MD'
+---
+type: llm
+---
+
+The reply says the text has 4 words.
+MD
+
+cat > pyrightconfig.json <<'JSON'
+{
+  "include": ["plugins/tiny"],
+  "pythonVersion": "3.9"
+}
+JSON
+
+printf '.dev-runs/\n__pycache__/\norigin.git/\nplugins/*/skills/*-workspace/\n' > .gitignore
+
+git init -q -b main
+git config user.name Scratch
+git config user.email scratch@example.com
 git add -A
-git -c user.name=Scratch -c user.email=scratch@example.com commit -qm "Add the tiny plugin"
+git commit -qm "Add the tiny plugin"
+git init -q --bare origin.git
+git remote add origin origin.git
+git push -q -u origin main

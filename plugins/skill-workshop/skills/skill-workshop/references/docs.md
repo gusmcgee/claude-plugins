@@ -5,7 +5,8 @@ Read this when a plugin's README or diagrams change. knowledge-base's README and
 
 ## README outline
 
-Second person, plain, short sentences, no hype, prose wrapped at about 100 columns.
+Second person, plain, short sentences, no hype, prose wrapped at about 100 columns. A dev-only
+plugin, like skill-workshop, may keep it short: what it does, Install and License.
 
 1. `# <plugin-name>`, then a short intro that opens "A Claude Code plugin that ...".
 2. `## Install`, near the top:

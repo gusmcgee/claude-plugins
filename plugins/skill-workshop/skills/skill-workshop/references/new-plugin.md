@@ -41,8 +41,8 @@ this order: `name`, `description`, `author`, `source` (`./plugins/<name>`), `cat
 **Root README:** one line in the Plugins list,
 `- [<name>](plugins/<name>) - <description>`, with wrapped lines indented two spaces.
 
-**SKILL.md frontmatter:** `name`, `description`, `license: MIT`. Load `skill-creator:skill-creator`
-to write the description and body.
+**SKILL.md frontmatter:** `name`, `description`, `license: MIT`. Load skill-creator to write the
+description and body.
 
 Check any change to plugin.json, hooks or the marketplace manifest against the current docs with
 the `claude-code-guide` agent first, as CLAUDE.md requires.
@@ -60,17 +60,18 @@ the `claude-code-guide` agent first, as CLAUDE.md requires.
 
 ## Evals
 
-Each case is a folder in `evals/` in the `claude plugin eval` format: `case.yaml`
-(`schema_version: "1.1"`, `name`, `expected_outcome`), `prompt.md` (a settings block with
-`tags`, `max_turns`, `timeout_seconds` and `allowed_tools`, then the prompt as a person would
-type it), and `graders/NN-<first-words>.md`, one statement each, under
-`type: llm`, `focus: trace`, `weight: 1`. Input files go in `files/` with a `place-files.sh`
-scaffold named under `context.scaffold_script`. Rename a grader file when its text changes.
+Each case is a folder in `evals/` in the `claude plugin eval` format. A case without fixtures is
+`prompt.md` (frontmatter with `max_turns`, `timeout_seconds` and `allowed_tools`, then the prompt
+as a person would type it) plus `graders/<name>.md`, one statement each under `type: llm`,
+`focus: trace`. prompt.md rejects `context`, so a case with fixtures is one `case.yaml`:
+`schema_version: "1.0"`, `name`, `context.scaffold_script` (a script in the case folder that
+builds the workspace), an `execution` block holding the prompt and those settings, and `graders`,
+each with `name`, `type: llm`, `focus: trace` and `criteria`.
 
 ## Check it
 
 ```
-python3 "${CLAUDE_SKILL_DIR}/scripts/check_house_style.py" plugins/<name>
+check_house_style.py plugins/<name>
 claude plugin validate --strict .claude-plugin/marketplace.json
 claude plugin validate --strict plugins/<name>
 claude plugin validate --strict plugins/<name>/skills

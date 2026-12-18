@@ -1,9 +1,8 @@
 # House style: the judgment calls
 
 Read this when you write or review a plugin's scripts, SKILL.md or layout. The hard rules are in
-`.claude/CLAUDE.md`. The mechanical ones are checked by
-`python3 "${CLAUDE_SKILL_DIR}/scripts/check_house_style.py"`, with each plugin's known exceptions
-in `house-style-exceptions.json` next to SKILL.md. Don't restate those here or in a plugin. This
+`.claude/CLAUDE.md`. The mechanical ones are checked by `check_house_style.py`, with each plugin's
+known exceptions in `house-style-exceptions.json` next to SKILL.md. Don't restate those here or in a plugin. This
 file covers what a script can't check.
 
 ## Paths in SKILL.md and references
@@ -20,10 +19,10 @@ plugin.
 
 ## Script output
 
-A new script the model reads prints one JSON line on stdout: `{"ok": true, ...}`, or
-`{"ok": false, "error": {"code": ..., "message": ...}}`. Exit 0 for ok, 1 for a handled failure,
-2 for bad usage. The model parses one line reliably, while free text invites it to guess. Plain
-text is fine for output a person reads, and for scripts copied into the person's folder.
+A new script the model reads prints one JSON line on stdout that the model can parse, and errors
+to stderr. Exit 0 for ok, 1 for a handled failure, 2 for bad usage. Free text invites the model to
+guess. Plain text is fine for output a person reads, and for scripts copied into the person's
+folder.
 
 ## templates/ and assets/
 

@@ -1,7 +1,8 @@
 # Briefs
 
-Read this when you start any reviewer, verifier, grader, assessor or audit. Each brief below is
-the role-specific part. Build the full prompt from the shared parts plus the role.
+Read this when you start any reviewer, verifier, assessor or audit. Each brief below is the
+role-specific part. Build the full prompt from the shared parts plus the role. Verifiers run on
+Sonnet (the Agent tool's `model: "sonnet"`); every other role uses the session's model.
 
 ## Shared parts
 
@@ -88,11 +89,11 @@ it buys. The BAR doesn't apply; the same output format does.
   route promises.
 - **Cold run:** run one fresh eval case with `claude plugin eval` (see loop.md's `test`) on messy,
   realistic input, then read the transcript. Report each place the skill misled the run, made it
-  guess, or wasted turns, with the transcript line.
+  guess, or wasted turns, with the transcript line, and any grader that passes too easily.
 
 ## Batched verifier
 
-Runs on Sonnet; platform claims go to one on the `claude-code-guide` agent. Give it every merged
+Platform claims go to one on the `claude-code-guide` agent. Give it every merged
 finding as a list with ids. "You are a skeptical verifier. For each claimed problem, try hard to
 refute it against the actual files: already handled elsewhere, a misreading, below the bar, or a
 conflict with a settled decision. Only if it survives, confirm it with your own severity, and
@@ -105,14 +106,6 @@ Give it the findings and the diff (`git diff <base>..HEAD`). Check that each fix
 finding, breaks nothing nearby, keeps the docs in step with the code and adds no text that doesn't
 earn its place. In fix mode there are no findings: check that the regression test fails without
 the fix, the fix addresses the cause, and every doc describing the behavior changed with it.
-
-## Grader
-
-Grades eval runs. "Load `skill-creator:skill-creator` and follow its `agents/grader.md` to grade
-each assertion against the transcript and outputs, with evidence for each verdict. Skip
-skill-creator's human stops: don't build or open the eval-set review page, don't open the viewer
-or wait for a human before evaluating, and don't open a browser report. Grade directly, write
-`grading.json`, and also say which assertions pass too easily or miss an important outcome."
 
 ## README cold reader
 

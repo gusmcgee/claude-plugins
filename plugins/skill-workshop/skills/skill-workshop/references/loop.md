@@ -1,11 +1,13 @@
 # The loop, step by step
 
 Read this when `run.py next` names a step. Read only that step's section, then do it. `run.py`
-below means `python3 "${CLAUDE_SKILL_DIR}/scripts/run.py"`.
+and `check_house_style.py` are in the scripts folder SKILL.md names.
 
-A pass is one round of review and test, closed by `record-pass`. Steps only move forward, so
-after the first pass the run stays at `stop`, and each later pass follows `review` and `test` from
-there.
+A pass is one round of review and test, closed by `record-pass`.
+
+**Headless runs:** `claude -p --model sonnet --setting-sources project,local --output-format
+stream-json --verbose "<prompt>" < /dev/null`. Without `--setting-sources`, the owner's own hooks
+fire and can hang the run. Remove any worktree a `claude -p --worktree` run leaves behind.
 
 ## plan
 
@@ -18,13 +20,12 @@ there.
    fine".
 3. In new mode the plan is the plugin's `DESIGN.md`, reviewed with the new-mode lenses plus a dry
    run (`review` below) until a round finds only wording.
-4. Run cheap spikes on any Claude Code behavior the plan leans on, before touchpoint 1. Use
-   `claude -p --model sonnet --output-format stream-json --verbose "<prompt>"` in a scratch
-   folder, and record the command, the result and any permission denials in the run folder's
-   `spikes.md`. A plan built on a guess about the platform fails late and expensively.
-5. A blind plan reviewer checks every plan (briefs.md). A structural change, like a new script, a
-   new state file or a changed flow, also gets a free-thinker. Fix what passes the bar, and keep
-   the owner calls they flag for touchpoint 1.
+4. Before touchpoint 1, spike any Claude Code behavior the plan leans on with headless runs in a
+   scratch folder. Record each command, result and permission denial in the run's `spikes.md`.
+5. In improve mode a blind plan reviewer checks the plan (briefs.md); in new mode step 3's review
+   replaces it. A structural change, like a new script, a new state file or a changed flow, also
+   gets a free-thinker, once. Fix what passes the bar, and keep the owner calls they flag for
+   touchpoint 1.
 
 ## touchpoint-1
 
@@ -39,8 +40,9 @@ for everything foreseeable at once. Each question asked later can leave the run 
 
 While the owner is there, also write:
 
-- the run's permission allowlist in `.claude/settings.local.json`: `claude -p`, `claude plugin
-  eval`, `run.py`, both unittest runs and `git worktree`
+- the run's permission allowlist in `.claude/settings.local.json`: every cheap-check command in
+  `implement`, plus `claude -p`, `claude plugin eval`, run.py, and `git commit`, `merge`, `push`
+  and `worktree`
 - any other edits under `.claude/` the plan needs. Those are protected paths that prompt every
   time, so make them now and not at 3 a.m.
 
@@ -54,7 +56,7 @@ note the answers in `plan.md` and close each item with `decide --resolve`.
 ## spikes
 
 New mode only, after approval and before any builder starts. Run the spikes `DESIGN.md` calls for
-on real Claude Code behavior: headless `claude -p` as in `plan`, and a Peekaboo check of a real
+on real Claude Code behavior: headless runs, and a Peekaboo check of a real
 prompt only with consent. Record each in `spikes.md` with the command, the result and any denials.
 
 A spike that changes cost, what the person sees or a settled decision becomes an owner item. Keep
@@ -64,7 +66,8 @@ building the parts it doesn't touch.
 
 1. Commit first. Project settings set `worktree.baseRef: "head"`, so worktrees branch from that
    commit. Each builder confirms it with `git merge-base --is-ancestor <commit> HEAD` and stops if
-   it fails.
+   it fails. When the run works on skill-workshop itself, edit in a worktree and merge into the
+   main checkout only at `ship`, so the session keeps loading the last good version.
 2. Where scripts share formats, write the contracts first in the plugin's `docs/contracts.md`:
    every command's input and output, and every shared file format.
 3. Run builders in parallel, one per independent area, each in its own worktree. Each brief names
@@ -75,7 +78,7 @@ building the parts it doesn't touch.
    - `python3 -m unittest discover -s plugins/<name>/tests -t plugins/<name>`, and the same with
      `/usr/bin/python3`
    - `pyright` from the repo root
-   - `python3 "${CLAUDE_SKILL_DIR}/scripts/check_house_style.py" plugins/<name>`
+   - `check_house_style.py plugins/<name>`
    - the three `claude plugin validate --strict` commands in CLAUDE.md
 6. Merge, then run the cheap checks again on the result.
 
@@ -88,9 +91,11 @@ briefs.md.
   and dark mode; Claude Code claims, on the `claude-code-guide` agent; the person's experience
   and cost; and a build dry run when the design changed.
 - **improve mode:** docs against scripts, docs against docs, and a cold run.
-- **fix mode:** one fix-diff reviewer over the code and docs diff.
+- **fix mode:** one fix-diff reviewer over the code and docs diff. Check its findings against the
+  files yourself, fix the confirmed ones, run `record-pass` with their counts, then `advance` to
+  `report`.
 
-Then:
+In new and improve mode, then:
 
 1. Merge duplicate findings yourself, and drop anything below the bar.
 2. Send all the survivors to one batched verifier on Sonnet. Platform claims go to one on the
@@ -101,12 +106,10 @@ Then:
 Keep the counts of confirmed findings by severity for `record-pass`. A change to `DESIGN.md`
 also follows the plugin's own review rule, if CLAUDE.md gives it one.
 
-In fix mode, run `record-pass` with those counts, then `advance` to `report`.
-
 ## test
 
 **Every pass:** the cheap checks, plus one cold run on a small slice, like 2-3 documents instead of
-a whole course.
+a whole course. In improve mode the review's cold-run lens is that run.
 
 **Once review comes back clean, the full gate:**
 
@@ -115,25 +118,24 @@ a whole course.
 - maintenance and handoff runs, for skills whose state outlives a session
 - one installed run under normal permissions
 - a README cold reader (briefs.md)
-- the trigger eval: skill-creator's `scripts/run_eval.py` once, run from the folder skill-creator
-  reports as its base directory. Run it again only if the description changes. If you tune the
-  description with its `run_loop.py`, pass `--report none`.
+- the trigger eval: skill-creator's `scripts/run_eval.py` once with `--model sonnet`, run from the
+  repo root (it walks up to the first `.claude/`). Run it again only if the description changes.
+  If you tune the description with its `run_loop.py`, pass `--report none`.
 
 **Cold runs** are `claude plugin eval` cases, in the plugin's `evals/`:
 
 ```
-env -u ANTHROPIC_API_KEY claude plugin eval plugins/<name> --ablation none --model sonnet --scaffold --allow-tools Bash,Write,Edit --case <glob>
+env -u ANTHROPIC_API_KEY claude plugin eval plugins/<name> --ablation none --runs 1 --no-publish --trust-plugin --model sonnet --scaffold --allow-tools <tools> --json <file>
 ```
 
-`--ablation none` loads only the plugins a case lists, and no user settings, CLAUDE.md, memory or
-personal skills, so a same-named personal skill can't interfere. Unsetting `ANTHROPIC_API_KEY`
-keeps runs off an API key's bill. Fixtures come in through `context.add_dirs` or a scaffold script.
-Each case raises `max_turns` and `timeout_seconds` past the defaults of 10 turns and 300 seconds.
+`--ablation none` skips the no-plugin baseline arm. Each run gets its own config dir, so no user
+settings, CLAUDE.md or personal skills reach it. Unsetting `ANTHROPIC_API_KEY` keeps runs on the
+subscription. Fixtures come from the case's scaffold script. Each case raises `max_turns` and
+`timeout_seconds` past the defaults of 10 turns and 300 seconds. The eval's own graders score the
+runs; take `--eval-pass-rate` from the JSON.
 
-**The installed run** is plain `claude -p --model sonnet` in a scratch folder, with the plugin
-installed the normal way. It's meant to see the real environment, permission prompts included.
-
-**Grading** is done by a separate grader subagent (briefs.md), never by you.
+**The installed run** is a headless run in a scratch folder, with the plugin installed the normal
+way, so it sees the real plugin loading and permission prompts.
 
 **A new check or audit** runs on known-good fixtures first. Drop it if it flags them.
 
@@ -144,7 +146,7 @@ only if a plan decision breaks, and then only that decision goes back to the own
 ## stop
 
 Run `record-pass` with the pass's confirmed findings, eval pass rate and cold-run failures. It
-prints a verdict. Then run `status` so `STATUS.md` stays current.
+prints a verdict.
 
 - **improved:** if not Done, start the next pass with `goto review`.
 - **stalled** (two passes with no improvement, or a file over its word limit), or every third pass:
@@ -152,7 +154,8 @@ prints a verdict. Then run `status` so `STATUS.md` stays current.
   getting patched, narrow a lens that can never come back clean, or cut text. Log the change with
   `decide --provisional`.
 - **Gates:** the assessor may tighten a gate. Loosening one is an owner item.
-- **Escalate** with `decide --owner` only if the new approach stalls too, or the budget runs out.
+- **Escalate** with `decide --owner` if the new approach stalls too. When the budget runs out,
+  start no new pass; queue an owner item.
 - **Done:** every gate passes with evidence, the last review found only wording, and the docs audit
   (briefs.md) is clean. Then `advance`.
 
@@ -163,8 +166,7 @@ prints a verdict. Then run `status` so `STATUS.md` stays current.
 2. Run the three `claude plugin validate --strict` commands from CLAUDE.md.
 3. Run the privacy audit (briefs.md) before pushing anything the owner's data touched, and before
    anything goes public.
-4. Merge the run's branches into `main` and push. When the run works on skill-workshop itself,
-   edit in a worktree and merge only here, so the session keeps loading the last good version.
+4. Merge the run's branches into `main` and push.
 
 ## report
 
@@ -177,8 +179,9 @@ prints a verdict. Then run `status` so `STATUS.md` stays current.
      a rating pass on 10-15 outputs.
 
    Then give a short summary and the path to `REPORT.md`.
-3. In fix mode, push the commit to `main`, then report in a few lines: what broke, the test that
-   shows it, the fix, and whether the version changed.
+3. In fix mode, run the privacy audit if the owner's data touched the change, merge and push the
+   commit to `main`, then report in a few lines: what broke, the test that shows it, the fix, and
+   whether the version changed.
 4. `run.py close`.
 
 ## reproduce
@@ -193,6 +196,7 @@ If it won't reproduce, tell the owner what you tried and close with `run.py clos
 ## fix
 
 Fix mode. Make the smallest change that makes the test pass, and fix the cause, not the symptom.
-Update every doc that describes the changed behavior in the same commit, `docs/contracts.md`
-included. Bump the version only if installed behavior changed. Run the cheap checks, record each
-gate with its evidence, and commit.
+On skill-workshop itself, work in a worktree as in `implement` and merge at `report`. Update every
+doc that describes the changed behavior in the same commit, `docs/contracts.md` included. Bump
+the version only if installed behavior changed. Run the cheap checks, record each gate with its
+evidence, and commit.
