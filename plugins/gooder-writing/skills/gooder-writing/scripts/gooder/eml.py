@@ -1,4 +1,4 @@
-"""Reading email files: one strict decoder for setup's intake and clean_sample.py.
+"""Reading email files: one strict decoder for setup's intake and the finals learn stages.
 
 A sample must keep the person's exact characters, so a body that can't be decoded is refused rather
 than patched with replacement characters.
@@ -12,34 +12,30 @@ from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from typing import List, Optional, Tuple
 
+from .errors import GWError
 from .textutil import normalize
 
-_HEADER = re.compile(r"^([A-Za-z][A-Za-z0-9-]*):[ \t]")
-_MAIL_HEADERS = frozenset({
-    "from", "to", "cc", "bcc", "subject", "date", "message-id", "mime-version", "received", "return-path",
-    "delivered-to", "reply-to", "content-type", "content-transfer-encoding", "in-reply-to", "references",
-})
-
-
-def looks_like_eml(raw: bytes) -> bool:
-    """A header block at the top, ended by a blank line. Outlook's quoted "Sent:" header isn't one."""
-    names: List[str] = []
-    for line in normalize(raw[:65536].decode("latin-1")).split("\n"):
-        if not line.strip():
-            break
-        if line[0] in " \t" and names:
-            continue
-        m = _HEADER.match(line)
-        if not m:
-            return False
-        names.append(m.group(1).lower())
-    else:
-        return False
-    known = [n for n in names if n in _MAIL_HEADERS or n.startswith("x-")]
-    return len(known) >= 2 and "sent" not in names
-
-
 WEAK_CHARSETS = frozenset({"us-ascii", "ascii", "latin-1", "latin1", "iso-8859-1", "iso8859-1"})
+
+
+def text_or_body(data: bytes, email: bool) -> str:
+    """The body of an email file, or UTF-8 text as it is.
+
+    Only a .eml file is parsed as email: plain text with From/To/Subject lines on top may be a memo's
+    own header, and the staged copy learn prints numbered must keep every line it numbered.
+    """
+    if email:
+        text, _, reason = parse(data, allow_html=True)
+        if text is None:
+            raise GWError("invalid-file", f"the email {reason}")
+    else:
+        try:
+            text = normalize(data.decode("utf-8-sig"))
+        except UnicodeDecodeError:
+            raise GWError("invalid-file", "the file isn't UTF-8 text or an email") from None
+    if "\x00" in text:
+        raise GWError("invalid-file", "the file isn't text")
+    return text
 
 
 def parse(raw: bytes, allow_html: bool = False) -> Tuple[Optional[str], Optional[str], Optional[str]]:

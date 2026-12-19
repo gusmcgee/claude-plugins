@@ -26,6 +26,8 @@ TEXT_EXTENSIONS = frozenset({".txt", ".text", ".md", ".markdown"})
 EXPORT_FIRST = {".docx": "Word", ".doc": "Word", ".pages": "Pages", ".rtf": "Rich text", ".odt": "OpenDocument",
                 ".pdf": "PDF", ".gdoc": "Google Docs", ".html": "HTML", ".htm": "HTML"}
 LAST_STEP = 11
+# Step 2 (clean) is retired: the tagger marks lines to cut at step 4. The numbers stay so a setup
+# started on an older version resumes at the right step.
 STEP_NAMES = {0: "initialize", 1: "collect", 2: "clean", 3: "vet", 4: "tag", 5: "presets", 6: "self-test",
               7: "negative control", 8: "voice", 9: "style", 10: "character rules", 11: "gaps"}
 LEARN_MATCH_WORDS = 20

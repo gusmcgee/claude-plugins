@@ -80,6 +80,7 @@ def split_text(text: str, limit: int) -> List[str]:
 
 
 PERSON_WROTE = "the person's own writing"
+STAGED = "a file the person handed over, which may hold text they didn't write"
 MODEL_WROTE = "model-written text"
 
 
@@ -101,6 +102,11 @@ def _blocks(label: str, tags: str, body: str, limit: int, code: str, what: str =
         return [frame(body, 1, 1)]
     parts = split_text(body, max(limit - overhead, 1000))
     return [frame(p if p.endswith("\n") else p + "\n", i, len(parts)) for i, p in enumerate(parts, start=1)]
+
+
+def whole_block(label: str, tags: str, body: str, what: str, numbered: bool = False) -> str:
+    """One data block with a fresh code, never split into parts: the model reads it as one whole text."""
+    return "".join(_blocks(label, tags, body, 10 ** 9, secrets.token_hex(8), what, numbered))
 
 
 def paginate(blocks: List[str], limit: int = PAGE_LIMIT, preamble: str = PREAMBLE) -> List[str]:
@@ -140,7 +146,7 @@ def print_samples(profile: Path, args: argparse.Namespace) -> None:
             queue = f.get("queue")
             if queue:
                 bits.append(f"kept refine original, genre {queue.get('genre')}, register {queue.get('register')}")
-            blocks += _blocks(json_label(f["name"]), ", ".join(bits), body, room, code, numbered=args.numbered)
+            blocks += _blocks(json_label(f["name"]), ", ".join(bits), body, room, code, STAGED, args.numbered)
     else:
         ids = [i.strip() for i in str(args.ids).split(",") if i.strip()]
         samples = load_samples(profile)
@@ -479,6 +485,5 @@ def show_negative(profile: Path, args: argparse.Namespace) -> None:
         raise GWError("not-found", f"no negative control {nid!r}")
     meta, body = frontmatter.parse(store.read_text(profile, rel), rel)
     head = {"ok": True, **meta, "id": nid, "words": word_count(body)}
-    # Never split into parts: the model compares the negative as one whole text.
-    block = _blocks(nid, "the shared negative control", body, len(body) + 10000, secrets.token_hex(8), MODEL_WROTE)
-    emit_text(json.dumps(head, ensure_ascii=False, separators=(",", ":")) + "\n\n" + PREAMBLE + "".join(block))
+    block = whole_block(nid, "the shared negative control", body, MODEL_WROTE)
+    emit_text(json.dumps(head, ensure_ascii=False, separators=(",", ":")) + "\n\n" + PREAMBLE + block)

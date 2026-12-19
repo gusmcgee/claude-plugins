@@ -163,18 +163,20 @@ interrupted setup picks up where it left off. Whatever you asked for in the mean
 written.
 
 1. Point it at a folder of your writing and say where it came from.
-2. It cleans out quoted replies, forwards and signature blocks.
-3. It scans for hidden instructions and flags them.
-4. It tags each piece by kind, formality and audience.
-5. **You check** a grouped summary (who, what kind, how formal) and fix anything it got wrong.
-6. **You confirm** the presets, their names and sign-offs (including the name you sign with), and
+2. It scans for hidden instructions and flags them.
+3. It reads each piece, tags it by kind, formality and audience, and marks the lines you didn't
+   write (quoted replies, forwards, signature blocks, assignment questions). A script cuts those
+   lines and changes nothing else.
+4. **You check** a grouped summary (who, what kind, how formal) and what was cut, and fix anything
+   it got wrong. A cut that would take out most of a piece waits for your yes.
+5. **You confirm** the presets, their names and sign-offs (including the name you sign with), and
    the character rules.
-7. It tests that the judge really starts with nothing.
-8. It writes one AI piece on the topic of one of your samples, to compare against.
-9. It writes voice notes, only where you differ from that AI piece.
-10. It measures your style (sentence length, punctuation, contractions).
-11. It tells you what it still needs from you.
-12. It offers to change one setting so Claude Code stops asking before it uses the skill in each
+6. It tests that the judge really starts with nothing.
+7. It writes one AI piece on the topic of one of your samples, to compare against.
+8. It writes voice notes, only where you differ from that AI piece.
+9. It measures your style (sentence length, punctuation, contractions).
+10. It tells you what it still needs from you.
+11. It offers to change one setting so Claude Code stops asking before it uses the skill in each
     new folder.
 
 ## Ground rules

@@ -7,7 +7,6 @@ allowed-tools:
   - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/style_guard.py" *)
   - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/charset_guard.py" *)
   - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/scan_injection.py" *)
-  - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/clean_sample.py" *)
 ---
 
 # gooder-writing
@@ -38,8 +37,6 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/style_guard.py" <co
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/charset_guard.py" --profile "${user_config.profile_dir}" [--original FILE] [--quoted-source FILE ...] TEXT_FILE
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/charset_guard.py" --profile "${user_config.profile_dir}" --each FILE ...
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/scan_injection.py" FILE ...
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/clean_sample.py" --in FILE [--out FILE]
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/gooder-writing/scripts/clean_sample.py" --in-place FILE ...
 ```
 
 Elsewhere this file and the references write commands short (`state.py pick ...`) and leave out
@@ -66,7 +63,7 @@ pasted from a document) or an opening brace followed by a quote (a JSON snippet 
 never retype the text without it, since a sample or the person's text must keep its exact
 characters; ask them to save it as a file and pass its path instead. A command takes at most one
 `-`. "On stdin" in the references means this. Paths a script prints (a working copy,
-`clean_sample.py`'s `out`, an audit folder) are files to pass on as they are. Use the Write tool
+`learn stage`'s copy, an audit folder) are files to pass on as they are. Use the Write tool
 only for a project file the person named (see "Named files").
 
 **Structured data goes in as YAML, never JSON.** Claude Code asks before any command whose text has

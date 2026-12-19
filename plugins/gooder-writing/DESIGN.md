@@ -143,7 +143,9 @@ Every tunable number lives here; other sections refer to rows by name. Start her
 | voice.md size | ≤ 2,000 words; consolidate when a write would pass it |
 | Charset relaxation prompt | 3 finals from non-converting sources use a banned character |
 | Drafts kept | every version of the last 30 pieces; a 3-gram fingerprint of every version and refine input indefinitely |
-| Learn match | after cleaning, the pasted text is at least 20 words and at least 40% of the shorter text's word 3-grams appear in the other (so trimmed and expanded finals both match) |
+| Cut hold | cuts that would take out more than 40% of a file's words wait for the person to agree |
+| Cut floor | a file's cuts must leave at least 3 words; a file with less of the person's own is dropped instead |
+| Learn match | after its cuts, the pasted text is at least 20 words and at least 40% of the shorter text's word 3-grams appear in the other (so trimmed and expanded finals both match) |
 | Setup guidance | 3-5 pieces for each kind of writing (genre and register) the person most wants covered; about 500 words each for long-form kinds |
 | Sample queue | 3 kept refine originals: offer to run adding samples instead of keeping more |
 | Setup intake | at most 100 files or 30,000 words per setup or add-samples run, most recent first; step 8 reads at most this much of the corpus too (originals of the presets and registers being rebuilt first, new samples first among them, then the most recent) |
@@ -257,7 +259,8 @@ plugins/gooder-writing/             the plugin (${CLAUDE_PLUGIN_ROOT}); the mono
       learn.md                      learning procedure
       rules.md                      stated rules, asking what it knows, forgetting
     scripts/
-      state.py                      state detection, draft index and copies, learn matching, D5
+      state.py                      state detection, draft index and copies, sample cuts, learn
+                                    staging and matching, D5
                                     picks, rewritten share, working copies, sources; learn diffs
                                     and counts and the preset coverage check (v2)
       judge.sh                      isolated judge, auditor and rewrite runs; lineup, masking,
@@ -265,7 +268,6 @@ plugins/gooder-writing/             the plugin (${CLAUDE_PLUGIN_ROOT}); the mono
       style_guard.py                fidelity guard against profile/style.json
       charset_guard.py              character rules from profile/charset.json (or the template's)
       scan_injection.py             flags instruction-like text in untrusted input
-      clean_sample.py               strips quoted replies, forwards and signature blocks
       gooder/                       shared package: write path, formats, JSON or YAML input, judge
     templates/                      profile skeleton used by setup, with a default charset.json
 
@@ -429,21 +431,32 @@ asks or hands over writing.
    the setup intake the most recent are used and the rest named. Guidance, not a requirement: no AI
    help; the setup guidance amount for each kind of writing they most want help with; pieces from
    scratch, not only edits; who pieces were for and which app they came from; nothing co-written.
-2. **Clean.** `clean_sample.py` strips quoted replies, forwarded blocks and signature blocks
-   (contact lines, `-- ` blocks, footers), keeping the closing line and name, which are voice
-   (principle 5).
+2. **(Retired.)** Cleaning moved into step 4. The number stays, so a setup started on an older
+   version resumes at the right step.
 3. **Vet.** Run `scan_injection.py`. High-signal flags (role markers, instructions addressed to an
    AI, hidden or zero-width Unicode) go to the person, who keeps or drops the sample. Low-signal
    hits (command syntax, ordinary imperatives) are logged only. Dedupe.
-4. **Tag.** A subagent reads the cleaned new samples, given what the person said and the genre
-   labels already in use (`state.py` lists them from the samples' tags, the draft index, pending
-   observations and `voice.md` qualifiers), and returns only the tag
-   table and each cell's observed sign-off, so sample text never enters the main context
-   (adding samples reuses this step; a request written after setup sees only its D5 picks). The
-   person sees only what they know better than the text (provenance, source, audience, genre,
-   register) as a grouped summary ("14 emails to your manager, formal, from Gmail"), with only the
-   samples the subagent is unsure of, or that conflict with what the person said, listed one by one,
-   and corrects it in a single pass; the other tags are computed or inferred silently.
+4. **Tag.** A subagent reads the new samples with numbered lines, given what the person said and the
+   genre labels already in use (`state.py` lists them from the samples' tags, the draft index,
+   pending observations and `voice.md` qualifiers), and returns only the tag table, each cell's
+   observed sign-off and, per file, the line ranges the person didn't write, each with a reason:
+   quoted (earlier messages in a reply thread), forwarded, signature (an automatic block under the
+   closing and name; the closing line and name stay, since they are voice, principle 5), prompt
+   (assignment or form questions), template (boilerplate or rubric text) or other (someone else's
+   text, like a classmate's section). Sample text never enters the main context (adding samples
+   reuses this step; a request written after setup sees only its D5 picks). Cleaning is a question
+   of who wrote each line, which a reader answers and a pattern can't: a memo's own
+   To/From/Date/Subject header looks like a quoted reply, and a two-word reply looks like nothing.
+   The subagent never rewrites or returns text; `state.py samples add` removes the whole cut lines
+   and nothing else, so a sample is its file minus those lines, byte for byte. It refuses cuts past
+   the cut floor (a file with nothing of the person's, like a forward with no note, is left out
+   instead) and holds any past the cut hold until the person agrees. The person sees only what they
+   know better than the text (provenance, source, audience, genre, register) as a grouped summary
+   ("14 emails to your manager, formal, from Gmail"), with only the samples the subagent is unsure
+   of, or that conflict with what the person said, listed one by one, plus every cut in plain words
+   ("cut quoted replies from 6 emails, a signature from 3") and the held ones proposed in groups
+   ("9 emails are mostly the thread you replied to: I'll keep just your part"), and corrects it in a
+   single pass; the other tags are computed or inferred silently.
 5. **Derive presets** and have the person confirm them, with each preset's name and sign-off, and
    each kind of writing that joined a bigger preset for having too few samples, with what it takes
    from it, so they can move it.
@@ -463,8 +476,8 @@ asks or hands over writing.
     request's own questions doesn't).
 
 After collecting, setup stops for the person at most twice (the step 12 offer doesn't wait): after
-step 4 (what cleaning removed, any high-signal flags and the tag summary, in one message) and at
-step 5 (presets, names and sign-offs, and the proposed character rules together).
+step 4 (what was cut, any held cuts, any high-signal flags and the tag summary, in one message) and
+at step 5 (presets, names and sign-offs, and the proposed character rules together).
 
 If the self-test fails or is inconclusive at step 6, setup continues without negative controls and
 step 8 compares against the model's own sense of its defaults. A judged request whose lineup needs a
@@ -473,7 +486,9 @@ ships unjudged) and reruns step 8 for that preset after the piece is shown.
 
 ### Adding samples
 
-The person can add writing at any time. New samples go through steps 2-4. Existing presets keep
+The person can add writing at any time. New samples go through steps 3 and 4, and a dry run of
+the add shows the cuts and holds before the person confirms, since the real add removes the staged
+files. Existing presets keep
 their names; a new sample whose cell has no owner joins its nearest preset, and a cell that reaches
 the preset merge threshold may become its own preset; the person confirms these, and any coverage
 fixes, in one message. Steps 7-9 rerun for the touched presets, and step 8 also refreshes base voice
@@ -852,7 +867,11 @@ session; in-place edits are picked up the next time it runs.
 stored draft (for a named project file, only when they say the change is theirs; see "Named files")
 (see the learn match threshold), or when `state.py` finds a saved draft whose hash changed (edited
 in place; at most one per request off the fast path, the rest wait). A pasted or pointed-to final is
-first cleaned with `clean_sample.py`; matching and everything after use the cleaned text, and spans
+first staged by `state.py learn stage`, which prints it with numbered lines; the main model reads
+it and stages it again with any lines that aren't the person's cut (a quoted thread, a forward, an
+automatic signature block), with the same reasons and rules as setup's cuts but no hold, since the
+main model decides with the person present, and the acknowledgment names any cut in plain words.
+Matching and everything after use the staged text, and spans
 `scan_injection.py` flags high are left out of the diff. If the person says it's their version of a
 draft shown in this conversation, it matches that piece.
 
@@ -961,6 +980,11 @@ can never be chosen as a judge control.
 - **The plugin data directory for the profile.** Uninstalling the plugin deletes it.
 - **`--bare` for judge isolation.** It accepts only API-key auth, not the person's subscription.
 - **Large minimum corpora.** The skill works from a small corpus and says where it's thin.
+- **A regex cleaner for samples.** Patterns for quoted replies, forwards and signatures took a
+  memo's To/From/Date/Subject header for a quoted reply and deleted its body, kept the other
+  person's email under a short reply like "Sounds good", and every patch moved the failures
+  elsewhere. Which lines a person wrote is a reading question, so the tagger answers it and a script
+  only applies the answer.
 
 ## Prior art
 
@@ -1066,7 +1090,7 @@ ways:
   corpus's). `style.json` still computes ranges for Round 0's hints, and each accepted fix a range
   check would have rejected is logged in the piece state file, which is the evidence open question 4
   decides from.
-- **Finals are kept, not learned.** v1 runs the learn match; each matched final, cleaned and with
+- **Finals are kept, not learned.** v1 runs the learn match; each matched final, staged and with
   its source, `converts` and context key, is kept on its index entry outside drafts pruning,
   together with its baseline (the matched version, or an edited draft's private copy) and the
   request's register, and an edited draft's new hash is stored so it isn't reported again. Each is
@@ -1096,8 +1120,8 @@ link intake.
    the write path, the draft index); the `scripts/` layout (`judge.sh` stays a thin wrapper over a
    stdlib Python module, and `state.py` is a dispatcher over a small package); and a test harness
    with a fake `claude` that replays the spikes' recorded runs, so no test calls a model.
-2. **Scripts, tests first,** against the contracts: `charset_guard.py`, `scan_injection.py` and
-   `clean_sample.py`, the v1 `style_guard.py`, `judge.sh` and its module (judge, audit, rewrite and
+2. **Scripts, tests first,** against the contracts: `charset_guard.py`, `scan_injection.py`, the v1
+   `style_guard.py`, `judge.sh` and its module (judge, audit, rewrite and
    self-test), and the rest of `state.py`. Each passes its unit tests and pyright.
 3. **Templates, references and SKILL.md,** with `anthropic-skills:skill-creator`, then its evals:
    triggering, path choice, D4 questions (and none when nothing is missing), never asking about
@@ -1161,8 +1185,9 @@ Tests for each stage cover its features from this list:
   base voice, structural keys and length targets, the pending cap; stated rules (scope, avoid
   list, charset), asking what it knows, and forgetting;
 - charset gate: rule files, quoted spans, `--original`, converting sources, relaxation prompt;
-- `clean_sample.py` on emails with quotes, forwards and signatures, and `--in-place` refusing files
-  outside staging; `charset_guard.py --each`;
+- sample cuts: the kept text is the file minus the cut lines byte for byte, whole lines only, bad
+  ranges and overlaps refused, the cut floor and the cut hold with its confirmation, tallies by
+  reason; `charset_guard.py --each`;
 - structured input: JSON and the YAML subset (block scalars, `#` lines inside them, escapes, tabs
   refused); `charset write` with `U+XXXX` codes.
 

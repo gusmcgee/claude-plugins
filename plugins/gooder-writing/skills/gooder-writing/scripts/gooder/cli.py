@@ -87,6 +87,7 @@ COMMANDS: Dict[Tuple[str, ...], Tuple[str, List[Arg]]] = {
     ("share",): ("pieces:share", [
         _a("--piece", required=True), _a("--version", required=True),
         _a("--against", choices=["input", "parent"], default="input")]),
+    ("learn", "stage"): ("learn:stage", [_a("--text", required=True, **FILE), _a("--cut", action="append", default=[])]),
     ("learn", "match"): ("learn:match", [_a("--text", required=True, **FILE)]),
     ("learn", "keep"): ("learn:keep", [
         _a("--version", required=True), _a("--text", required=True, **FILE), _a("--source", required=True),

@@ -6,16 +6,21 @@ DESIGN.md "Learning" > "Input", "Baseline", "Build plan" > "Stages" ("Finals are
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Optional, Tuple
 
-from . import frontmatter, paths, store
+from . import cuts, eml, frontmatter, paths, store
 from . import index as draft_index
 from .detect import require_ready
-from .errors import GWError, emit
+from .errors import GWError, emit, emit_text
 from .formats import FinalRecord, IndexEntry, load_charset
+from .inputs import read_bytes
 from .pieces import (LEARN_MIN_WORDS, current_text, entry_fingerprint, entry_for, load, match_score,
-                     read_input, stored_text, usage)
+                     read_input, stored_text, usage, write_scratch)
+from .samples import NUMBERED, PREAMBLE, STAGED, whole_block
 from .textutil import fingerprint, now, text_hash, word_count
 
 QUEUE_LIMIT = 3
@@ -30,6 +35,26 @@ def _better(best: Best, score: float, entry: IndexEntry) -> Best:
     if best is None or (score, entry["created"]) > (best[0], best[1]):
         return (score, entry["created"], entry)
     return best
+
+
+def stage(profile: Path, args: argparse.Namespace) -> None:
+    """A private copy of a final the person handed over, minus the lines the model cut, printed numbered."""
+    text = eml.text_or_body(read_bytes(args.text), email=args.text.suffix.lower() == ".eml")
+    try:
+        planned, problems = cuts.parse([cuts.parse_arg(c) for c in args.cut], len(cuts.split_lines(text)))
+        if problems:
+            raise cuts.CutError("; ".join(problems))
+        applied = cuts.apply(text, planned)
+    except cuts.CutError as err:
+        raise GWError("invalid-file", str(err)) from None
+    folder = paths.scratch_root() / "finals"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=folder, prefix="final-", suffix=".md")
+    os.close(fd)
+    write_scratch(Path(name), applied.text)
+    head = {"ok": True, "path": name, **applied.report()}
+    block = whole_block("final", "as staged", applied.text, STAGED, numbered=True)
+    emit_text(json.dumps(head, ensure_ascii=False, separators=(",", ":")) + "\n\n" + PREAMBLE + NUMBERED + block)
 
 
 def match(profile: Path, args: argparse.Namespace) -> None:

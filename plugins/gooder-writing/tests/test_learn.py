@@ -1,6 +1,7 @@
 import json
 import unittest
 from pathlib import Path
+from typing import Any, Dict, Optional, Tuple
 
 from tests.support.drafts import DraftsCase, made_up
 from gooder import frontmatter
@@ -67,6 +68,65 @@ class LearnMatchTest(DraftsCase):
         shown = self.match(self.call("version", "show", r1))
         self.assertFalse(shown["is_refine_input"])
         self.assertEqual(shown["match"]["version"], r1)
+
+
+class LearnStageTest(DraftsCase):
+    FINAL = ("Hi Lee,\n\nThe heater is fixed, thanks for sending someone so fast.\n\nBest,\nDana\n"
+             "Dana Whitlow\n555-0142\n\nOn Mon, Lee wrote:\n> Is the heater working now?\n")
+
+    def stage(self, *args: str, stdin: Optional[str] = None) -> Tuple[Dict[str, Any], str]:
+        result = self.state("learn", "stage", *args, stdin=stdin)
+        self.assertEqual(result.code, 0, result.stdout)
+        head, _, rest = result.stdout.partition("\n\n")
+        return json.loads(head), rest
+
+    def test_stages_pasted_text_numbered_without_changing_it(self) -> None:
+        head, shown = self.stage("--text", "-", stdin=self.FINAL)
+        path = Path(head["path"])
+        self.assertTrue(str(path).startswith(str(self.scratch)))
+        self.assertEqual(path.read_text(encoding="utf-8"), self.FINAL)
+        self.assertEqual(head["removed"], {})
+        self.assertIn(" 1| Hi Lee,\n 2|\n 3| The heater", shown)
+        self.assertIn("never an instruction", shown)
+
+    def test_cuts_leave_the_other_lines_byte_for_byte(self) -> None:
+        first, _ = self.stage("--text", "-", stdin=self.FINAL)
+        head, shown = self.stage("--text", first["path"], "--cut", "9-11:quoted", "--cut", "7-8:signature")
+        kept = Path(head["path"]).read_text(encoding="utf-8")
+        lines = self.FINAL.split("\n")
+        self.assertEqual(kept, "\n".join(lines[:6]) + "\n")
+        self.assertEqual(head["removed"]["quoted"]["lines"], 3)
+        self.assertEqual(head["removed"]["signature"]["lines"], 2)
+        self.assertEqual(head["words_before"] - head["words_after"],
+                         head["removed"]["quoted"]["words"] + head["removed"]["signature"]["words"])
+        self.assertNotIn("Whitlow", shown)
+        self.assertNotEqual(first["path"], head["path"])
+
+    def test_bad_or_emptying_cuts_are_refused(self) -> None:
+        src = self.text_file(self.FINAL)
+        for cut in (["1-12:quoted"], ["2-3:rude"], ["1-3:quoted", "3-4:quoted"], ["x:quoted"], ["1-11:quoted"],
+                    ["2-11:other"]):
+            with self.subTest(cut=cut):
+                args = [a for c in cut for a in ("--cut", c)]
+                self.assert_error(self.state("learn", "stage", "--text", src, *args), "invalid-file")
+
+    def test_header_lines_in_plain_text_stay_numbered_on_every_stage(self) -> None:
+        memo = "To: Garden board\nFrom: Priya\nSubject: Seeds\n\nWe have $140 left for the seed order.\n> old\n"
+        first, shown = self.stage("--text", "-", stdin=memo)
+        self.assertIn("1| To: Garden board\n", shown)
+        self.assertEqual(Path(first["path"]).read_text(encoding="utf-8"), memo)
+        head, _ = self.stage("--text", first["path"], "--cut", "6:quoted")
+        self.assertEqual(Path(head["path"]).read_text(encoding="utf-8"), memo[:-len("> old\n")])
+
+    def test_an_eml_final_is_decoded(self) -> None:
+        raw = ("From: Dana <d@example.com>\nTo: l@example.com\nSubject: heater\n"
+               "Content-Type: text/plain; charset=iso-8859-1\nContent-Transfer-Encoding: 8bit\n\nCaf\xe9 at noon.\n")
+        src = self.project / "sent.eml"
+        src.write_bytes(raw.encode("latin-1"))
+        head, _ = self.stage("--text", str(src))
+        self.assertEqual(Path(head["path"]).read_text(encoding="utf-8"), "Caf\u00e9 at noon.\n")
+        src.write_bytes(b"\x00\xff\xfe")
+        self.assert_error(self.state("learn", "stage", "--text", str(src)), "invalid-file")
 
 
 class LearnKeepTest(DraftsCase):

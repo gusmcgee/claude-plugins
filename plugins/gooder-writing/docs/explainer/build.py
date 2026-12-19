@@ -288,10 +288,9 @@ PATHS = [
 
 SETUP = [
     ('Point at a folder', 'and say where it came from', False),
-    ('Clean', 'quotes, forwards, signatures out', False),
     ('Scan', 'hidden instructions flagged', False),
-    ('Tag', 'kind of writing, tone, audience', False),
-    ('Stop 1: check', 'a grouped summary: who, what kind, how formal', True),
+    ('Tag', 'kind of writing, tone, audience, lines you didn\'t write', False),
+    ('Stop 1: check', 'a grouped summary: who, what kind, how formal, what was cut', True),
     ('Stop 2: confirm', 'presets, your name and sign-offs, character rules', True),
     ('Test the judge', 'proves it starts with nothing', False),
     ('AI comparisons', 'one AI piece per preset', False),

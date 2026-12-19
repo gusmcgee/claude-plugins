@@ -9,7 +9,7 @@ here first, in the same commit as the code.
 
 - **Python 3.9+ (the version macOS ships), standard library only**, plus git and the `claude` CLI. No third-party imports.
 - **Layout.** `state.py` is a thin dispatcher over the `gooder` package. `judge.sh` is
-  `exec python3 -m gooder.judge "$@"` with `scripts/` on `PYTHONPATH`. The four guard scripts are
+  `exec python3 -m gooder.judge "$@"` with `scripts/` on `PYTHONPATH`. The three guard scripts are
   standalone CLIs that may import `gooder`.
 - **Profile argument.** Every command that touches the profile takes `--profile DIR`. Scripts expand a
   leading `~` themselves (`gooder.paths.resolve_profile`). SKILL.md passes `${user_config.profile_dir}`.
@@ -28,7 +28,7 @@ here first, in the same commit as the code.
   `.intake/` are untracked (the template's `.gitignore`).
 - **Text in, text out.** Text passes between the model and scripts as files or stdin, never as
   arguments, and scripts print text for the model to copy. Every argument that names an input file
-  (state.py's `FILE` arguments, the guard scripts' text, original, source, fixes and `--in` files,
+  (state.py's `FILE` arguments, the guard scripts' text, original, source and fixes files,
   `judge.sh audit --claims`) also takes `-`, meaning stdin: the skill can't use the Write tool
   without a permission prompt, so it pipes text through a quoted heredoc. Stdin is read as exact
   bytes, handled as that file's would be; at most one `-` per command (exit 2 otherwise).
@@ -85,7 +85,7 @@ JSON scalars (`"text"`, `true`, `false`, `null`, numbers) or a bare word matchin
 `[A-Za-z0-9_.-]+`, read as a string. No nesting, lists or multi-line values. `gooder.frontmatter`
 parses and writes this subset and rejects anything else.
 
-**Sample** (`samples/<id>.md`), body = the cleaned text exactly as the person wrote it:
+**Sample** (`samples/<id>.md`), body = the staged text minus the lines its `cut` took out, exactly as the person wrote it:
 
 | key | type | notes |
 |---|---|---|
@@ -312,7 +312,7 @@ first. `--check` validates and reports exactly as the add would, writing and del
 | `setup finish` | | `{}`; deletes `.setup-state` and `.intake/`, and commits |
 | `setup status` | | `{"setup": {"step", "run", "data"}}`, what `.setup-state` holds, or `{"setup": null}` when setup isn't running |
 | `setup collect` | `--folder DIR [--max-files 100 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake"\|"rejected", "reason", "path"}]}`; `path` is the staged text for `ok` files, else null |
-| `samples print` | `--run ID \| --ids a,b [--page N] [--numbered]` | *text*: samples in data blocks framed as `pick` frames them (`=== SAMPLE <id or "name"> [<code>] BEGIN: ... ===` to `=== SAMPLE <id or "name"> [<code>] END ===`, a fresh random code per call, a sample too long for one page split into parts), paged under 25,000 characters, last line `[page N of M]`; `--numbered` (for the tagger) starts each line with its number and `\| `, and the word count in the frame still counts the text alone |
+| `samples print` | `--run ID \| --ids a,b [--page N] [--numbered]` | *text*: samples in data blocks framed as `pick` frames them (`=== SAMPLE <id or "name"> [<code>] BEGIN: ... ===` to `=== SAMPLE <id or "name"> [<code>] END ===`, a fresh random code per call, a sample too long for one page split into parts), paged under 25,000 characters, last line `[page N of M]`; `--run` describes each block as a staged file that may hold text the person didn't write; `--numbered` (for the tagger) starts each line with its number and `\| `, and the word count in the frame still counts the text alone |
 | `samples add` | `--run ID --tags FILE [--check]` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "cuts": [{"name", "removed": {reason: {"lines", "words"}}, "words_before", "words_after"}], "held": [{"name", "removed", "words_before", "words_after", "share"}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after the cuts; `cuts` lists the files whose cuts were applied, `held` those whose cuts wait for `confirm_cut`; label hints are likely-duplicate genre labels |
 | `samples labels` | | `{"genres": [labels]}` from samples, index, voice qualifiers |
 | `samples info ID` | | `{"id", "tags": {...}, "why", "path"}` |
@@ -340,6 +340,7 @@ first. `--check` validates and reports exactly as the add would, writing and del
 | `version show` | `V` | *text* |
 | `version pair` | `V --file F` | `{"mode": "edit", "old", "new"}`, `{"mode": "write", "text"}` or `{"mode": "unchanged"}` |
 | `share` | `--piece P --version V [--against input\|parent]` | `{"rewritten_share": float}` against the refine input (default) or the text V's working copy started from |
+| `learn stage` | `--text FILE [--cut FROM-TO:REASON]...` | *text*: first line JSON `{"ok": true, "path", "removed": {reason: {"lines", "words"}}, "words_before", "words_after"}`, then the staged copy with numbered lines in one data block, framed as `samples print --numbered` frames a sample |
 | `learn match` | `--text FILE` | `{"match": {"version", "piece", "score"} \| null, "is_refine_input": bool}` |
 | `learn keep` | `--version V --text FILE --source S --converts BOOL --register R` | `{"kept": version id, "first": bool}` |
 | `queue keep` | `--piece P --source S [--converts BOOL]` | `{"queued": id, "size": n}` |
@@ -389,8 +390,15 @@ as the skill's rewrite, falling back to the parent's current clean copy. `piece 
 scores by shared words, `--text` by the learn match measure, and only pieces scoring above 0 are
 listed. `share` is `1 - matched words / words in the longer text`, by a word-level diff.
 
-**Learning.** The text `learn match` and `learn keep` take is a pasted or pointed-to final after
-`clean_sample.py`; an in-place edit as is. When `is_refine_input` is true, `match` names the
+**Learning.** The text `learn match` and `learn keep` take is a pasted or pointed-to final as `learn
+stage` wrote it; an in-place edit as is. `learn stage` reads a FILE ending in `.eml` as email,
+decoded strictly by `gooder.eml` as setup's intake does (headers dropped; an undecodable body is
+`invalid-file`), and anything else, stdin included, as UTF-8 text kept line for line (header-like
+lines on top stay, for the model to cut if they aren't the person's), leaves out the `--cut` lines with the
+`samples add` rules (`A-B` or a single line `A`, the same reasons, no overlaps, fewer than 3 words
+left is `invalid-file`; nothing is held), and writes a fresh private file under
+`<scratch_root>/finals/`. `path` is that file's absolute path, and its lines are the ones a second
+`learn stage --text <path> --cut ...` numbers. When `is_refine_input` is true, `match` names the
 refine input entry (`<piece id>-input`). `learn keep` refuses a refine input (`refused`) and a pruned version (`not-found`), stores the private copy as the
 baseline, and, when the clean copy was edited in place, stores its current hash. `queue keep` tags
 `converts: true` for a pasted input and takes `--converts` (required) for one read from a file; it is
@@ -460,8 +468,6 @@ The audit schema is `{"claims": [{"claim", "source", "supported", "note"}]}`. Th
 | `charset_guard.py` | `--profile DIR --each FILE...` | `{"files": [{"path", ...}]}`, each entry the single-file output below for that file, with no original or quoted sources |
 | `charset_guard.py` | `--profile DIR [--original FILE] [--quoted-source FILE]... TEXT_FILE` | `{"pass": bool, "banned": [{"char", "codepoint", "line", "col", "sentence", "person_authored": bool}], "warned": n}`; uses the template's rules when the profile has no `charset.json` |
 | `scan_injection.py` | `FILE ...` | `{"flags": [{"file", "offset", "length", "level": "high"\|"low", "kind", "excerpt"}]}`; `excerpt` at most 80 characters |
-| `clean_sample.py` | `--in FILE [--out FILE]` | `{"out": path, "removed": {"quoted": n, "forwarded": n, "signature": n}, "words_before": n, "words_after": n}` |
-| `clean_sample.py` | `--in-place FILE...` | `{"files": [{"path", "removed", "words_before", "words_after"}]}`, each file cleaned and rewritten where it is |
 | `style_guard.py compute` | `--profile DIR` | `{"presets": [ids], "windows": {id: n}}`; writes `style.json`, keeping `avoid` |
 | `style_guard.py check` | `--profile DIR --text FILE --source ID [--genre G --audience A --register R] [--preset ID]` | `{"words": n, "hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
 | `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE [--genre G --audience A --register R] [--preset ID] [--piece P]` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |
@@ -491,14 +497,6 @@ file's UTF-8 text with line endings normalized to `\n`. `kind` is `role-marker`,
 `hidden-unicode` (high), or `command-syntax` or `imperative` (low). A role marker's span is its line,
 and an AI instruction's or imperative's span is its sentence, so a span left out of a diff takes the
 whole instruction. Low flags inside a high span are dropped.
-
-`clean_sample.py`: the `removed` counts are blocks. `--in` may be plain text, `.eml`-derived text (a
-header block on top) or a raw `.eml`, decoded strictly by `gooder.eml` as setup's intake does (an
-undecodable body is `invalid-file`); headers are dropped and `words_before` counts the body. `--out` is written through `gooder.store` (atomic), UTF-8 with `\n` line endings; without `--out`
-the text goes to a fresh private file under `<scratch_root>/clean/`. `out` is the absolute path written.
-`--in-place` decodes each FILE the same way and rewrites it through `gooder.store`; every FILE must be
-under a `.intake/` folder or the scratch root (`refused` otherwise, so the person's own files are
-never rewritten), and nothing is written unless every file decodes.
 
 ## Tests
 
