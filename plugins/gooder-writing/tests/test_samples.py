@@ -5,8 +5,14 @@ from typing import Any, Dict, List, Tuple
 
 from tests.support.harness import GWTestCase, Result
 from tests.support.sample_fixtures import prose, tags, write_json, write_sample
+from gooder import cuts
+from gooder.textutil import word_count
 from gooder import frontmatter
 from gooder.samples import label_hints, likely_duplicate, split_text
+
+
+def cut(start: int, end: int, reason: str = "quoted") -> Dict[str, Any]:
+    return {"from": start, "to": end, "reason": reason}
 
 
 class SamplesTestCase(GWTestCase):
@@ -85,15 +91,15 @@ class AddTest(SamplesTestCase):
         self.assertEqual(self.sample("s-01")[0]["genre"], "notes")
         self.assertFalse((self.profile / "samples" / "s-02.md").exists())
 
-    def test_cleaned_duplicates_are_skipped(self) -> None:
+    def test_duplicates_after_the_cuts_are_skipped(self) -> None:
         base = prose(40, 10)
         write_sample(self.profile, "s-01", "email")
         existing = self.sample("s-01")[1]
-        run = self.collect({"a.txt": base + "\n> quoted reply\n", "b.txt": base, "c.txt": existing + "\n-- \nsig\n"})
-        staged = {f["name"]: Path(f["path"]) for f in run["files"]}
-        staged["a.txt"].write_text(base)
-        staged["c.txt"].write_text(existing)
-        data = self.assert_ok(self.add(run["run"], [tags("a.txt"), tags("b.txt"), tags("c.txt")]))
+        run = self.collect({"a.txt": base + "> quoted reply\n", "b.txt": base, "c.txt": existing + "-- \nsig\n"})
+        after = {name: len(text.split("\n")) for name, text in (("a.txt", base), ("c.txt", existing))}
+        data = self.assert_ok(self.add(run["run"], [
+            tags("a.txt", cut=[cut(after["a.txt"], after["a.txt"])]), tags("b.txt"),
+            tags("c.txt", cut=[cut(after["c.txt"], after["c.txt"] + 1, "signature")])]))
         self.assertEqual(len(data["added"]), 1)
         reasons = {s["name"]: s["reason"] for s in data["skipped"]}
         self.assertIn("same text as", reasons[sorted(reasons)[0]])
@@ -146,6 +152,89 @@ class AddTest(SamplesTestCase):
                                              tags("c.txt", genre="cover letter")]))
         self.assertEqual(data["label_hints"], [{"label": "cover letter", "like": ["cover-letters"]},
                                                {"label": "work email", "like": ["email"]}])
+
+
+QUOTE = "".join(f"> {line}\n" for line in prose(60, 40).split("\n"))
+
+
+class CutTest(SamplesTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.own = prose(120, 41) + "\nThanks,\nDana\n"
+        self.text = self.own + "\n" + "On Mon, Lee wrote:\n" + QUOTE
+        self.first_cut = len(cuts.split_lines(self.own)) + 1
+        self.last = len(cuts.split_lines(self.text))
+
+    def test_cut_lines_are_left_out_and_counted(self) -> None:
+        run = self.collect({"a.txt": self.text, "b.txt": prose(40, 42)})
+        data = self.assert_ok(self.add(run["run"], [
+            tags("a.txt", signoff="Thanks,\nDana", cut=[cut(self.first_cut, self.last)]), tags("b.txt")]))
+        self.assertEqual(self.sample("s-01")[1], self.own)
+        self.assertEqual(data["held"], [])
+        quoted = self.text[len(self.own):]
+        self.assertEqual(data["cuts"], [{
+            "name": "a.txt", "words_before": word_count(self.text), "words_after": word_count(self.own),
+            "removed": {"quoted": {"lines": self.last - self.first_cut + 1, "words": word_count(quoted)}}}])
+        staged = Path(next(f["path"] for f in run["files"] if f["name"] == "a.txt"))
+        self.assertEqual(staged.read_text(encoding="utf-8"), self.text)
+
+    def test_signoff_must_survive_the_cuts(self) -> None:
+        run = self.collect({"a.txt": self.text})["run"]
+        message = self.assert_error(self.add(run, [tags("a.txt", signoff="Thanks,\nDana",
+                                                        cut=[cut(self.first_cut - 2, self.last, "signature")])]),
+                                    "invalid-file")["error"]["message"]
+        self.assertIn("signoff must be", message)
+
+    def test_bad_cuts_fail_the_add_with_the_other_problems(self) -> None:
+        run = self.collect({"a.txt": self.text, "b.txt": prose(40, 43)})["run"]
+        message = self.assert_error(self.add(run, [
+            tags("a.txt", cut=[cut(3, 9), cut(9, 12, "rude"), cut(1, self.last + 1)], confirm_cut="yes"),
+            tags("b.txt", register="loud")]), "invalid-file")["error"]["message"]
+        for expected in ("reason must be one of", "within lines 1-", "overlap", "confirm_cut must be true or false",
+                         "register must be"):
+            self.assertIn(expected, message)
+        self.assertFalse((self.profile / "samples").exists())
+
+    def test_a_cut_that_leaves_almost_nothing_is_refused(self) -> None:
+        run = self.collect({"a.txt": "FYI\n\n" + QUOTE})["run"]
+        message = self.assert_error(self.add(run, [tags("a.txt", cut=[cut(2, 2 + QUOTE.count("\n"), "forwarded")])]),
+                                    "invalid-file")["error"]["message"]
+        self.assertIn("leave the file out", message)
+
+    def big_cut(self) -> Dict[str, Any]:
+        return tags("a.txt", cut=[cut(len(cuts.split_lines(self.own)) - 2, self.last)])
+
+    def test_a_big_cut_is_held_during_setup_until_confirmed(self) -> None:
+        self.own = prose(20, 44) + "\nThanks,\nDana\n"
+        self.text = self.own + "\n" + "On Mon, Lee wrote:\n" + QUOTE
+        self.last = len(cuts.split_lines(self.text))
+        run = self.collect({"a.txt": self.text, "b.txt": prose(40, 45)})["run"]
+        data = self.assert_ok(self.add(run, [self.big_cut(), tags("b.txt")]))
+        self.assertEqual(data["added"], ["s-01"])
+        self.assertEqual([h["name"] for h in data["held"]], ["a.txt"])
+        self.assertGreater(data["held"][0]["share"], cuts.HOLD_SHARE)
+        self.assertEqual(data["cuts"], [])
+        self.assertEqual(self.sample("s-01")[1], prose(40, 45))
+        data = self.assert_ok(self.add(run, [{**self.big_cut(), "confirm_cut": True}, tags("b.txt")]))
+        self.assertEqual((data["added"], data["held"]), (["s-02", "s-01"], []))
+        self.assertEqual(self.sample("s-02")[1], prose(20, 44))
+        self.assertEqual(data["cuts"][0]["name"], "a.txt")
+
+    def test_a_held_cut_after_setup_is_refused_and_check_writes_nothing(self) -> None:
+        self.assert_ok(self.state("setup", "finish"))
+        run = self.collect({"a.txt": self.text, "b.txt": prose(40, 46)})["run"]
+        big = tags("a.txt", cut=[cut(3, self.last)])
+        self.assert_error(self.add(run, [big, tags("b.txt")]), "refused")
+        self.assertFalse((self.profile / "samples").exists())
+        result = self.state("samples", "add", "--run", run, "--check",
+                            "--tags", str(write_json(self.root / "tags.json", [big, tags("b.txt")])))
+        data = self.assert_ok(result)
+        self.assertEqual((data["added"], [h["name"] for h in data["held"]]), (["b.txt"], ["a.txt"]))
+        self.assertFalse((self.profile / "samples").exists())
+        self.assertTrue((self.profile / ".intake" / run).is_dir())
+        confirmed = self.assert_ok(self.add(run, [{**big, "confirm_cut": True}, tags("b.txt")]))
+        self.assertEqual((confirmed["added"], confirmed["held"]), (["s-01", "s-02"], []))
+        self.assertFalse((self.profile / ".intake" / run).exists())
 
 
 class LabelTest(SamplesTestCase):
@@ -242,6 +331,15 @@ class PrintTest(SamplesTestCase):
                 self.assertTrue(all(p[1] for p in parts))
         self.assert_error(self.state("samples", "print", "--run", run["run"], "--page", str(len(out) + 1)),
                           "not-found")
+
+    def test_numbered_lines_for_the_tagger(self) -> None:
+        text = "Hi Lee,\n\nSee you at noon.\n"
+        run = self.collect({"a.txt": text})["run"]
+        page = self.pages("--run", run, "--numbered")[0]
+        self.assertIn("line number", page)
+        self.assertIn(") ===\n1| Hi Lee,\n2|\n3| See you at noon.\n=== SAMPLE", page)
+        self.assertIn("(6 words; ", page)
+        self.assertNotIn("1| ", self.pages("--run", run)[0])
 
     def test_argument_rules(self) -> None:
         self.assertEqual(self.state("samples", "print").code, 2)

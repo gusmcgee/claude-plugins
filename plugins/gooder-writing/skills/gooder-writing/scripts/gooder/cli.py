@@ -48,8 +48,9 @@ COMMANDS: Dict[Tuple[str, ...], Tuple[str, List[Arg]]] = {
         _a("--folder", type=Path, required=True), _a("--max-files", type=int, default=100),
         _a("--max-words", type=int, default=30000)]),
     ("samples", "print"): ("samples:print_samples", [
-        _a("--run"), _a("--ids"), _a("--page", type=int, default=1)]),
-    ("samples", "add"): ("samples:add", [_a("--run", required=True), _a("--tags", required=True, **FILE)]),
+        _a("--run"), _a("--ids"), _a("--page", type=int, default=1), _a("--numbered", action="store_true")]),
+    ("samples", "add"): ("samples:add", [
+        _a("--run", required=True), _a("--tags", required=True, **FILE), _a("--check", action="store_true")]),
     ("samples", "labels"): ("samples:labels", []),
     ("samples", "info"): ("samples:info", [_a("id")]),
     ("samples", "list"): ("samples:list_samples", []),

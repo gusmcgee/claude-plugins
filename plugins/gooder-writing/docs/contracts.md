@@ -280,12 +280,24 @@ without matching a refine input better. `setup finish` deletes `.intake/`.
 `samples add --tags FILE` takes a list with one object per staged file: `{"name", "drop":
 true}` to leave it out, else `name`, `date` (optional; defaults to an email's Date), `provenance`,
 `source`, `converts`, `register`, `audience`, `genre`, `why` and optional `signoff` (must appear in
-the text). `id` and `length` are computed. A queue item's `provenance`, `source` and `converts` come
+the text after its cuts), and optional `cut` and `confirm_cut`. `id` and `length` are computed. A queue item's `provenance`, `source` and `converts` come
 from the queue file, and its `genre` and `register` unless the entry gives them. Problems with any
 entry fail the whole add, listing all of them. During setup, adding a run again replaces the samples the
 run added before, so corrections from the tag pass re-run the same command; outside setup, add
 deletes the run's `.intake/` folder, so confirm the tags first. Queue files are deleted once added,
 dropped or skipped (a skipped one's reason says so).
+
+`cut` lists the lines of the staged file the person didn't write, as `[{"from": n, "to": n,
+"reason"}]`: 1-based inclusive line ranges, as `samples print --numbered` numbers them, that must
+lie inside the file and not overlap (any order). `reason` is `quoted`, `forwarded`, `signature`,
+`prompt`, `template` or `other`. Only `gooder.cuts` removes text: the sample is the staged text minus
+the cut lines, byte for byte, and the staged file is never changed, so a rerun cuts afresh. A cut set
+that would leave fewer than 3 words is a problem with the entry (drop the file instead). Cuts that
+take out more than 40% of a file's words are held: the file isn't added and is listed in `held`
+until a rerun gives `confirm_cut: true` for it. During setup the rest of the run is added as usual;
+outside setup an add with any held file is `refused` and writes nothing, so run it with `--check`
+first. `--check` validates and reports exactly as the add would, writing and deleting nothing, with
+`added` listing file names instead of ids.
 
 ## state.py
 
@@ -300,8 +312,8 @@ dropped or skipped (a skipped one's reason says so).
 | `setup finish` | | `{}`; deletes `.setup-state` and `.intake/`, and commits |
 | `setup status` | | `{"setup": {"step", "run", "data"}}`, what `.setup-state` holds, or `{"setup": null}` when setup isn't running |
 | `setup collect` | `--folder DIR [--max-files 100 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake"\|"rejected", "reason", "path"}]}`; `path` is the staged text for `ok` files, else null |
-| `samples print` | `--run ID \| --ids a,b [--page N]` | *text*: samples in data blocks framed as `pick` frames them (`=== SAMPLE <id or "name"> [<code>] BEGIN: ... ===` to `=== SAMPLE <id or "name"> [<code>] END ===`, a fresh random code per call, a sample too long for one page split into parts), paged under 25,000 characters, last line `[page N of M]` |
-| `samples add` | `--run ID --tags FILE` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after cleaning; label hints are likely-duplicate genre labels |
+| `samples print` | `--run ID \| --ids a,b [--page N] [--numbered]` | *text*: samples in data blocks framed as `pick` frames them (`=== SAMPLE <id or "name"> [<code>] BEGIN: ... ===` to `=== SAMPLE <id or "name"> [<code>] END ===`, a fresh random code per call, a sample too long for one page split into parts), paged under 25,000 characters, last line `[page N of M]`; `--numbered` (for the tagger) starts each line with its number and `\| `, and the word count in the frame still counts the text alone |
+| `samples add` | `--run ID --tags FILE [--check]` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "cuts": [{"name", "removed": {reason: {"lines", "words"}}, "words_before", "words_after"}], "held": [{"name", "removed", "words_before", "words_after", "share"}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after the cuts; `cuts` lists the files whose cuts were applied, `held` those whose cuts wait for `confirm_cut`; label hints are likely-duplicate genre labels |
 | `samples labels` | | `{"genres": [labels]}` from samples, index, voice qualifiers |
 | `samples info ID` | | `{"id", "tags": {...}, "why", "path"}` |
 | `samples list` | | `{"samples": [{"id", ...front matter, "refine_only": bool, "words": n}]}` by id, no bodies |
