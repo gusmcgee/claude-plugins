@@ -144,6 +144,34 @@ class LearnStageTest(DraftsCase):
         self.assertEqual(head["removed"]["header"]["lines"], 4)
 
 
+    def test_a_long_final_is_paged_and_later_pages_reuse_the_copy(self) -> None:
+        reply = "Thanks, the new schedule works for us.\n\nDana\n\n"
+        thread = "".join(f"> {i:04d} earlier message in the thread, quoted below the reply\n" for i in range(1, 801))
+        first, shown = self.stage("--text", "-", stdin=reply + thread)
+        self.assertTrue(shown.endswith("[page 1 of 3]\n"))
+        self.assertIn(" 1| Thanks, the new schedule", shown)
+        finals = Path(first["path"]).parent
+        before = sorted(finals.iterdir())
+        last, tail = self.stage("--text", first["path"], "--page", "3")
+        self.assertEqual(last["path"], first["path"])
+        self.assertEqual(sorted(finals.iterdir()), before)
+        self.assertTrue(tail.endswith("[page 3 of 3]\n"))
+        self.assertIn("804| > 0800 earlier message", tail)
+        self.assertNotIn(" 1| Thanks", tail)
+        cut, shown = self.stage("--text", first["path"], "--cut", "4-804:quoted")
+        self.assertEqual(Path(cut["path"]).read_text(encoding="utf-8"), reply[:-1])
+        self.assertTrue(shown.endswith("[page 1 of 1]\n"))
+
+    def test_a_page_past_the_end_is_refused_and_leaves_no_copy(self) -> None:
+        first, shown = self.stage("--text", "-", stdin=self.FINAL)
+        self.assertTrue(shown.endswith("[page 1 of 1]\n"))
+        finals = Path(first["path"]).parent
+        before = sorted(finals.iterdir())
+        self.assert_error(self.state("learn", "stage", "--text", first["path"], "--page", "2"), "not-found")
+        self.assert_error(self.state("learn", "stage", "--text", self.text_file(self.FINAL), "--page", "2"),
+                          "not-found")
+        self.assertEqual(sorted(finals.iterdir()), before)
+
 class LearnKeepTest(DraftsCase):
     def keep(self, version: str, text: str, converts: str = "false") -> dict:
         return self.call("learn", "keep", "--version", version, "--text", self.text_file(text), "--source", "Gmail",

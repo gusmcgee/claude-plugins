@@ -345,7 +345,7 @@ nothing, with `added` listing file names instead of ids.
 | `version show` | `V` | *text* |
 | `version pair` | `V --file F` | `{"mode": "edit", "old", "new"}`, `{"mode": "write", "text"}` or `{"mode": "unchanged"}` |
 | `share` | `--piece P --version V [--against input\|parent]` | `{"rewritten_share": float}` against the refine input (default) or the text V's working copy started from |
-| `learn stage` | `--text FILE [--cut FROM-TO:REASON]...` | *text*: first line JSON `{"ok": true, "path", "removed": {reason: {"lines", "words"}}, "words_before", "words_after"}`, then the staged copy with numbered lines in one data block, framed as `samples print --numbered` frames a sample |
+| `learn stage` | `--text FILE [--cut FROM-TO:REASON]... [--page N]` | *text*, paged like `samples print`: each page starts with a JSON line `{"ok": true, "path", "removed": {reason: {"lines", "words"}}, "words_before", "words_after"}`, then page N of the staged copy with numbered lines, framed as `samples print --numbered` frames a sample (in parts when it spans pages), and ends `[page N of M]`. Given a copy it wrote and no `--cut`, it shows that copy again rather than writing a new one, so `path` and the numbers hold across pages |
 | `learn match` | `--text FILE` | `{"match": {"version", "piece", "score"} \| null, "is_refine_input": bool}` |
 | `learn keep` | `--version V --text FILE --source S --converts BOOL --register R` | `{"kept": version id, "first": bool}` |
 | `queue keep` | `--piece P --source S [--converts BOOL]` | `{"queued": id, "size": n}` |

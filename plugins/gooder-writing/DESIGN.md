@@ -869,11 +869,12 @@ session; in-place edits are picked up the next time it runs.
 stored draft (for a named project file, only when they say the change is theirs; see "Named files")
 (see the learn match threshold), or when `state.py` finds a saved draft whose hash changed (edited
 in place; at most one per request off the fast path, the rest wait). A pasted or pointed-to final is
-first staged by `state.py learn stage`, which prints it with numbered lines; the main model reads
-it and stages it again with any lines that aren't the person's cut (a quoted thread, a forward, an
-automatic signature block), with the same reasons and rules as setup's cuts but no hold, since the
-main model decides with the person present, and the acknowledgment names any cut in plain words.
-Matching and everything after use the staged text, and spans
+first staged by `state.py learn stage`, which prints it with numbered lines, paged like a sample
+run so a long quoted thread can't run past what one command's output shows; the main model reads
+every page and stages it again with any lines that aren't the person's cut (a quoted thread, a
+forward, an automatic signature block), with the same reasons and rules as setup's cuts but no hold,
+since the main model decides with the person present, and the acknowledgment names any cut in plain
+words. Matching and everything after use the staged text, and spans
 `scan_injection.py` flags high are left out of the diff. If the person says it's their version of a
 draft shown in this conversation, it matches that piece.
 

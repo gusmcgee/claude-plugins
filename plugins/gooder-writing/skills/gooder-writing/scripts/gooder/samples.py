@@ -109,6 +109,12 @@ def whole_block(label: str, tags: str, body: str, what: str, numbered: bool = Fa
     return "".join(_blocks(label, tags, body, 10 ** 9, secrets.token_hex(8), what, numbered))
 
 
+def staged_pages(preamble: str, label: str, tags: str, body: str) -> List[str]:
+    """One staged text with numbered lines, paged as samples print pages a run."""
+    room = PAGE_LIMIT - len(preamble) - 40
+    return paginate(_blocks(label, tags, body, room, secrets.token_hex(8), STAGED, numbered=True), preamble=preamble)
+
+
 def paginate(blocks: List[str], limit: int = PAGE_LIMIT, preamble: str = PREAMBLE) -> List[str]:
     footer_room = len("[page 9999 of 9999]\n")
     room = limit - len(preamble) - footer_room - 1

@@ -20,7 +20,7 @@ from .formats import FinalRecord, IndexEntry, load_charset
 from .inputs import read_bytes
 from .pieces import (LEARN_MIN_WORDS, current_text, entry_fingerprint, entry_for, load, match_score,
                      read_input, stored_text, usage, write_scratch)
-from .samples import NUMBERED, PREAMBLE, STAGED, whole_block
+from .samples import NUMBERED, PREAMBLE, staged_pages
 from .textutil import fingerprint, now, text_hash, word_count
 
 QUEUE_LIMIT = 3
@@ -37,6 +37,13 @@ def _better(best: Best, score: float, entry: IndexEntry) -> Best:
     return best
 
 
+def _staged_copy(path: Path) -> bool:
+    try:
+        return path.resolve().parent == (paths.scratch_root() / "finals").resolve()
+    except OSError:
+        return False
+
+
 def stage(profile: Path, args: argparse.Namespace) -> None:
     """A private copy of a final the person handed over, minus the lines the model cut, printed numbered."""
     data = read_bytes(args.text)
@@ -48,14 +55,23 @@ def stage(profile: Path, args: argparse.Namespace) -> None:
         applied = cuts.apply(text, planned)
     except cuts.CutError as err:
         raise GWError("invalid-file", str(err)) from None
-    folder = paths.scratch_root() / "finals"
-    folder.mkdir(mode=0o700, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=folder, prefix="final-", suffix=".md")
-    os.close(fd)
-    write_scratch(Path(name), applied.text)
-    head = {"ok": True, "path": name, **applied.report()}
-    block = whole_block("final", "as staged", applied.text, STAGED, numbered=True)
-    emit_text(json.dumps(head, ensure_ascii=False, separators=(",", ":")) + "\n\n" + PREAMBLE + NUMBERED + block)
+    # Reading a later page of a staged copy shows that copy again, so its path and numbers hold.
+    fresh = bool(args.cut) or not _staged_copy(args.text)
+    if fresh:
+        folder = paths.scratch_root() / "finals"
+        folder.mkdir(mode=0o700, exist_ok=True)
+        fd, name = tempfile.mkstemp(dir=folder, prefix="final-", suffix=".md")
+        os.close(fd)
+        write_scratch(Path(name), applied.text)
+    else:
+        name = str(args.text)
+    head = json.dumps({"ok": True, "path": name, **applied.report()}, ensure_ascii=False, separators=(",", ":"))
+    pages = staged_pages(head + "\n\n" + PREAMBLE + NUMBERED, "final", "as staged", applied.text)
+    if not 1 <= args.page <= len(pages):
+        if fresh:
+            os.unlink(name)
+        raise GWError("not-found", f"there is no page {args.page}; pages run 1-{len(pages)}")
+    emit_text(pages[args.page - 1] + f"[page {args.page} of {len(pages)}]")
 
 
 def match(profile: Path, args: argparse.Namespace) -> None:
