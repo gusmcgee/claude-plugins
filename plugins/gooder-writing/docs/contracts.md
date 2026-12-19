@@ -263,9 +263,14 @@ their files.
 
 ### .setup-state
 
-`{"step": <last completed step>, "run": "<intake run id or null>", "data": {...}}`. `data` holds what
-a resumed step needs (proposed presets, confirmed charset rules); each `setup checkpoint --data FILE`
-merges the file's top-level keys into it. `setup collect` sets `run` while setup is running.
+`{"step": <last completed step>, "run": "<intake run id or null>", "data": {...}, "format": 2}`.
+`data` holds what a resumed step needs (proposed presets, confirmed charset rules); each `setup
+checkpoint --data FILE` merges the file's top-level keys into it. `format` 2 marks a setup whose
+staged files are kept as collected: `setup init` and `setup collect` write it, and a checkpoint
+keeps whatever the file has. A state without it comes from a version before 0.2.0, which rewrote
+the staged files at step 2. `setup collect` sets `run` while setup is running, and first deletes the
+samples the previous run's `samples add` wrote (its manifest's `added`), so a collect redone during
+setup never stores the same writing twice.
 
 ### Intake runs and the tags file
 
@@ -315,7 +320,7 @@ nothing, with `added` listing file names instead of ids.
 | `setup init` | | `{"profile": path}` (step 0; refuses a non-empty folder with `refused`; `charset.json` is left to step 10) |
 | `setup checkpoint` | `--step N [--data FILE]` | `{"step": N}`, writes `.setup-state` and commits; N is 0-11 |
 | `setup finish` | | `{}`; deletes `.setup-state` and `.intake/`, and commits |
-| `setup status` | | `{"setup": {"step", "run", "data"}}`, what `.setup-state` holds, or `{"setup": null}` when setup isn't running |
+| `setup status` | | `{"setup": {"step", "run", "data", "format"?}, "recollect": bool}`, what `.setup-state` holds, or `{"setup": null, "recollect": false}` when setup isn't running; `recollect` is true when `format` is missing and `step` is 2, 3 or 4 (an older setup whose staged files were rewritten) |
 | `setup collect` | `--folder DIR [--max-files 100 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake"\|"rejected", "reason", "path"}]}`; `path` is the staged text for `ok` files, else null |
 | `samples print` | `--run ID \| --ids a,b [--page N] [--numbered]` | *text*: samples in data blocks framed as `pick` frames them (`=== SAMPLE <id or "name"> [<code>] BEGIN: ... ===` to `=== SAMPLE <id or "name"> [<code>] END ===`, a fresh random code per call, a sample too long for one page split into parts), paged under 25,000 characters, last line `[page N of M]`; `--run` describes each block as a staged file that may hold text the person didn't write; `--numbered` (for the tagger) starts each line with its number and `\| `, and the word count in the frame still counts the text alone |
 | `samples add` | `--run ID --tags FILE [--check]` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "cuts": [{"name", "removed": {reason: {"lines", "words"}}, "words_before", "words_after"}], "held": [{"name", "removed", "words_before", "words_after", "share"}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after the cuts; `cuts` lists the files whose cuts were applied, `held` those whose cuts wait for `confirm_cut`; label hints are likely-duplicate genre labels |

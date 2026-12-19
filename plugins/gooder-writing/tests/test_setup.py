@@ -32,7 +32,7 @@ class InitTest(SetupTestCase):
         self.assertTrue((self.profile / "voice.md").read_text().startswith("# Voice"))
         self.assertTrue((self.profile / "presets.md").exists())
         self.assertFalse((self.profile / "charset.json").exists())
-        self.assertEqual(self.setup_state(), {"step": 0, "run": None, "data": {}})
+        self.assertEqual(self.setup_state(), {"step": 0, "run": None, "data": {}, "format": 2})
         self.assertEqual(self.git_log(), ["Start setup"])
         self.assertFalse(self.profile.with_name(self.profile.name + ".tmp").exists())
         status = subprocess.run(["git", "-C", str(self.profile), "status", "--porcelain"], capture_output=True,

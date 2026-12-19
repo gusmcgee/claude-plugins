@@ -37,6 +37,26 @@ class SamplesTestCase(GWTestCase):
         return frontmatter.parse((self.profile / "samples" / f"{sid}.md").read_text())
 
 
+class RecollectTest(SamplesTestCase):
+    def test_a_new_collect_in_setup_replaces_the_last_runs_samples(self) -> None:
+        files = {"a.txt": prose(40, 1), "b.txt": prose(40, 2)}
+        run = self.collect(dict(files))["run"]
+        self.assert_ok(self.add(run, [tags("a.txt"), tags("b.txt")]))
+        self.assertEqual(sorted(p.name for p in (self.profile / "samples").iterdir()), ["s-01.md", "s-02.md"])
+        data = self.collect(dict(files))
+        self.assertEqual([f["status"] for f in data["files"]], ["ok", "ok"])
+        self.assertEqual(list((self.profile / "samples").iterdir()), [])
+        self.assertEqual(self.assert_ok(self.add(data["run"], [tags("a.txt"), tags("b.txt")]))["added"],
+                         ["s-01", "s-02"])
+
+    def test_collect_outside_setup_keeps_every_sample(self) -> None:
+        run = self.collect({"a.txt": prose(40, 1)})["run"]
+        self.assert_ok(self.add(run, [tags("a.txt")]))
+        self.assert_ok(self.state("setup", "finish"))
+        self.collect({"b.txt": prose(40, 2)})
+        self.assertTrue((self.profile / "samples" / "s-01.md").exists())
+
+
 class AddTest(SamplesTestCase):
     def test_add_writes_samples_with_computed_tags(self) -> None:
         signed = prose(200, 1) + "\nThanks,\nSam\n"

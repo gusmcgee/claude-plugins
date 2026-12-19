@@ -121,12 +121,27 @@ class SetupStatusTest(SkillCommandsTestCase):
         return self.assert_ok(self.state("setup", "status"))["setup"]
 
     def test_reports_the_checkpoint_until_setup_finishes(self) -> None:
-        self.assertEqual(self.status(), {"step": 0, "run": None, "data": {}})
+        self.assertEqual(self.status(), {"step": 0, "run": None, "data": {}, "format": 2})
         data_file = write_json(self.root / "d.json", {"presets": [{"id": "email"}]})
         self.assert_ok(self.state("setup", "checkpoint", "--step", "5", "--data", str(data_file)))
-        self.assertEqual(self.status(), {"step": 5, "run": None, "data": {"presets": [{"id": "email"}]}})
+        self.assertEqual(self.status(), {"step": 5, "run": None, "data": {"presets": [{"id": "email"}]},
+                                         "format": 2})
         self.assert_ok(self.state("setup", "finish"))
         self.assertIsNone(self.status())
+
+    def test_an_older_setup_past_its_old_clean_step_is_collected_again(self) -> None:
+        for step, recollect in ((1, False), (2, True), (3, True), (4, True), (5, False)):
+            with self.subTest(step=step):
+                self.write(".setup-state", json.dumps({"step": step, "run": None, "data": {}}), base=self.profile)
+                out = self.assert_ok(self.state("setup", "status"))
+                self.assertNotIn("format", out["setup"])
+                self.assertIs(out["recollect"], recollect)
+        self.assert_ok(self.state("setup", "checkpoint", "--step", "3"))
+        self.assertTrue(self.assert_ok(self.state("setup", "status"))["recollect"])
+        self.write("a.txt", "Some words the person wrote for this test.\n", base=self.root / "in")
+        self.assert_ok(self.state("setup", "collect", "--folder", str(self.root / "in")))
+        out = self.assert_ok(self.state("setup", "status"))
+        self.assertEqual((out["setup"]["format"], out["recollect"]), (2, False))
 
     def test_damaged_state_and_missing_profile(self) -> None:
         self.write(".setup-state", "[]", base=self.profile)

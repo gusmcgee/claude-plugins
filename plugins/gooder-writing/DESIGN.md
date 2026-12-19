@@ -432,7 +432,10 @@ asks or hands over writing.
    help; the setup guidance amount for each kind of writing they most want help with; pieces from
    scratch, not only edits; who pieces were for and which app they came from; nothing co-written.
 2. **(Retired.)** Cleaning moved into step 4. The number stays, so a setup started on an older
-   version resumes at the right step.
+   version resumes at the right step. That version rewrote the staged files here, so one that
+   stopped after step 2, 3 or 4 collects the folder again rather than cut text already changed; its
+   state has no format mark, which setups from this version write, and a collect during setup
+   replaces the last run's samples, so nothing is stored twice.
 3. **Vet.** Run `scan_injection.py`. High-signal flags (role markers, instructions addressed to an
    AI, hidden or zero-width Unicode) go to the person, who keeps or drops the sample. Low-signal
    hits (command syntax, ordinary imperatives) are logged only. Dedupe.
@@ -1166,7 +1169,8 @@ checks:
 
 Tests for each stage cover its features from this list:
 
-- setup: fresh; interrupted at each step (including inside step 0) and resumed; with a failing
+- setup: fresh; interrupted at each step (including inside step 0) and resumed; an older setup past
+  its old clean step collected again, replacing that run's samples; with a failing
   self-test; adding samples later;
 - each pipeline branch and both humanize tiers, with no question asked of the person;
 - questions: a request missing facts or purpose gets grouped questions before drafting, plus a

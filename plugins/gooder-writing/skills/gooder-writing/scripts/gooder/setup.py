@@ -30,6 +30,10 @@ LAST_STEP = 11
 # started on an older version resumes at the right step.
 STEP_NAMES = {0: "initialize", 1: "collect", 2: "clean", 3: "vet", 4: "tag", 5: "presets", 6: "self-test",
               7: "negative control", 8: "voice", 9: "style", 10: "character rules", 11: "gaps"}
+# Setups from 0.2.0 on keep staged files as collected and mark their state with this format. An
+# older one rewrote them by pattern at step 2, so its run can't be cut afresh and is collected again.
+SETUP_FORMAT = 2
+STALE_STEPS = frozenset({2, 3, 4})
 LEARN_MATCH_WORDS = 20
 LEARN_MATCH_SHARE = 0.4
 
@@ -105,7 +109,7 @@ def _build_skeleton(tmp: Path) -> None:
         name = ".gitignore" if src.name == "gitignore" else src.name
         store.write_text(tmp, name, src.read_text(encoding="utf-8"))
     store.init_repo(tmp)
-    store.write_json(tmp, paths.SETUP_STATE, {"step": 0, "run": None, "data": {}})
+    store.write_json(tmp, paths.SETUP_STATE, {"step": 0, "run": None, "data": {}, "format": SETUP_FORMAT})
     store.commit(tmp, "Start setup")
 
 
@@ -120,7 +124,10 @@ def load_setup_state(profile: Path) -> Dict[str, Any]:
             or not isinstance(data.get("data", {}), dict)
             or not isinstance(data.get("run"), (str, type(None)))):
         raise GWError("invalid-file", ".setup-state is damaged; delete it to restart setup")
-    return {"step": data["step"], "run": data.get("run"), "data": data.get("data", {})}
+    state = {"step": data["step"], "run": data.get("run"), "data": data.get("data", {})}
+    if isinstance(data.get("format"), int):
+        state["format"] = data["format"]
+    return state
 
 
 def checkpoint(profile: Path, args: argparse.Namespace) -> None:
@@ -142,7 +149,11 @@ def checkpoint(profile: Path, args: argparse.Namespace) -> None:
 def status(profile: Path, args: argparse.Namespace) -> None:
     if not profile.is_dir():
         raise GWError("no-profile", f"no profile at {profile}")
-    emit({"setup": load_setup_state(profile) if (profile / paths.SETUP_STATE).exists() else None})
+    if not (profile / paths.SETUP_STATE).exists():
+        emit({"setup": None, "recollect": False})
+        return
+    state = load_setup_state(profile)
+    emit({"setup": state, "recollect": "format" not in state and state["step"] in STALE_STEPS})
 
 
 def finish(profile: Path, args: argparse.Namespace) -> None:
@@ -334,6 +345,9 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
         raise GWError("not-found", f"{folder} isn't a folder")
     if args.max_files < 1 or args.max_words < 1:
         usage_error("--max-files and --max-words must be at least 1")
+    in_setup = (profile / paths.SETUP_STATE).exists()
+    if in_setup:
+        _drop_previous_run(profile)
     run = new_run_id()
     base = run_dir(run)
     known = sample_hashes(profile)
@@ -400,11 +414,27 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
 
     save_manifest(profile, run, {"run": run, "created": now(), "folder": str(folder), "files": staged,
                                  "added": {}})
-    if (profile / paths.SETUP_STATE).exists():
+    if in_setup:
         state = load_setup_state(profile)
         state["run"] = run
+        state["format"] = SETUP_FORMAT
         store.write_json(profile, paths.SETUP_STATE, state)
     emit({"run": run, "files": report + over + rejected + unreadable})
+
+
+def _drop_previous_run(profile: Path) -> None:
+    """During setup a new collect replaces the last run: the samples it added go, so a redo can't
+    store the same writing twice (DESIGN.md "Setup", resuming)."""
+    previous = load_setup_state(profile)["run"]
+    if not previous:
+        return
+    try:
+        added = load_manifest(profile, previous).get("added")
+    except GWError:
+        return
+    for sid in added.values() if isinstance(added, dict) else []:
+        if isinstance(sid, str) and re.match(r"^[a-z0-9-]+$", sid):
+            store.remove(profile, f"{paths.SAMPLES}/{sid}.md")
 
 
 def _queue_items(profile: Path) -> List[Tuple[Dict[str, frontmatter.Scalar], str]]:
