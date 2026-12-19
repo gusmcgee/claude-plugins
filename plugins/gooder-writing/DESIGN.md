@@ -448,7 +448,8 @@ asks or hands over writing.
    of who wrote each line, which a reader answers and a pattern can't: a memo's own
    To/From/Date/Subject header looks like a quoted reply, and a two-word reply looks like nothing.
    The subagent never rewrites or returns text; `state.py samples add` removes the whole cut lines
-   and nothing else, so a sample is its file minus those lines, byte for byte. It refuses cuts past
+   and nothing else, so a sample is its file minus those lines, byte for byte, leaving one of a
+   cut's blank lines where it sat between two paragraphs. It refuses cuts past
    the cut floor (a file with nothing of the person's, like a forward with no note, is left out
    instead) and holds any past the cut hold until the person agrees. The person sees only what they
    know better than the text (provenance, source, audience, genre, register) as a grouped summary
@@ -1185,9 +1186,10 @@ Tests for each stage cover its features from this list:
   base voice, structural keys and length targets, the pending cap; stated rules (scope, avoid
   list, charset), asking what it knows, and forgetting;
 - charset gate: rule files, quoted spans, `--original`, converting sources, relaxation prompt;
-- sample cuts: the kept text is the file minus the cut lines byte for byte, whole lines only, bad
-  ranges and overlaps refused, the cut floor and the cut hold with its confirmation, tallies by
-  reason; `charset_guard.py --each`;
+- sample cuts: the kept text is the file minus the cut lines byte for byte, whole lines only, one
+  blank line left between paragraphs an interior cut separated, bad ranges and overlaps refused,
+  the cut floor and the cut hold with its confirmation, tallies by reason; `charset_guard.py
+  --each`;
 - structured input: JSON and the YAML subset (block scalars, `#` lines inside them, escapes, tabs
   refused); `charset write` with `U+XXXX` codes.
 

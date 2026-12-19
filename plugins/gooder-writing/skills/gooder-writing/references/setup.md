@@ -86,7 +86,8 @@ said about sources and AI help, and the labels in use. Its task:
 > didn't write. Judge each line by who wrote it, not by how it looks, and mark the lines that aren't
 > theirs as `cut`: a list of `{"from", "to", "reason"}` line ranges, inclusive, numbered as printed,
 > each taking in the blank lines around it (a blank line between two cuts goes in only one, since
-> ranges can't overlap). Reasons: `quoted` (earlier messages in a reply thread, with their "On ...
+> ranges can't overlap; where a cut sits between two kept paragraphs the script puts one blank line
+> back). Reasons: `quoted` (earlier messages in a reply thread, with their "On ...
 > wrote:" or From/Sent/To/Subject lines), `forwarded` (a forwarded message and its header),
 > `signature` (an automatic block under the closing and name: title, phone, address, links, "sent
 > from" or legal footers; keep the closing line and the name), `prompt` (assignment or form

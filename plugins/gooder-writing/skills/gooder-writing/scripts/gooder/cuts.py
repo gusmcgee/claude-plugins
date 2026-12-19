@@ -108,9 +108,41 @@ def parse(raw: Any, line_count: int) -> Tuple[List[Cut], List[str]]:
     return cuts, problems
 
 
+def _blank(line: str) -> bool:
+    return not line.strip()
+
+
+def keep_paragraph_break(lines: List[str], cuts: List[Cut]) -> List[Cut]:
+    """The cuts, minus one blank line wherever a run of cut lines would join two paragraphs.
+
+    A cut takes in the blank lines around it, so one between two kept paragraphs takes both blank
+    lines and the paragraphs would touch. Such a run gives back its first line; cuts at the start or
+    end of the file keep their blank lines on both sides.
+    """
+    adjusted = list(cuts)
+    i = 0
+    while i < len(adjusted):
+        j = i
+        while j + 1 < len(adjusted) and adjusted[j + 1].start == adjusted[j].end + 1:
+            j += 1
+        first, last = adjusted[i].start, adjusted[j].end
+        inside = first > 1 and last < len(lines)
+        if (inside and _blank(lines[first - 1]) and _blank(lines[last - 1])
+                and not _blank(lines[first - 2]) and not _blank(lines[last])):
+            head = adjusted[i]
+            if head.start == head.end:
+                del adjusted[i]
+                j -= 1
+            else:
+                adjusted[i] = Cut(head.start + 1, head.end, head.reason)
+        i = j + 1
+    return adjusted
+
+
 def apply(text: str, cuts: List[Cut]) -> Applied:
     """The text with the cut lines left out. Raises CutError when too little would be left."""
     lines = split_lines(text)
+    cuts = keep_paragraph_break(lines, cuts)
     reason_of: Dict[int, str] = {}
     for cut in cuts:
         for n in range(cut.start, cut.end + 1):

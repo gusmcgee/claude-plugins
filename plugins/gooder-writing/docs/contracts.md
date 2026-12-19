@@ -291,7 +291,9 @@ dropped or skipped (a skipped one's reason says so).
 "reason"}]`: 1-based inclusive line ranges, as `samples print --numbered` numbers them, that must
 lie inside the file and not overlap (any order). `reason` is `quoted`, `forwarded`, `signature`,
 `prompt`, `template` or `other`. Only `gooder.cuts` removes text: the sample is the staged text minus
-the cut lines, byte for byte, and the staged file is never changed, so a rerun cuts afresh. A cut set
+the cut lines, byte for byte, and the staged file is never changed, so a rerun cuts afresh. Where a
+run of cut lines starts and ends with a blank line between two kept non-blank lines, its first line
+stays, so the paragraphs on either side keep one original blank line between them. A cut set
 that would leave fewer than 3 words is a problem with the entry (drop the file instead). Cuts that
 take out more than 40% of a file's words are held: the file isn't added and is listed in `held`
 until a rerun gives `confirm_cut: true` for it. During setup the rest of the run is added as usual;

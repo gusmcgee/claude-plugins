@@ -86,6 +86,45 @@ class ApplyTest(unittest.TestCase):
                          "Sounds good\n\nDana\n")
 
 
+class ParagraphBreakTest(unittest.TestCase):
+    TEXT = "First answer here.\n\nQuestion two?\n\nSecond answer here.\n"
+
+    def kept(self, text: str, *ranges: Any) -> str:
+        return cuts.apply(text, parsed([cut(a, b, "prompt") for a, b in ranges], text)).text
+
+    def test_an_interior_cut_leaves_one_blank_line(self) -> None:
+        out = cuts.apply(self.TEXT, parsed([cut(2, 4, "prompt")], self.TEXT))
+        self.assertEqual(out.text, "First answer here.\n\nSecond answer here.\n")
+        self.assertEqual(out.removed, {"prompt": {"lines": 2, "words": 2}})
+
+    def test_cuts_at_the_ends_take_their_blank_lines(self) -> None:
+        text = "Question one?\n\nAnswer text goes here.\n\nFrom: Lee\n"
+        self.assertEqual(self.kept(text, (1, 2)), "Answer text goes here.\n\nFrom: Lee\n")
+        self.assertEqual(self.kept(text, (4, 5)), "Question one?\n\nAnswer text goes here.\n")
+
+    def test_only_runs_with_blank_lines_on_both_edges_change(self) -> None:
+        text = "First answer here.\n\nQuestion two?\nSecond answer here.\n"
+        self.assertEqual(self.kept(text, (2, 3)), "First answer here.\nSecond answer here.\n")
+        text = "First answer here.\n\n\nQuestion two?\n\nSecond answer here.\n"
+        self.assertEqual(self.kept(text, (3, 5)), "First answer here.\n\nSecond answer here.\n")
+
+    def test_adjacent_cuts_count_as_one_run(self) -> None:
+        text = "First answer here.\n\nQuestion two?\n\nQuestion three?\n\nSecond answer here.\n"
+        out = cuts.apply(text, parsed([cut(2, 4, "prompt"), cut(5, 6, "template")], text))
+        self.assertEqual(out.text, "First answer here.\n\nSecond answer here.\n")
+        self.assertEqual(set(out.removed), {"prompt", "template"})
+
+    def test_a_lone_blank_line_cut_between_paragraphs_is_dropped(self) -> None:
+        out = cuts.apply(self.TEXT, parsed([cut(2, 2, "other")], self.TEXT))
+        self.assertEqual(out.text, self.TEXT)
+        self.assertEqual(out.removed, {})
+
+    def test_kept_text_is_still_original_lines(self) -> None:
+        text = "A one two.\n \nQ\n\t\nA three four.\n"
+        out = self.kept(text, (2, 4))
+        self.assertEqual(out, "A one two.\n \nA three four.\n")
+
+
 class ParseTest(unittest.TestCase):
     def problems(self, raw: Any, lines: int = 12) -> List[str]:
         return cuts.parse(raw, lines)[1]
