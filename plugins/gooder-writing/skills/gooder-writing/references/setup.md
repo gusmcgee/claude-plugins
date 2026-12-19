@@ -87,24 +87,26 @@ said about sources and AI help, and the labels in use. Its task:
 > theirs as `cut`: a list of `{"from", "to", "reason"}` line ranges, inclusive, numbered as printed,
 > each taking in the blank lines around it (a blank line between two cuts goes in only one, since
 > ranges can't overlap; where a cut sits between two kept paragraphs the script puts one blank line
-> back). Reasons: `quoted` (earlier messages in a reply thread, with their "On ...
-> wrote:" or From/Sent/To/Subject lines), `forwarded` (a forwarded message and its header),
-> `signature` (an automatic block under the closing and name: title, phone, address, links, "sent
-> from" or legal footers; keep the closing line and the name), `prompt` (assignment or form
-> questions they answered), `template` (boilerplate or rubric text from a template), `other` (anyone
-> else's text, like a classmate's section). Their own lines stay, even when they look like something
-> else: a memo's title and its To/From/Date/Subject header, a line starting "Re:", a short reply
-> like "Sounds good" above a quote. Keep a line you're unsure of and say why in `unsure`. A file
-> with nothing of theirs, or under 3 words of theirs counting the name (a forward with no note, or
-> just "FYI"), gets only `name`, `drop: true` and a `why` naming what it is. Never rewrite or return
-> any of the text. Run `charset_guard.py --each PATH ...` once over all staged paths and note, per
-> file, the `codepoint` of every `banned` occurrence on a line you keep (each has its `line`).
-> Return only JSON, one object per file: `name`; `cut` (empty when it's all theirs); `provenance`
-> (`original`, or `assisted` when the person said it had AI help); `source`; `converts` (from what
-> the person said about the source: true for sources that auto-insert curly quotes or dashes, such
-> as Word, Google Docs, Pages, iOS and most mail clients; never inferred from the characters in the
-> text; when the source is unknown, true, since its characters may not be the person's choice, and
-> any doubt goes in `unsure`, but a source the person named is no doubt); `register` (`casual`,
+> back). Reasons: `quoted` (earlier messages in a reply thread, with their "On ... wrote:" or
+> From/Sent/To/Subject lines), `forwarded` (a forwarded message and its header), `header` (the mail
+> program's header block on top of an email they sent: From, To, Sent or Date, Subject, Cc and the
+> like, often with addresses in angle brackets and full timestamps), `signature` (an automatic block
+> under the closing and name: title, phone, address, links, "sent from" or legal footers; keep the
+> closing line and the name), `prompt` (assignment or form questions they answered), `template`
+> (boilerplate or rubric text from a template), `other` (anyone else's text, like a classmate's
+> section). Their own lines stay, even when they look like something else: a memo's title and the
+> To/From/Date/Subject header they typed as part of it, a line starting "Re:", a short reply like
+> "Sounds good" above a quote. Keep a line you're unsure of and say why in `unsure`. A file with
+> nothing of theirs, or under 3 words of theirs counting the name (a forward with no note, or just
+> "FYI"), gets only `name`, `drop: true` and a `why` naming what it is. Never rewrite or return any
+> of the text. Run `charset_guard.py --each PATH ...` once over all staged paths and note, per file,
+> the `codepoint` of every `banned` occurrence on a line you keep (each has its `line`). Return only
+> JSON, one object per file: `name`; `cut` (empty when it's all theirs); `provenance` (`original`,
+> or `assisted` when the person said it had AI help); `source`; `converts` (from what the person
+> said about the source: true for sources that auto-insert curly quotes or dashes, such as Word,
+> Google Docs, Pages, iOS and most mail clients; never inferred from the characters in the text;
+> when the source is unknown, true, since its characters may not be the person's choice, and any
+> doubt goes in `unsure`, but a source the person named is no doubt); `register` (`casual`,
 > `neutral`, `formal`); `audience` (`self`, `friend`, `peer`, `superior`, `junior`, `public`,
 > `unknown`; `superior` is someone senior to the person or a stranger they ask for a decision that
 > matters, `junior` someone they manage or teach); `genre` (reuse a label in use when it fits;

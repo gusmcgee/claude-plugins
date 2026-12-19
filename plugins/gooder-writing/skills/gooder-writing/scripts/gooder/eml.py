@@ -16,13 +16,39 @@ from .errors import GWError
 from .textutil import normalize
 
 WEAK_CHARSETS = frozenset({"us-ascii", "ascii", "latin-1", "latin1", "iso-8859-1", "iso8859-1"})
+MIME_FIELDS = frozenset({"mime-version", "content-type", "content-transfer-encoding"})
+_FIELD = re.compile(rb"^[!-9;-~]+:")
+_HEADER_SCAN = 200
+_HEADER_BYTES = 64 * 1024
+
+
+def is_email(data: bytes, name: str) -> bool:
+    """Whether to decode a file as email: a .eml, or text that opens with a MIME header block.
+
+    From/To/Subject lines alone never count: a memo has those too, and parsing it as mail would drop
+    them. Only MIME's own fields show the text is a raw message that needs decoding.
+    """
+    if name.lower().endswith(".eml"):
+        return True
+    head = data[3:] if data.startswith(b"\xef\xbb\xbf") else data
+    lines = head[:_HEADER_BYTES].splitlines()
+    fields: List[str] = []
+    for n, line in enumerate(lines[:_HEADER_SCAN]):
+        if not line.strip():
+            return n > 0 and any(f in MIME_FIELDS for f in fields)
+        if line[:1] in (b" ", b"\t") and n > 0:
+            continue
+        if not _FIELD.match(line):
+            return False
+        fields.append(line.split(b":", 1)[0].strip().lower().decode("ascii"))
+    return False
 
 
 def text_or_body(data: bytes, email: bool) -> str:
-    """The body of an email file, or UTF-8 text as it is.
+    """The body of an email file, or UTF-8 text as it is (see is_email for which is which).
 
-    Only a .eml file is parsed as email: plain text with From/To/Subject lines on top may be a memo's
-    own header, and the staged copy learn prints numbered must keep every line it numbered.
+    Text that isn't email keeps every line, header-like ones included: the staged copy learn prints
+    numbered must keep every line it numbered.
     """
     if email:
         text, _, reason = parse(data, allow_html=True)

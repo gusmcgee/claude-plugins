@@ -39,7 +39,8 @@ def _better(best: Best, score: float, entry: IndexEntry) -> Best:
 
 def stage(profile: Path, args: argparse.Namespace) -> None:
     """A private copy of a final the person handed over, minus the lines the model cut, printed numbered."""
-    text = eml.text_or_body(read_bytes(args.text), email=args.text.suffix.lower() == ".eml")
+    data = read_bytes(args.text)
+    text = eml.text_or_body(data, email=eml.is_email(data, args.text.name))
     try:
         planned, problems = cuts.parse([cuts.parse_arg(c) for c in args.cut], len(cuts.split_lines(text)))
         if problems:

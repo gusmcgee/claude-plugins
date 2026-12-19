@@ -440,10 +440,11 @@ asks or hands over writing.
    genre labels already in use (`state.py` lists them from the samples' tags, the draft index,
    pending observations and `voice.md` qualifiers), and returns only the tag table, each cell's
    observed sign-off and, per file, the line ranges the person didn't write, each with a reason:
-   quoted (earlier messages in a reply thread), forwarded, signature (an automatic block under the
-   closing and name; the closing line and name stay, since they are voice, principle 5), prompt
-   (assignment or form questions), template (boilerplate or rubric text) or other (someone else's
-   text, like a classmate's section). Sample text never enters the main context (adding samples
+   quoted (earlier messages in a reply thread), forwarded, header (the mail program's header block
+   above an email they sent), signature (an automatic block under the closing and name; the
+   closing line and name stay, since they are voice, principle 5), prompt (assignment or form
+   questions), template (boilerplate or rubric text) or other (someone else's text, like a
+   classmate's section). Sample text never enters the main context (adding samples
    reuses this step; a request written after setup sees only its D5 picks). Cleaning is a question
    of who wrote each line, which a reader answers and a pattern can't: a memo's own
    To/From/Date/Subject header looks like a quoted reply, and a two-word reply looks like nothing.

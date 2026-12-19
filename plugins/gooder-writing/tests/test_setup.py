@@ -250,6 +250,22 @@ class CollectTest(SetupTestCase):
         manifest = json.loads((self.profile / ".intake" / data["run"] / "manifest.json").read_text())
         self.assertEqual(manifest["files"][0]["date"], "2026-03-03")
 
+    def test_raw_mime_text_is_decoded_but_a_memo_is_not(self) -> None:
+        self.init()
+        body = prose(30, 5)
+        (self.folder / "sent.txt").write_bytes(
+            b"From: Someone <someone@example.com>\nTo: friend@example.com\nSubject: Saturday\n"
+            b"MIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n"
+            b"Content-Transfer-Encoding: quoted-printable\n\n" + body.encode("ascii") + b"Caf=C3=A9 at noon.\n")
+        memo = "Memo No. 4 for Dec. 3, 2026\n\nTO: Garden board\nFROM: Priya\nSUBJECT: Seeds\n\n" + prose(30, 6)
+        self.add_file("memo.txt", memo)
+        export = "From: Someone <someone@example.com>\nSent: Tuesday, March 3, 2026\nTo: Lee\n\n" + prose(30, 7)
+        self.add_file("export.txt", export)
+        out = self.staged(self.collect())
+        self.assertEqual(out["sent.txt"], body + "Caf\u00e9 at noon.\n")
+        self.assertEqual(out["memo.txt"], memo)
+        self.assertEqual(out["export.txt"], export)
+
     def eml(self, name: str, headers: str, body: bytes) -> str:
         path = self.folder / name
         path.write_bytes(headers.encode("ascii") + b"\n\n" + body)

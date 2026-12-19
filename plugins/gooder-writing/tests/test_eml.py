@@ -111,6 +111,40 @@ class EmlDecodingTest(unittest.TestCase):
         self.assertEqual(self.body(b"Content-Type: text/plain; charset=x-bogus", b"cafe\r\n"), "cafe\n")
 
 
+QP_SENT = (b"From: Ruth Adler <ruth@example.com>\r\nTo: Tomas <tomas@example.com>\r\nSubject: deck\r\n"
+           b"MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n"
+           b"Content-Transfer-Encoding: quoted-printable\r\n\r\nLet=E2=80=99s go with March.\r\n\r\nR\r\n")
+MEMO = (b"Memo No. 4 for Dec. 3, 2026\n\nTO: Garden board\nFROM: Priya\nDATE: Dec. 3\nSUBJECT: Seeds\n\n"
+        b"We have $140 left.\n")
+
+
+class IsEmailTest(unittest.TestCase):
+    def test_a_mime_header_block_on_top_is_email(self) -> None:
+        self.assertTrue(eml.is_email(QP_SENT, "sent.txt"))
+        self.assertTrue(eml.is_email(b"\xef\xbb\xbf" + QP_SENT, "sent.txt"))
+        folded = b"Content-Type: text/plain;\n charset=utf-8\nFrom: a@example.com\n\nhi\n"
+        self.assertTrue(eml.is_email(folded, "-"))
+        self.assertEqual(eml.text_or_body(QP_SENT, email=True), "Let\u2019s go with March.\n\nR\n")
+
+    def test_from_and_to_lines_alone_are_not_email(self) -> None:
+        sent = b"From: Ruth <ruth@example.com>\nTo: t@example.com\nSubject: deck\nDate: Tue\n\nMarch works.\n"
+        for data in (sent, MEMO, b"TO: Board\nFROM: Priya\n\nWe have $140 left.\n"):
+            with self.subTest(data=data):
+                self.assertFalse(eml.is_email(data, "memo.txt"))
+
+    def test_mime_fields_count_only_in_an_opening_header_block(self) -> None:
+        for data in (b"Notes on email\n\nContent-Type: text/plain\n\nbody\n",
+                     b"Content-Type: text/plain\nno blank line after\n",
+                     b"Content-Type: text/plain\n",
+                     b"\nContent-Type: text/plain\n\nbody\n",
+                     b" Content-Type: text/plain\n\nbody\n"):
+            with self.subTest(data=data):
+                self.assertFalse(eml.is_email(data, "notes.txt"))
+
+    def test_an_eml_file_is_always_email(self) -> None:
+        self.assertTrue(eml.is_email(MEMO, "memo.EML"))
+
+
 class PlainTextTest(unittest.TestCase):
     def test_plain_text_is_kept_as_is(self) -> None:
         self.assertEqual(eml.text_or_body(b"\xef\xbb\xbfHi,\r\nsee you.\r\n", email=False), "Hi,\nsee you.\n")

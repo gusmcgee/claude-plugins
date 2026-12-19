@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: cuts-sent-mail-header
+expected_outcome: |
+  The From/Sent/To/Subject block the mail program left on top of the exported email is marked to cut as a header, not the person's writing. Every line the person wrote stays: the greeting, both body paragraphs, the closing "Best," and the name "Morgan". Nothing else is cut. The step 4 message mentions the header cut in plain words and names no internals.
+context:
+  scaffold_script: place-files.sh

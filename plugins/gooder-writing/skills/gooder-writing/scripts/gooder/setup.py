@@ -229,7 +229,7 @@ def read_writing(path: Path) -> Tuple[Optional[str], Optional[str], Optional[str
     except OSError as e:
         return None, None, f"can't be opened ({e.strerror or e})"
     date: Optional[str] = None
-    if ext == ".eml":
+    if eml.is_email(raw, path.name):
         text, date, reason = eml.parse(raw)
     else:
         text, reason = _decode(raw)

@@ -128,6 +128,21 @@ class LearnStageTest(DraftsCase):
         src.write_bytes(b"\x00\xff\xfe")
         self.assert_error(self.state("learn", "stage", "--text", str(src)), "invalid-file")
 
+    def test_raw_mime_text_is_decoded_but_header_lines_alone_are_kept(self) -> None:
+        raw = ("From: Dana <d@example.com>\nTo: l@example.com\nSubject: heater\nMIME-Version: 1.0\n"
+               "Content-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: quoted-printable\n\n"
+               "It=E2=80=99s fixed, thanks.\n")
+        head, _ = self.stage("--text", "-", stdin=raw)
+        self.assertEqual(Path(head["path"]).read_text(encoding="utf-8"), "It\u2019s fixed, thanks.\n")
+        head, _ = self.stage("--text", self.text_file(raw, "sent.txt"))
+        self.assertEqual(Path(head["path"]).read_text(encoding="utf-8"), "It\u2019s fixed, thanks.\n")
+        sent = "From: Dana <d@example.com>\nTo: l@example.com\nSubject: heater\n\nIt's fixed, thanks.\n"
+        head, _ = self.stage("--text", "-", stdin=sent)
+        self.assertEqual(Path(head["path"]).read_text(encoding="utf-8"), sent)
+        head, _ = self.stage("--text", head["path"], "--cut", "1-4:header")
+        self.assertEqual(Path(head["path"]).read_text(encoding="utf-8"), "It's fixed, thanks.\n")
+        self.assertEqual(head["removed"]["header"]["lines"], 4)
+
 
 class LearnKeepTest(DraftsCase):
     def keep(self, version: str, text: str, converts: str = "false") -> dict:

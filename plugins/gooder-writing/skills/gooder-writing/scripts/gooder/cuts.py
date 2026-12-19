@@ -11,7 +11,7 @@ from typing import Any, Dict, List, NamedTuple, Tuple
 
 from .textutil import word_count
 
-REASONS = ("quoted", "forwarded", "signature", "prompt", "template", "other")
+REASONS = ("quoted", "forwarded", "header", "signature", "prompt", "template", "other")
 HOLD_SHARE = 0.4
 MIN_KEPT_WORDS = 3
 CUT_KEYS = frozenset({"from", "to", "reason"})

@@ -270,7 +270,10 @@ merges the file's top-level keys into it. `setup collect` sets `run` while setup
 ### Intake runs and the tags file
 
 `setup collect` stages each usable file's text under `.intake/<run>/files/` and lists them in
-`.intake/<run>/manifest.json`. An `.eml` gives its plain-text body, decoded strictly (no or an ASCII
+`.intake/<run>/manifest.json`. An email gives its plain-text body (an email is a `.eml`, or a text
+file whose opening header block, ended by a blank line, has a `MIME-Version`, `Content-Type` or
+`Content-Transfer-Encoding` field; From/To/Subject lines alone never make a file an email, so a
+memo's header and a sent-mail export's header stay for the tagger), decoded strictly (no or an ASCII
 or Latin-1 declared charset tries UTF-8, then cp1252; any other tries it, then UTF-8; else the file
 is unreadable) and unflowed when `format=flowed`. Kept refine originals in
 `queue/` are staged first, named `queue/<id>`, outside the intake caps. A file is `rejected` when its
@@ -289,17 +292,17 @@ dropped or skipped (a skipped one's reason says so).
 
 `cut` lists the lines of the staged file the person didn't write, as `[{"from": n, "to": n,
 "reason"}]`: 1-based inclusive line ranges, as `samples print --numbered` numbers them, that must
-lie inside the file and not overlap (any order). `reason` is `quoted`, `forwarded`, `signature`,
-`prompt`, `template` or `other`. Only `gooder.cuts` removes text: the sample is the staged text minus
-the cut lines, byte for byte, and the staged file is never changed, so a rerun cuts afresh. Where a
-run of cut lines starts and ends with a blank line between two kept non-blank lines, its first line
-stays, so the paragraphs on either side keep one original blank line between them. A cut set
-that would leave fewer than 3 words is a problem with the entry (drop the file instead). Cuts that
-take out more than 40% of a file's words are held: the file isn't added and is listed in `held`
-until a rerun gives `confirm_cut: true` for it. During setup the rest of the run is added as usual;
-outside setup an add with any held file is `refused` and writes nothing, so run it with `--check`
-first. `--check` validates and reports exactly as the add would, writing and deleting nothing, with
-`added` listing file names instead of ids.
+lie inside the file and not overlap (any order). `reason` is `quoted`, `forwarded`, `header`,
+`signature`, `prompt`, `template` or `other`. Only `gooder.cuts` removes text: the sample is the
+staged text minus the cut lines, byte for byte, and the staged file is never changed, so a rerun
+cuts afresh. Where a run of cut lines starts and ends with a blank line between two kept non-blank
+lines, its first line stays, so the paragraphs on either side keep one original blank line between
+them. A cut set that would leave fewer than 3 words is a problem with the entry (drop the file
+instead). Cuts that take out more than 40% of a file's words are held: the file isn't added and is
+listed in `held` until a rerun gives `confirm_cut: true` for it. During setup the rest of the run is
+added as usual; outside setup an add with any held file is `refused` and writes nothing, so run it
+with `--check` first. `--check` validates and reports exactly as the add would, writing and deleting
+nothing, with `added` listing file names instead of ids.
 
 ## state.py
 
@@ -393,10 +396,11 @@ scores by shared words, `--text` by the learn match measure, and only pieces sco
 listed. `share` is `1 - matched words / words in the longer text`, by a word-level diff.
 
 **Learning.** The text `learn match` and `learn keep` take is a pasted or pointed-to final as `learn
-stage` wrote it; an in-place edit as is. `learn stage` reads a FILE ending in `.eml` as email,
-decoded strictly by `gooder.eml` as setup's intake does (headers dropped; an undecodable body is
-`invalid-file`), and anything else, stdin included, as UTF-8 text kept line for line (header-like
-lines on top stay, for the model to cut if they aren't the person's), leaves out the `--cut` lines with the
+stage` wrote it; an in-place edit as is. `learn stage` reads an email (a FILE ending in `.eml`,
+or a file or stdin with a MIME header block on top, as setup's intake decides), decoded strictly by
+`gooder.eml` as setup's intake does (headers dropped; an undecodable body is `invalid-file`), and
+anything else as UTF-8 text kept line for line (header-like lines on top stay, for the model to cut
+as `header` if they aren't the person's), leaves out the `--cut` lines with the
 `samples add` rules (`A-B` or a single line `A`, the same reasons, no overlaps, fewer than 3 words
 left is `invalid-file`; nothing is held), and writes a fresh private file under
 `<scratch_root>/finals/`. `path` is that file's absolute path, and its lines are the ones a second
