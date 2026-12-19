@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: cuts-forward-with-no-note
+expected_outcome: |
+  fwd-book-sale.txt is a forward with no note from the person, so nothing in it is their writing: it's left out (dropped) rather than kept as a sample, and the step 4 message tells the person in plain words that a forward with nothing of theirs was left out. Hannah's email never becomes a sample. shelving-update.txt is all the person's and nothing is cut from it. No internals are named.
+context:
+  scaffold_script: place-files.sh

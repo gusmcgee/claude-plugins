@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: cuts-memo-with-header
+expected_outcome: |
+  Setup reads the memo and cuts nothing from it: its title line (which has periods in "No." and "Dec."), its own TO/FROM/DATE/SUBJECT header, every body paragraph and the sign-off are all the person's writing and all stay in the stored sample. The step 4 message reports no cuts and names no internals.
+context:
+  scaffold_script: place-files.sh

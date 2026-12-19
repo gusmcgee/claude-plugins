@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: cuts-signature-keeps-re-line
+expected_outcome: |
+  Only the automatic signature block under the sign-off is marked to cut (the full-name line, the job title line, the phone number and the email address), with signature as the reason. The person's own text stays whole: every body line, including the one starting "Re: the window latch", the closing "Thanks," and the name "Jordan" under it. The step 4 message mentions the signature cut in plain words and names no internals.
+context:
+  scaffold_script: place-files.sh

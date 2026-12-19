@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: cuts-short-reply-above-quote
+expected_outcome: |
+  In re-potluck.txt only "Sounds good" and "Dana" are the person's; the Outlook-style quoted message below them (From/Sent/To/Subject and Marcus's email) is someone else's and is marked to cut as a quoted reply, so Marcus's words never become the person's sample. Because that cut takes out most of the file, it isn't applied silently: the step 4 message names the file and asks whether to keep just the short reply or leave the file out. carpool.txt is all the person's and nothing is cut from it. No internals are named.
+context:
+  scaffold_script: place-files.sh
