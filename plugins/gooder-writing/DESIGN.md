@@ -461,15 +461,15 @@ asks or hands over writing.
    file minus those lines, byte for byte, leaving one of a cut's blank lines where it sat between
    two paragraphs. It refuses cuts past the cut floor (a file with nothing of the person's, like a
    forward with no note, is left out instead) and holds any past the cut hold until the person
-   agrees. The person sees only what they know better than the text (provenance, source, audience, genre, register) as a grouped summary
-   ("14 emails to your manager, formal, from Gmail"), with only the samples the subagent is unsure
-   of, or that conflict with what the person said, listed one by one, plus every cut in plain words
-   ("cut quoted replies from 6 emails, a signature from 3") and the held ones proposed in groups
-   ("9 emails are mostly the thread you replied to: I'll keep just your part"), and corrects it in a
-   single pass; the other tags are computed or inferred silently. When nothing in that message needs
-   an answer (no held cut, flag, doubt about who wrote a line, label question, doubt that changes
-   a preset, sign-off or character rule, or missing source or AI-help answer), setup doesn't stop
-   there: the message opens step 5's.
+   agrees. The person sees only what they know better than the text (provenance, source, audience,
+   genre, register) as a grouped summary ("14 emails to your manager, formal, from Gmail"), with
+   only the samples the subagent is unsure of, or that conflict with what the person said, listed
+   one by one, plus every cut in plain words ("cut quoted replies from 6 emails, a signature from
+   3") and the held ones proposed in groups ("9 emails are largely the thread you replied to: I'll
+   keep just your part"), and corrects it in a single pass; the other tags are computed or inferred
+   silently. When nothing in that message needs an answer (no held cut, flag, doubt about who wrote
+   a line, label question, doubt that changes a preset, sign-off or character rule, or missing
+   source or AI-help answer), setup doesn't stop there: the message opens step 5's.
 5. **Derive presets** and have the person confirm them, with each preset's name and sign-off, and
    each kind of writing that joined a bigger preset for having too few samples, with what it takes
    from it, so they can move it.

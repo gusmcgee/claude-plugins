@@ -295,7 +295,8 @@ add` saves the entries it was given as the manifest's `tags`. `setup finish` del
 true}` to leave it out, else `name`, `date` (optional; defaults to an email's Date), `provenance`,
 `source`, `converts`, `register`, `audience`, `genre`, `why` and optional `signoff` (one unbroken
 stretch of the text after its cuts), and optional `cut` and `confirm_cut`. The tagger's `unsure` and
-`codepoints` are accepted and ignored. `id`, `length` and `staged_hash` are computed. A queue item's `provenance`, `source` and `converts` come
+`codepoints` are accepted and ignored (during setup they're kept in the manifest's `tags`). `id`,
+`length` and `staged_hash` are computed. A queue item's `provenance`, `source` and `converts` come
 from the queue file, and its `genre` and `register` unless the entry gives them. Problems with any
 entry fail the whole add, listing all of them. During setup, adding a run again replaces the samples the
 run added before, so corrections from the tag pass re-run the same command; outside setup, add

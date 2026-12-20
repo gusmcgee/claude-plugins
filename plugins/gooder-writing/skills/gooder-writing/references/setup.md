@@ -130,23 +130,24 @@ as YAML (add `date` only to override the file's; a dropped file is `{"name": ...
 The script takes the cut lines out; nothing else may change a sample's text. During setup a rerun
 replaces this run's samples, so add now and rerun with corrections. Read `added`, `dropped`,
 `skipped` (with `reason`), `cuts` (per file, the lines and words removed by reason, and `held`),
-`held`, `marks` and `label_hints`. A `held` file's cuts would take out more than 40% of its words,
-so it isn't added until the person agrees. On `invalid-file`, the tagger's check missed something:
-send the message to the tagging subagent to fix, since you can't see the text, and rerun.
+`held`, `marks` (the tagger has settled each; it needs nothing from you) and `label_hints`. A `held`
+file's cuts would take out more than 40% of its words, so it isn't added until the person agrees. On
+`invalid-file`, the tagger's check missed something: send the message to the tagging subagent to
+fix, since you can't see the text, and rerun.
 
 The step 4 message needs an answer when there is a `held` file, a high-signal flag, an `unsure`
 about who wrote a line, an `unsure` that changes which preset a file
 joins, a sign-off or a character rule, a `label_hints` entry, or sources or AI help the person
 hasn't given; then stop for the person with it. Otherwise don't stop: it opens step 5's message
 instead, corrections to it are taken there, and step 4 is checkpointed only after step 5's answer,
-right before step 5's own checkpoint, so a resume repeats this message. The message:
+once their corrections are applied, so a resume repeats this message. The message:
 
 - every cut in `cuts` that isn't `held`, in total and in plain words, never with line numbers or
   line counts ("cut quoted replies from 6 emails, a signature from 3, the assignment questions from
   1"), and the files in `dropped` that the tagger found nothing of theirs in ("left out 2 forwards
   with no note of yours");
 - the `held` files, proposing their cuts: group them by what the cut takes out, in one line each
-  ("9 emails are mostly the thread you replied to: I'll keep just your part of each unless you say
+  ("9 emails are largely the thread you replied to: I'll keep just your part of each unless you say
   otherwise"), and name a file on its own only when its cut is `prompt`, `template` or `other`, or
   would leave just a line or two ("lunch.txt is mostly the email you replied to, so I'll keep just
   your two-line reply unless you'd rather leave it out");
@@ -279,8 +280,8 @@ staged `files` (`name`, `path`) and the `tags` its last `samples add` was given.
   their folder again.
 - Otherwise steps 3 and 4 run on `intake.files`, with sources and AI help from
   `setup.data.answers`. When `intake.tags` is set (step 4's add ran but wasn't checkpointed), rerun
-  step 3's scan, then rebuild step 4's message by rerunning `samples add` with those tags, without
-  a new tagging subagent.
+  step 3's scan, then rebuild step 4's message from those tags (their `unsure` notes included) and
+  a rerun of `samples add` with them, without a new tagging subagent.
 - Steps 5 onward work from the samples already added. Resuming at step 5 without the subagent's
   `codepoints`, run `charset_guard.py --each <path> ...` once over the originals (each `path` from
   `state.py samples list`) and propose the rules from those.
@@ -294,7 +295,8 @@ The person can add writing at any time.
    and `converts` are already known. When the person gave only a folder, don't stop to ask about
    sources and AI help first: tell the tagging subagent they haven't said yet, and ask about them
    in the tag confirmation, so they stop once, not twice. `setup collect` is the intake here too;
-   it rejects files an earlier add left out, and `--retake <name>` takes back one they ask for.
+   it rejects files an earlier add left out. A file they ask back goes in a new `setup collect
+   --retake <name>` after this add finishes, so only it is tagged.
 2. **Tag:** run the step 4 subagent, then `samples add --check` with its tags: outside setup a real
    add deletes the run when it finishes, so the person confirms first, and `--check` reports what
    the add would do (`added` as file names, `skipped`, `cuts`, `held`, `marks`, `label_hints`)
@@ -304,8 +306,9 @@ The person can add writing at any time.
    Leave out what needs no answer (nothing cut, nothing skipped), and put a doubt about a label into
    the line that gives the label rather than asking it again. After they confirm, run `samples add`
    with the corrected tags (a source they give or correct sets `converts` again by the tagger's
-   rule; a held cut they agree to gets `confirm_cut: true`, since an add with a held file left is
-   refused) and name any `skipped` file with its reason.
+   rule; a held cut they agree to, or don't object to when they confirm the rest, gets `confirm_cut:
+   true`, since an add with a held file left is refused) and name any `skipped` file with its
+   reason.
 3. **Presets:** run `presets derive`. Existing presets keep their names. A new genre with fewer than
    2 originals joins its nearest preset (`new_cells` and `folded`; name each with what it takes from
    that preset, as step 5 does, so they can move it); a new genre with 2 or more becomes its own
