@@ -18,7 +18,7 @@ from . import cuts, frontmatter, paths, presets_md, store, voice_md
 from . import index as draft_index
 from .errors import GWError, emit, emit_text
 from .formats import AUDIENCES, PROVENANCES, REGISTERS
-from .setup import (body_key, draft_match, draft_prints, load_left_out, load_manifest, read_json_file,
+from .setup import (body_key, draft_match, draft_prints, load_manifest, read_json_file,
                     require_profile, run_dir, sample_hashes, save_manifest, usage_error)
 from .textutil import length_bucket, word_count
 
@@ -350,7 +350,6 @@ def add(profile: Path, args: argparse.Namespace) -> None:
     run_genres: List[str] = []
     writes: List[Tuple[str, Meta, str]] = []
     removals: List[str] = []
-    left_out: Dict[str, Optional[str]] = {}
     for f, meta, body, applied, is_held, staged_key in plan:
         name = f["name"]
         reason: Optional[str] = None
@@ -375,8 +374,6 @@ def add(profile: Path, args: argparse.Namespace) -> None:
         if is_held:
             held.append(name)
         queue = f.get("queue")
-        if staged_key:
-            left_out[staged_key] = name if meta is None or reason else None
         if meta is None or reason or is_held:
             if reason:
                 skipped.append({"name": name, "reason": reason + ("; taken off the queue" if queue else "")})
@@ -410,7 +407,6 @@ def add(profile: Path, args: argparse.Namespace) -> None:
             store.remove(profile, rel)
         for rel, sample, body in writes:
             store.write_text(profile, rel, frontmatter.dump(sample, body))
-        _record_left_out(profile, left_out)
     if write and in_setup:
         manifest["added"] = now_added
         manifest["tags"] = entries
@@ -421,19 +417,6 @@ def add(profile: Path, args: argparse.Namespace) -> None:
     emit({"added": added, "dropped": dropped, "skipped": skipped, "cuts": cut_report, "held": held, "marks": marked,
           "label_hints": label_hints(sorted(set(run_genres)), in_use)})
 
-
-
-def _record_left_out(profile: Path, left_out: Dict[str, Optional[str]]) -> None:
-    """Remember the staged files left out, by hash, so a later collect doesn't offer them again."""
-    if not left_out:
-        return
-    known = load_left_out(profile)
-    for key, name in left_out.items():
-        if name is None:
-            known.pop(key, None)
-        else:
-            known[key] = name
-    store.write_json(profile, paths.LEFT_OUT, known)
 
 
 def _singular(word: str) -> str:

@@ -336,14 +336,6 @@ def body_key(text: str) -> str:
     return text_hash(text.strip())
 
 
-def load_left_out(profile: Path) -> Dict[str, str]:
-    """Staged-text hash -> name of each file an earlier add left out."""
-    if not (profile / paths.LEFT_OUT).exists():
-        return {}
-    data = store.read_json(profile, paths.LEFT_OUT)
-    return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
-
-
 def sample_hashes(profile: Path, skip: Optional[Set[str]] = None) -> Dict[str, str]:
     """Body hash, and hash of the staged file it was cut from, -> sample id for the samples on disk,
     leaving out the ids in skip."""
@@ -379,8 +371,6 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
     run = new_run_id()
     base = run_dir(run)
     known = sample_hashes(profile)
-    # A setup redo offers everything again; later adds skip what the person already left out.
-    left_out = {} if in_setup else load_left_out(profile)
     prints = draft_prints(profile)
     seen: Dict[str, str] = {}
     staged: List[Dict[str, Any]] = []
@@ -398,7 +388,7 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
 
     # Kept refine originals come first and sit outside the intake caps (DESIGN.md "Keeping refine
     # originals"); the queue is capped at a few items anyway.
-    for meta, body in [] if args.retake else _queue_items(profile):
+    for meta, body in _queue_items(profile):
         qid = str(meta["id"])
         kept = str(meta.get("kept_at") or "")
         stage(f"queue/{qid}", body, kept[:10] or None,
@@ -408,17 +398,12 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
     candidates: List[Tuple[float, str, str, Optional[str], Optional[str]]] = []
     unreadable: List[Dict[str, Any]] = []
     for name, path in _walk(folder):
-        if args.retake and name not in args.retake:
-            continue
         text, date, sender, reason = read_writing(path)
         if text is None:
             unreadable.append({"name": name, "words": None, "status": "unreadable", "reason": reason, "path": None})
         else:
             candidates.append((_sort_time(path, date), name, text, date, sender))
     candidates.sort(key=lambda c: (-c[0], c[1]))
-    missing = set(args.retake) - {c[1] for c in candidates} - {u["name"] for u in unreadable}
-    if missing:
-        raise GWError("not-found", f"no file named {', '.join(sorted(missing))} in {folder}")
 
     files_used = 0
     words_used = 0
@@ -430,8 +415,6 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
         why: Optional[str] = None
         if key in known:
             why = f"same text as sample {known[key]}"
-        elif key in left_out and not args.retake:
-            why = "left out when samples were added before"
         elif key in seen:
             why = f"same text as {seen[key]}"
         else:

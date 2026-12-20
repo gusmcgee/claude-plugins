@@ -283,7 +283,6 @@ plugins/gooder-writing/             the plugin (${CLAUDE_PLUGIN_ROOT}); the mono
                                     disabled plugins, AGENTS.md plugin config hash, rewrite model
   pending.md                        typed observations awaiting promotion (v2)
   queue/                            kept refine originals awaiting the next add-samples run
-  left-out.json                     hashes of files an add left out or skipped, not offered again
   drafts/                           untracked by the profile repo; drafts of the last 30 pieces,
                                     private copies of each version shown or judged, per-piece
                                     state files, index.json, kept finals, offers.json
@@ -511,8 +510,7 @@ voice is left as it is) and the touched registers. A new original from a non-con
 uses a banned character prompts the step 10 question once; still-thin presets are named in the step
 11 gap report. The result is one commit. Text matching a stored draft or a pruned draft's
 fingerprint never qualifies (principle 8), unless it matches the person's own input to a refine
-piece better than any version the skill showed; rejected files are named with the reason. A file an
-earlier add left out or skipped isn't offered again unless the person asks for it.
+piece better than any version the skill showed; rejected files are named with the reason.
 
 **Keeping refine originals.** When a saved refine piece (not on the fast path, and not when the save
 was blocked) has a thin voice source (a preset, or the register's originals when they are the voice

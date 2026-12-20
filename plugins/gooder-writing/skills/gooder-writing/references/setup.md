@@ -136,11 +136,11 @@ file's cuts would take out more than 40% of its words, so it isn't added until t
 fix, since you can't see the text, and rerun.
 
 The step 4 message needs an answer when there is a `held` file, a high-signal flag, an `unsure`
-about who wrote a line, an `unsure` that changes which preset a file
-joins, a sign-off or a character rule, a `label_hints` entry, or sources or AI help the person
-hasn't given; then stop for the person with it. Otherwise don't stop: it opens step 5's message
-instead, corrections to it are taken there, and step 4 is checkpointed only after step 5's answer,
-once their corrections are applied, so a resume repeats this message. The message:
+about who wrote a line, an `unsure` that changes which preset a file joins, a sign-off or a
+character rule, a `label_hints` entry, or sources or AI help the person hasn't given; then stop for
+the person with it. Otherwise don't stop: it opens step 5's message instead, corrections to it are
+taken there, and step 4 is checkpointed only after step 5's answer, once their corrections are
+applied, so a resume repeats this message. The message:
 
 - every cut in `cuts` that isn't `held`, in total and in plain words, never with line numbers or
   line counts ("cut quoted replies from 6 emails, a signature from 3, the assignment questions from
@@ -294,12 +294,7 @@ The person can add writing at any time.
    come first in the run (names start `queue/`), outside the intake limits; their AI help, source
    and `converts` are already known. When the person gave only a folder, don't stop to ask about
    sources and AI help first: tell the tagging subagent they haven't said yet, and ask about them
-   in the tag confirmation, so they stop once, not twice. `setup collect` is the intake here too;
-   it rejects files an earlier add left out. For one they ask back, after this add's `samples add`
-   run `setup collect` on the same folder with `--retake <name as collect showed it>`, which stages
-   only that file; tag it and add it without another check, since asking for it agrees to a held cut
-   (`confirm_cut: true`), and say in the closing message what was cut from it or that nothing in it
-   was theirs. Steps 3 onward then run once for both.
+   in the tag confirmation, so they stop once, not twice. `setup collect` is the intake here too.
 2. **Tag:** run the step 4 subagent, then `samples add --check` with its tags: outside setup a real
    add deletes the run when it finishes, so the person confirms first, and `--check` reports what
    the add would do (`added` as file names, `skipped`, `cuts`, `held`, `marks`, `label_hints`)
