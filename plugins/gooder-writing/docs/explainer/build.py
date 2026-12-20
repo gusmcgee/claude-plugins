@@ -290,7 +290,7 @@ SETUP = [
     ('Point at a folder', 'and say where it came from', False),
     ('Scan', 'hidden instructions flagged', False),
     ('Tag', 'kind of writing, tone, audience, lines you didn\'t write', False),
-    ('Stop 1: check', 'a grouped summary: who, what kind, how formal, what was cut', True),
+    ('Stop 1, if needed: check', 'a grouped summary: who, what kind, how formal, what was cut', True),
     ('Stop 2: confirm', 'presets, your name and sign-offs, character rules', True),
     ('Test the judge', 'proves it starts with nothing', False),
     ('AI comparisons', 'one AI piece per preset', False),
@@ -575,7 +575,7 @@ ul.rules span {{ font-size: 14px; color: var(--muted); }}
   <section>
     <div class="prose">
       <h2>First run</h2>
-      <p>With no profile yet, the skill offers to build one from a folder of your writing. A few pieces of each kind you care about is enough to start. It stops for you twice, and every step is saved, so an interrupted setup picks up where it left off. Whatever you asked for in the meantime still gets written.</p>
+      <p>With no profile yet, the skill offers to build one from a folder of your writing. A few pieces of each kind you care about is enough to start. It stops for you at most twice, and every step is saved, so an interrupted setup picks up where it left off. Whatever you asked for in the meantime still gets written.</p>
       <p>There are no fixed categories. Your presets come from whatever you actually write, whether that's grant proposals, Slack messages or wedding toasts, and you can add, split, merge or rename them any time by asking.</p>
     </div>
     <ol class="setup">

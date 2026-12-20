@@ -48,7 +48,8 @@ without edits. Every mechanism has a fixed budget (numbers in "Thresholds"):
 - Negative controls: one rewrite call per non-thin preset on the model `claude -p` picks by default,
   input capped at the judge excerpt, at setup, when added samples or a preset change touch the
   preset, and once per CLI version for a preset still missing one (see "Setup").
-- Corpus reads: one step 4 tagging read of the new samples at setup and when samples are added, and
+- Corpus reads: one step 4 tagging read of the new samples at setup and when samples are added
+  (a resume at the step 4 stop rebuilds its message from the saved tags without reading again), and
   one step 8 read capped by the setup intake then, when a preset change or stale-preset fix touches
   presets or registers, and once for a preset after a request builds its missing negative control.
   Both reads run as subagents on the subagent default model (the session's, unless
@@ -457,16 +458,17 @@ asks or hands over writing.
    (a `>` quote line, a reply or forward separator, a phone footer) by cutting it or naming the
    doubt. `state.py samples add` removes the whole cut lines and nothing else, so a sample is its
    file minus those lines, byte for byte, leaving one of a cut's blank lines where it sat between
-   two paragraphs. It refuses cuts past the cut floor (a file with nothing of the person's, like a forward with no note, is left out
-   instead) and holds any past the cut hold until the person agrees. The person sees only what they
+   two paragraphs. It refuses cuts past the cut floor (a file with nothing of the person's, like a
+   forward with no note, is left out instead) and holds any past the cut hold until the person agrees. The person sees only what they
    know better than the text (provenance, source, audience, genre, register) as a grouped summary
    ("14 emails to your manager, formal, from Gmail"), with only the samples the subagent is unsure
    of, or that conflict with what the person said, listed one by one, plus every cut in plain words
    ("cut quoted replies from 6 emails, a signature from 3") and the held ones proposed in groups
    ("9 emails are mostly the thread you replied to: I'll keep just your part"), and corrects it in a
    single pass; the other tags are computed or inferred silently. When nothing in that message needs
-   an answer (no held cut, flag, doubt about who wrote a line, label question, or doubt that changes
-   a preset, sign-off or character rule), setup doesn't stop there: the message opens step 5's.
+   an answer (no held cut, flag, doubt about who wrote a line, label question, doubt that changes
+   a preset, sign-off or character rule, or missing source or AI-help answer), setup doesn't stop
+   there: the message opens step 5's.
 5. **Derive presets** and have the person confirm them, with each preset's name and sign-off, and
    each kind of writing that joined a bigger preset for having too few samples, with what it takes
    from it, so they can move it.

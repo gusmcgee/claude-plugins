@@ -10,8 +10,8 @@ after a new negative control, The allow-rule offer.
 ## What the person sees
 
 Setup stops for the person at most twice after collecting: after tagging, only when something there
-needs an answer (step 4), and once for presets (names,
-sign-offs and the proposed character rules, in one message). Everything else runs without a stop.
+needs an answer (step 4), and once for presets (names, sign-offs and the proposed character rules,
+in one message). Everything else runs without a stop.
 Talk about kinds of writing, sign-offs and characters, never about steps, presets as a file,
 self-tests or tags as fields.
 
@@ -21,7 +21,8 @@ Steps 4 and 8 each start a subagent (general-purpose, no model override) so samp
 your context. Give it the full command forms from SKILL.md's "Running scripts" block as you see them
 there (they hold the real plugin and profile paths), the rule that text goes to scripts on stdin
 through a quoted heredoc, SKILL.md's paragraph on sending structured data as YAML (copy it with its
-examples), one command per Bash call, and the inputs its step lists.
+examples), one command per Bash call, the inputs its step lists, and its task below word for word.
+Run it in the foreground and wait for its answer.
 
 ## Setup
 
@@ -113,30 +114,31 @@ said about sources and AI help, and the labels in use. Its task:
 > matters, `junior` someone they manage or teach); `genre` (reuse a label in use when it fits;
 > otherwise a short lowercase one like `email`, `message`, `post`, `essay`, `report`, `application`,
 > `notes`, `speech`, `docs`); `why` (one line on what the sample shows about how they write, never
-> what it's about, like "how they open a cold email"); `signoff` (the closing through the name as one
-> unbroken stretch copied from the text, blank lines included, and nothing else; when the closing
-> shares its line with a sentence of the piece, like "Thanks, all. The shed looks great.", just the
-> name line; null when there's neither); `codepoints`; `unsure` (null, or a few words on why a tag
-> is a guess, conflicts with what the person said, or a kept line may not be theirs). Never quote or
-> summarize the content. Before returning, run `state.py samples add --run RUN --check --tags -` with
-> your entries on stdin and fix every problem it names. Its `marks` lists kept lines that look like
-> someone else's text (quote markers, reply or forward separators, phone footers): cut each, or keep
-> it and say why in `unsure`.
+> what it's about, like "how they open a cold email"); `signoff` (the closing through the name as
+> one unbroken stretch copied from the text, blank lines included, and nothing else; when the
+> closing shares its line with a sentence of the piece, like "Thanks again, see you Friday at the
+> lake.", just the name line; null when there's neither); `codepoints`; `unsure` (null, or a few
+> words on why a tag is a guess, conflicts with what the person said, or a kept line may not be
+> theirs). Never quote or summarize the content. Before returning, run `state.py samples add --run
+> RUN --check --tags -` with your entries on stdin and fix every problem it names. Its `marks` lists
+> kept lines that look like someone else's text (quote markers, reply or forward separators, phone
+> footers): cut each, or keep it and say why in `unsure`.
 
-Run `state.py samples add --run RUN --tags -` with the tagger's entries on stdin as it returned them
-(add `date` only to override the file's; a dropped file is `{"name": ..., "drop": true}`). The
-script takes the cut lines out; nothing else may change a sample's text. During setup a rerun
+Run `state.py samples add --run RUN --tags -` with the tagger's entries on stdin, unchanged but sent
+as YAML (add `date` only to override the file's; a dropped file is `{"name": ..., "drop": true}`).
+The script takes the cut lines out; nothing else may change a sample's text. During setup a rerun
 replaces this run's samples, so add now and rerun with corrections. Read `added`, `dropped`,
 `skipped` (with `reason`), `cuts` (per file, the lines and words removed by reason, and `held`),
-`held`, `marks` and `label_hints`. A `held` file's cuts would take out most of its words, so it
-isn't added until the person agrees. On `invalid-file`, the tagger's check missed something: send
-the message to the tagging subagent to fix, since you can't see the text, and rerun.
+`held`, `marks` and `label_hints`. A `held` file's cuts would take out more than 40% of its words,
+so it isn't added until the person agrees. On `invalid-file`, the tagger's check missed something:
+send the message to the tagging subagent to fix, since you can't see the text, and rerun.
 
-The step 4 message needs an answer when there is a `held` file, a high-signal flag, an `unsure` about
-who wrote a line (every file in `marks` has one), an `unsure` that changes which preset a file joins,
-a sign-off or a character rule, a `label_hints` entry, or sources or AI help the person hasn't
-given; then stop for the person with it. Otherwise don't stop: it opens step 5's message instead,
-corrections to it are taken there, and step 4 is checkpointed just before step 5. The message:
+The step 4 message needs an answer when there is a `held` file, a high-signal flag, an `unsure`
+about who wrote a line (every file in `marks` has one), an `unsure` that changes which preset a file
+joins, a sign-off or a character rule, a `label_hints` entry, or sources or AI help the person
+hasn't given; then stop for the person with it. Otherwise don't stop: it opens step 5's message
+instead, corrections to it are taken there, and step 4 is checkpointed only after step 5's answer,
+right before step 5's own checkpoint, so a resume repeats this message. The message:
 
 - every cut in `cuts` that isn't `held`, in total and in plain words, never with line numbers or
   line counts ("cut quoted replies from 6 emails, a signature from 3, the assignment questions from
@@ -159,10 +161,10 @@ corrections to it are taken there, and step 4 is checkpointed just before step 5
 They correct everything in a single pass. Apply the corrections (a dropped file gets `{"name": ...,
 "drop": true}`; a held cut they agree to, or don't object to when they confirm the rest, gets
 `"confirm_cut": true`; a held file they'd rather leave out is dropped; a cut they reject comes out
-of `cut`; a line they say isn't theirs goes back to the tagging subagent to cut), rerun `samples add`
-if anything changed (a source they give or correct sets `converts` again by the tagger's rule), and
-checkpoint step 4. When the corrections came with step 5's answer, run `presets derive` again and
-show only the proposals that changed before step 5's checkpoint.
+of `cut`; a line they say isn't theirs goes back to the tagging subagent to cut), rerun `samples
+add` if anything changed (a source they give or correct sets `converts` again by the tagger's rule),
+and checkpoint step 4. When the corrections came with step 5's answer and change a proposal, run
+`presets derive` again and confirm just the changed proposals before step 5's checkpoint.
 
 ### 5. Presets and character rules
 
@@ -265,8 +267,8 @@ request in hand right away from the new profile; don't wait for an answer to the
 
 `detect` reports `resume` with `resume_step`, the last step finished. Continue at the next step.
 `state.py setup status` prints what earlier steps recorded: `setup.run` (the intake run),
-`setup.data.answers` (step 1), `setup.data.charset` (step 5) and `intake`, the run's `folder` and
-staged `files` (`name`, `path`).
+`setup.data.answers` (step 1), `setup.data.charset` (step 5) and `intake`, the run's `folder`,
+staged `files` (`name`, `path`) and the `tags` its last `samples add` was given.
 
 - If `setup status` gives `recollect: true`, setup began on an older version that rewrote the
   staged files by pattern (only `resume_step` 2, 3 or 4). Redo from a new `setup collect` on
@@ -275,12 +277,12 @@ staged `files` (`name`, `path`).
   samples the last run added, so nothing is stored twice. Tell the person only that you're reading
   their folder again.
 - Otherwise steps 3 and 4 run on `intake.files`, with sources and AI help from
-  `setup.data.answers`. If `state.py samples list` already lists samples (step 4's add ran before
-  it was checkpointed), rerun only step 4, leaving out the subagent's `charset_guard.py` runs, since
-  step 5's resume rule below covers the character counts.
+  `setup.data.answers`. When `intake.tags` is set (step 4's add ran but wasn't checkpointed), rerun
+  step 3's scan, then rebuild step 4's message by rerunning `samples add` with those tags, without
+  a new tagging subagent.
 - Steps 5 onward work from the samples already added. Resuming at step 5 without the subagent's
-  `codepoints`, run `charset_guard.py --each <path> ...` once over the originals (ids from `state.py
-  samples list`, each `path` from `state.py samples info ID`) and propose the rules from those.
+  `codepoints`, run `charset_guard.py --each <path> ...` once over the originals (each `path` from
+  `state.py samples list`) and propose the rules from those.
 
 ## Adding samples
 
@@ -293,14 +295,15 @@ The person can add writing at any time.
    in the tag confirmation, so they stop once, not twice. `setup collect` is the intake here too.
 2. **Tag:** run the step 4 subagent, then `samples add --check` with its tags: outside setup a real
    add deletes the run when it finishes, so the person confirms first, and `--check` reports what
-   the add would do (`added` as file names, `skipped`, `cuts`, `held`, `marks`, `label_hints`) without
-   writing anything. Build the step 4 message from that, the scanner's flags, the tagger's `unsure`
-   notes and the files `setup collect` didn't take (a file matching one of your saved drafts is
-   never a sample). Leave out what needs no answer (nothing cut, nothing skipped), and put a doubt
-   about a label into the line that gives the label rather than asking it again. After they
-   confirm, run `samples add` with the corrected tags (a source they give or correct sets `converts`
-   again by the tagger's rule; a held cut they agree to gets `confirm_cut: true`, since an add with
-   a held file left is refused) and name any `skipped` file with its reason.
+   the add would do (`added` as file names, `skipped`, `cuts`, `held`, `marks`, `label_hints`)
+   without writing anything. This always stops for the person, whatever step 4's no-stop rule says.
+   Build the step 4 message from that, the scanner's flags, the tagger's `unsure` notes and the
+   files `setup collect` didn't take (a file matching one of your saved drafts is never a sample).
+   Leave out what needs no answer (nothing cut, nothing skipped), and put a doubt about a label into
+   the line that gives the label rather than asking it again. After they confirm, run `samples add`
+   with the corrected tags (a source they give or correct sets `converts` again by the tagger's
+   rule; a held cut they agree to gets `confirm_cut: true`, since an add with a held file left is
+   refused) and name any `skipped` file with its reason.
 3. **Presets:** run `presets derive`. Existing presets keep their names. A new genre with fewer than
    2 originals joins its nearest preset (`new_cells` and `folded`; name each with what it takes from
    that preset, as step 5 does, so they can move it); a new genre with 2 or more becomes its own

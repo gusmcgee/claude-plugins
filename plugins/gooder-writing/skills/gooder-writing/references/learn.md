@@ -125,9 +125,8 @@ comes from their samples and the rules they've told it.
 
 - No request with the final: the acknowledgment is the whole reply.
 - A request to change it ("tighten this"): handle it as a revision of the same piece on the write
-  path, with the acknowledgment among the notes after the draft. The revision starts from their
-  text as they gave it, not the staged copy (cuts are only for matching and keeping): for
-  pasted text, `state.py working new --piece <piece id> --from-file -` with it on stdin exactly as
-  pasted; for a pointed-to file, `--from-file <their file>`; for an in-place edit, the working copy
+  path, with the acknowledgment among the notes after the draft. The revision starts from `out`,
+  their text minus only the lines that weren't theirs, so a quoted thread is never revised as theirs:
+  `state.py working new --piece <piece id> --from-file <out>`; for an in-place edit, the working copy
   made above. Their text is their own writing, so the refine rules apply to it and nothing changes
   beyond what the request asks.

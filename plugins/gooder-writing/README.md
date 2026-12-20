@@ -158,9 +158,9 @@ under `/plugin`, Installed, Configure options.
 ## First run
 
 With no profile yet, the skill offers to build one from a folder of your writing. A few pieces of
-each kind you care about is enough to start. It stops for you twice, and every step is saved, so an
-interrupted setup picks up where it left off. Whatever you asked for in the meantime still gets
-written.
+each kind you care about is enough to start. It stops for you at most twice, and every step is
+saved, so an interrupted setup picks up where it left off. Whatever you asked for in the meantime
+still gets written.
 
 1. Point it at a folder of your writing and say where it came from.
 2. It scans for hidden instructions and flags them.
@@ -168,7 +168,8 @@ written.
    write (quoted replies, forwards, signature blocks, assignment questions). A script cuts those
    lines and changes nothing else.
 4. **You check** a grouped summary (who, what kind, how formal) and what was cut, and fix anything
-   it got wrong. A cut that would take out most of a piece waits for your yes.
+   it got wrong. A cut that would take out more than 40% of a piece waits for your yes. When nothing
+   needs an answer, this comes with the next stop instead of its own.
 5. **You confirm** the presets, their names and sign-offs (including the name you sign with), and
    the character rules.
 6. It tests that the judge really starts with nothing.
