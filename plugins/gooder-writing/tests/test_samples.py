@@ -232,6 +232,41 @@ class CutTest(SamplesTestCase):
         data = self.assert_ok(self.add(run, [tags("a.txt", cut=[cut(self.first_cut, self.last)])], check=True))
         self.assertEqual(data["marks"], [])
 
+    def test_mail_separators_are_flagged(self) -> None:
+        text = prose(40, 50) + "\n\n" + "\n".join([
+            "________________________________", "From: Lee <lee@example.com>", "Sent: Monday, May 4, 2026 9:01 AM",
+            "---------- Forwarded message ---------", "Begin forwarded message:", "From: a memo line stays unmarked"])
+        run = self.collect({"a.txt": text})["run"]
+        data = self.assert_ok(self.add(run, [tags("a.txt")], check=True))
+        first = [line.startswith("___") for line in cuts.split_lines(text)].index(True) + 1
+        self.assertEqual(data["marks"], [{"name": "a.txt", "lines": [first, first + 2, first + 3, first + 4]}])
+
+    def test_a_held_duplicate_of_an_older_sample_is_skipped_not_refused(self) -> None:
+        self.assert_ok(self.state("setup", "finish"))
+        self.own = prose(20, 44) + "\nThanks,\nDana\n"
+        self.text = self.own + "\n" + "On Mon, Lee wrote:\n" + QUOTE
+        self.last = len(cuts.split_lines(self.text))
+        write_sample(self.profile, "s-01", "email", words=20, seed=44)
+        run = self.collect({"a.txt": self.text})["run"]
+        data = self.assert_ok(self.add(run, [self.big_cut()]))
+        self.assertEqual((data["held"], data["added"]), ([], []))
+        self.assertIn("same text as sample s-01", data["skipped"][0]["reason"])
+
+    def test_a_file_left_out_is_not_offered_again(self) -> None:
+        self.assert_ok(self.state("setup", "finish"))
+        run = self.collect({"a.txt": prose(40, 51), "b.txt": prose(40, 52)})["run"]
+        self.assert_ok(self.add(run, [{"name": "a.txt", "drop": True}, tags("b.txt")]))
+        again = self.collect({"a.txt": prose(40, 51), "c.txt": prose(40, 53)})
+        by_name = {f["name"]: f["status"] for f in again["files"]}
+        self.assertEqual(by_name, {"a.txt": "rejected", "c.txt": "ok"})
+
+    def test_setup_keeps_the_tags_for_a_resume(self) -> None:
+        run = self.collect({"a.txt": prose(40, 54)})["run"]
+        entry = tags("a.txt", unsure="register is a guess")
+        self.assert_ok(self.add(run, [entry]))
+        intake = self.assert_ok(self.state("setup", "status"))["intake"]
+        self.assertEqual(intake["tags"], [entry])
+
     def test_the_taggers_notes_pass_through(self) -> None:
         run = self.collect({"a.txt": prose(40, 49)})["run"]
         self.assert_ok(self.add(run, [tags("a.txt", unsure="audience may be superior", codepoints=["U+2014"])]))

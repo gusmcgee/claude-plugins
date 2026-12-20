@@ -249,6 +249,9 @@ class CollectTest(SetupTestCase):
         self.assertIn("HTML", by_name["html-only.eml"]["reason"])
         manifest = json.loads((self.profile / ".intake" / data["run"] / "manifest.json").read_text())
         self.assertEqual(manifest["files"][0]["date"], "2026-03-03")
+        self.assertEqual(manifest["files"][0]["from"], "Someone <someone@example.com>")
+        printed = self.state("samples", "print", "--run", data["run"]).stdout
+        self.assertIn("email from Someone <someone@example.com>", printed)
 
     def test_raw_mime_text_is_decoded_but_a_memo_is_not(self) -> None:
         self.init()

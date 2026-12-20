@@ -102,6 +102,16 @@ def parse(raw: bytes, allow_html: bool = False) -> Tuple[Optional[str], Optional
     return text, date, None
 
 
+def sender(raw: bytes) -> Optional[str]:
+    """The From field of a raw email, for the tagger to judge whose message it is."""
+    try:
+        value = BytesParser(policy=policy.default).parsebytes(raw, headersonly=True).get("From")
+    except Exception:  # the email package raises many types on malformed input
+        return None
+    value = " ".join(str(value or "").split())
+    return value or None
+
+
 def decode_strict(payload: bytes, charset: str) -> Optional[str]:
     """Never substitutes U+FFFD: a sample must keep the person's exact characters."""
     if not charset or charset in WEAK_CHARSETS:

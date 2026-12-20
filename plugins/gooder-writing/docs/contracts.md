@@ -65,6 +65,7 @@ profile/
   charset.json
   judge.json
   queue/<id>.md
+  left-out.json         {staged-text hash: file name} for files an add left out, so a later collect skips them
   drafts/               untracked
     index.json
     <piece id>/state.json
@@ -281,10 +282,13 @@ file whose opening header block, ended by a blank line, has a `MIME-Version`, `C
 `Content-Transfer-Encoding` field; From/To/Subject lines alone never make a file an email, so a
 memo's header and a sent-mail export's header stay for the tagger), decoded strictly (no or an ASCII
 or Latin-1 declared charset tries UTF-8, then cp1252; any other tries it, then UTF-8; else the file
-is unreadable) and unflowed when `format=flowed`. Kept refine originals in
-`queue/` are staged first, named `queue/<id>`, outside the intake caps. A file is `rejected` when its
-text equals a sample's (its body or its `staged_hash`) or an earlier file's, or matches a stored draft by the learn match threshold
-without matching a refine input better. `setup finish` deletes `.intake/`.
+is unreadable) and unflowed when `format=flowed`; its manifest entry keeps the email's From as
+`from`, which `samples print --run` shows in the block's tag line. Kept refine originals in `queue/`
+are staged first, named `queue/<id>`, outside the intake caps. A file is `rejected` when its text
+equals a sample's (its body or its `staged_hash`) or an earlier file's, was left out by an earlier
+add (`left-out.json`; not during setup, where a redo offers everything again), or matches a stored
+draft by the learn match threshold without matching a refine input better. During setup `samples
+add` saves the entries it was given as the manifest's `tags`. `setup finish` deletes `.intake/`.
 
 `samples add --tags FILE` takes a list with one object per staged file: `{"name", "drop":
 true}` to leave it out, else `name`, `date` (optional; defaults to an email's Date), `provenance`,
@@ -295,7 +299,8 @@ from the queue file, and its `genre` and `register` unless the entry gives them.
 entry fail the whole add, listing all of them. During setup, adding a run again replaces the samples the
 run added before, so corrections from the tag pass re-run the same command; outside setup, add
 deletes the run's `.intake/` folder, so confirm the tags first. Queue files are deleted once added,
-dropped or skipped (a skipped one's reason says so).
+dropped or skipped (a skipped one's reason says so). A written add records each dropped file in
+`left-out.json` and takes back any it now keeps.
 
 `cut` lists the lines of the staged file the person didn't write, as `[{"from": n, "to": n,
 "reason"}]`: 1-based inclusive line ranges, as `samples print --numbered` numbers them, that must
@@ -322,13 +327,13 @@ nothing, with `added` listing file names instead of ids.
 | `setup init` | | `{"profile": path}` (step 0; refuses a non-empty folder with `refused`; `charset.json` is left to step 10) |
 | `setup checkpoint` | `--step N [--data FILE]` | `{"step": N}`, writes `.setup-state` and commits; N is 0-11 |
 | `setup finish` | | `{}`; deletes `.setup-state` and `.intake/`, and commits |
-| `setup status` | | `{"setup": {"step", "run", "data", "format"?}, "recollect": bool, "intake": {"folder", "files": [{"name", "path"}]} \| null}`, what `.setup-state` holds, or `{"setup": null, "recollect": false, "intake": null}` when setup isn't running; `intake` is the run's absolute folder and staged files, null without a run; `recollect` is true when `format` is missing and `step` is 2, 3 or 4 (an older setup whose staged files were rewritten) |
+| `setup status` | | `{"setup": {"step", "run", "data", "format"?}, "recollect": bool, "intake": {"folder", "files": [{"name", "path"}], "tags"} \| null}`, what `.setup-state` holds, or `{"setup": null, "recollect": false, "intake": null}` when setup isn't running; `intake` is the run's absolute folder, staged files and saved `tags` (null before an add), null without a run; `recollect` is true when `format` is missing and `step` is 2, 3 or 4 (an older setup whose staged files were rewritten) |
 | `setup collect` | `--folder DIR [--max-files 100 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake"\|"rejected", "reason", "path"}]}`; a relative DIR is taken from the working directory; `path` is the staged text for `ok` files, else null |
 | `samples print` | `--run ID \| --ids a,b [--page N] [--numbered]` | *text*: samples in data blocks framed as `pick` frames them (`=== SAMPLE <id or "name"> [<code>] BEGIN: ... ===` to `=== SAMPLE <id or "name"> [<code>] END ===`, a fresh random code per call, a sample too long for one page split into parts), paged under 25,000 characters, last line `[page N of M]`; `--run` describes each block as a staged file that may hold text the person didn't write; `--numbered` (for the tagger) starts each line with its number and `\| `, and the word count in the frame still counts the text alone |
-| `samples add` | `--run ID --tags FILE [--check]` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "cuts": [{"name", "removed": {reason: {"lines", "words"}}, "words_before", "words_after", "share", "held"}], "held": [names], "marks": [{"name", "lines": [n]}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after the cuts; `cuts` lists every kept file with cuts, `share` the part of its words they take out, `held` true when they wait for `confirm_cut`; the top-level `held` names those files; `marks` gives, per kept file, the staged line numbers of kept lines that carry a marker of someone else's text (a line starting `>`, `-----Original Message-----`, a `-- ` line, `Sent from my `, `On ... wrote:`), flags only; label hints are likely-duplicate genre labels |
+| `samples add` | `--run ID --tags FILE [--check]` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "cuts": [{"name", "removed": {reason: {"lines", "words"}}, "words_before", "words_after", "share", "held"}], "held": [names], "marks": [{"name", "lines": [n]}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after the cuts; `cuts` lists every kept file with cuts, `share` the part of its words they take out, `held` true when they wait for `confirm_cut`; the top-level `held` names those files; `marks` gives, per kept file, the staged line numbers of kept lines that carry a marker of someone else's text (a line starting `>`, `Sent: ` or `Sent from my `, an Original or Forwarded Message line, `Begin forwarded message:`, a line of underscores, a `-- ` line, `On ... wrote:`), flags only; a duplicate is skipped before any hold; label hints are likely-duplicate genre labels |
 | `samples labels` | | `{"genres": [labels]}` from samples, index, voice qualifiers |
 | `samples info ID` | | `{"id", "tags": {...}, "why", "path"}` |
-| `samples list` | | `{"samples": [{"id", ...front matter, "refine_only": bool, "words": n}]}` by id, no bodies |
+| `samples list` | | `{"samples": [{"id", ...front matter, "refine_only": bool, "words": n, "path"}]}` by id, no bodies |
 | `negatives show` | `[--id shared]` | *text*: first line JSON `{"ok": true, ...front matter, "words": n}`, then the text in one data block framed as `samples print` frames it, described as model-written text; `not-found` when missing |
 | `presets derive` | | `{"presets": [{"id", "name", "cells", "originals": n, "thin", "registers", "observed_signoffs": {register: text}, "new": bool, "new_cells", "folded"}]}`; keeps existing presets and adds unowned cells; `folded` lists the new cells that joined because they had too few originals for a preset of their own |
 | `presets write` | `--file FILE` (list of `presets.md` entries) | `{"presets": [ids]}`; validates every cell has one owner (`invalid-file`) and refuses a preset under the merge threshold unless it is the only one (`refused`); an omitted `signoffs`, `structure` or `length_target` keeps the current value; sign-offs only for registers the preset has originals in; after setup, existing presets may only gain unowned cells and new presets may be added (`refused` otherwise); no commit |

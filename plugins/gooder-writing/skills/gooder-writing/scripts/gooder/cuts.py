@@ -18,7 +18,8 @@ CUT_KEYS = frozenset({"from", "to", "reason"})
 _ARG = re.compile(r"^(\d+)(?:-(\d+))?:([a-z]+)$")
 # Lines no one types as their own writing: quote prefixes, mail clients' reply and forward
 # separators, the signature delimiter and phone footers. Reported for the tagger to resolve, never cut.
-_MARKER = re.compile(r"^(>|-{2,} ?Original Message ?-{2,}|-- $|Sent from my |On .+ wrote:$)", re.IGNORECASE)
+_MARKER = re.compile(r"^(>|-{2,} ?(Original|Forwarded) Message ?-{2,}|Begin forwarded message:|_{10,}$|Sent: .|-- $|"
+                     r"Sent from my |On .+ wrote:$)", re.IGNORECASE)
 
 
 class Cut(NamedTuple):

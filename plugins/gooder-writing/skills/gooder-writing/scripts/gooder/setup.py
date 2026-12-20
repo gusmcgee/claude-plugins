@@ -167,7 +167,8 @@ def _intake(profile: Path, run: Optional[str]) -> Optional[Dict[str, Any]]:
         return None
     base = profile / run_dir(run)
     return {"folder": manifest.get("folder"),
-            "files": [{"name": f["name"], "path": str(base / f["file"])} for f in manifest["files"]]}
+            "files": [{"name": f["name"], "path": str(base / f["file"])} for f in manifest["files"]],
+            "tags": manifest.get("tags")}
 
 
 def finish(profile: Path, args: argparse.Namespace) -> None:
@@ -242,25 +243,27 @@ def save_manifest(profile: Path, run: str, manifest: Dict[str, Any]) -> None:
     store.write_json(profile, f"{run_dir(run)}/manifest.json", manifest)
 
 
-def read_writing(path: Path) -> Tuple[Optional[str], Optional[str], Optional[str]]:
-    """(text, date written if the file says, reason it can't be used) for one intake file."""
+def read_writing(path: Path) -> Tuple[Optional[str], Optional[str], Optional[str], Optional[str]]:
+    """(text, date written if the file says, an email's From, reason it can't be used) for one intake file."""
     ext = path.suffix.lower()
     if ext in EXPORT_FIRST:
-        return None, None, f"{EXPORT_FIRST[ext]} files aren't read yet; export it as plain text"
+        return None, None, None, f"{EXPORT_FIRST[ext]} files aren't read yet; export it as plain text"
     if ext and ext not in TEXT_EXTENSIONS and ext != ".eml":
-        return None, None, "not plain text, Markdown or email (.eml)"
+        return None, None, None, "not plain text, Markdown or email (.eml)"
     try:
         raw = path.read_bytes()
     except OSError as e:
-        return None, None, f"can't be opened ({e.strerror or e})"
+        return None, None, None, f"can't be opened ({e.strerror or e})"
     date: Optional[str] = None
+    sender: Optional[str] = None
     if eml.is_email(raw, path.name):
         text, date, reason = eml.parse(raw)
+        sender = eml.sender(raw)
     else:
         text, reason = _decode(raw)
     if text is not None and not text.strip():
-        return None, None, "is empty"
-    return (normalize(text) if text is not None else None), date, reason
+        return None, None, None, "is empty"
+    return (normalize(text) if text is not None else None), date, sender, reason
 
 
 def _decode(raw: bytes) -> Tuple[Optional[str], Optional[str]]:
@@ -333,6 +336,14 @@ def body_key(text: str) -> str:
     return text_hash(text.strip())
 
 
+def load_left_out(profile: Path) -> Dict[str, str]:
+    """Staged-text hash -> name of each file an earlier add left out."""
+    if not (profile / paths.LEFT_OUT).exists():
+        return {}
+    data = store.read_json(profile, paths.LEFT_OUT)
+    return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
+
+
 def sample_hashes(profile: Path, skip: Optional[Set[str]] = None) -> Dict[str, str]:
     """Body hash, and hash of the staged file it was cut from, -> sample id for the samples on disk,
     leaving out the ids in skip."""
@@ -368,16 +379,20 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
     run = new_run_id()
     base = run_dir(run)
     known = sample_hashes(profile)
+    # A setup redo offers everything again; later adds skip what the person already left out.
+    left_out = {} if in_setup else load_left_out(profile)
     prints = draft_prints(profile)
     seen: Dict[str, str] = {}
     staged: List[Dict[str, Any]] = []
     report: List[Dict[str, Any]] = []
 
-    def stage(name: str, text: str, date: Optional[str], queue: Optional[Dict[str, Any]]) -> None:
+    def stage(name: str, text: str, date: Optional[str], queue: Optional[Dict[str, Any]],
+              sender: Optional[str] = None) -> None:
         rel = _staged_name(len(staged) + 1, name)
         store.write_text(profile, f"{base}/{rel}", text)
         words = word_count(text)
-        staged.append({"name": name, "file": rel, "words": words, "date": date, "queue": queue})
+        staged.append({"name": name, "file": rel, "words": words, "date": date, "queue": queue,
+                       **({"from": sender} if sender else {})})
         report.append({"name": name, "words": words, "status": "ok", "reason": None, "path": str(profile / base / rel)})
         seen[body_key(text)] = name
 
@@ -390,26 +405,28 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
               {k: meta.get(k) for k in ("id", "piece", "kept_at", "provenance", "source", "converts", "genre",
                                          "register")})
 
-    candidates: List[Tuple[float, str, str, Optional[str]]] = []
+    candidates: List[Tuple[float, str, str, Optional[str], Optional[str]]] = []
     unreadable: List[Dict[str, Any]] = []
     for name, path in _walk(folder):
-        text, date, reason = read_writing(path)
+        text, date, sender, reason = read_writing(path)
         if text is None:
             unreadable.append({"name": name, "words": None, "status": "unreadable", "reason": reason, "path": None})
         else:
-            candidates.append((_sort_time(path, date), name, text, date))
+            candidates.append((_sort_time(path, date), name, text, date, sender))
     candidates.sort(key=lambda c: (-c[0], c[1]))
 
     files_used = 0
     words_used = 0
     over: List[Dict[str, Any]] = []
     rejected: List[Dict[str, Any]] = []
-    for _, name, text, date in candidates:
+    for _, name, text, date, sender in candidates:
         words = word_count(text)
         key = body_key(text)
         why: Optional[str] = None
         if key in known:
             why = f"same text as sample {known[key]}"
+        elif key in left_out:
+            why = "left out when samples were added before"
         elif key in seen:
             why = f"same text as {seen[key]}"
         else:
@@ -427,7 +444,7 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
             continue
         files_used += 1
         words_used += words
-        stage(name, text, date, None)
+        stage(name, text, date, None, sender)
 
     save_manifest(profile, run, {"run": run, "created": now(), "folder": str(folder), "files": staged,
                                  "added": {}})

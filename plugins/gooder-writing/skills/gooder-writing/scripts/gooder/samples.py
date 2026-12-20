@@ -18,8 +18,8 @@ from . import cuts, frontmatter, paths, presets_md, store, voice_md
 from . import index as draft_index
 from .errors import GWError, emit, emit_text
 from .formats import AUDIENCES, PROVENANCES, REGISTERS
-from .setup import (body_key, draft_match, draft_prints, load_manifest, read_json_file, require_profile,
-                    run_dir, sample_hashes, save_manifest, usage_error)
+from .setup import (body_key, draft_match, draft_prints, load_left_out, load_manifest, read_json_file,
+                    require_profile, run_dir, sample_hashes, save_manifest, usage_error)
 from .textutil import length_bucket, word_count
 
 Meta = Dict[str, frontmatter.Scalar]
@@ -151,6 +151,8 @@ def print_samples(profile: Path, args: argparse.Namespace) -> None:
         for f in manifest["files"]:
             body = store.read_text(profile, f"{base}/{f['file']}")
             bits = [f"date {f.get('date') or 'unknown'}"]
+            if f.get("from"):
+                bits.append(f"email from {f['from']}")
             queue = f.get("queue")
             if queue:
                 bits.append(f"kept refine original, genre {queue.get('genre')}, register {queue.get('register')}")
@@ -315,7 +317,7 @@ def add(profile: Path, args: argparse.Namespace) -> None:
         named.add(name)
         f = files[name]
         if e.get("drop") is True:
-            plan.append((f, None, "", None, False, ""))
+            plan.append((f, None, "", None, False, body_key(store.read_text(profile, f"{base}/{f['file']}"))))
             continue
         if "drop" in e and e["drop"] is not False:
             problems.append(f"{where}: drop must be true or false")
@@ -331,12 +333,6 @@ def add(profile: Path, args: argparse.Namespace) -> None:
         problems.append(f"no entry for {', '.join(missing[:10])}" + (", ..." if len(missing) > 10 else ""))
     if problems:
         raise GWError("invalid-file", "tags file: " + "; ".join(problems[:20]))
-    held_names = [p[0]["name"] for p in plan if p[4]]
-    if held_names and write and not in_setup:
-        # Outside setup this add deletes the run, so a held file would be lost undecided.
-        raise GWError("refused", f"the cuts for {', '.join(held_names)} take out most of the text; confirm them "
-                                 "with confirm_cut or change them first")
-
     earlier_ids = set(previous.values())
     in_use = labels_in_use(profile, skip=earlier_ids)
     existing = load_samples(profile)
@@ -352,19 +348,14 @@ def add(profile: Path, args: argparse.Namespace) -> None:
     now_added: Dict[str, str] = {}
     seen: Dict[str, str] = {}
     run_genres: List[str] = []
+    writes: List[Tuple[str, Meta, str]] = []
+    removals: List[str] = []
+    left_out: Dict[str, Optional[str]] = {}
     for f, meta, body, applied, is_held, staged_key in plan:
         name = f["name"]
-        if meta is not None and applied is not None and applied.removed:
-            cut_report.append({"name": name, **applied.report(), "share": round(applied.share, 2), "held": is_held})
-        if meta is not None and applied is not None and applied.marks:
-            marked.append({"name": name, "lines": applied.marks})
-        if is_held:
-            held.append(name)
         reason: Optional[str] = None
         if meta is None:
             dropped.append(name)
-        elif is_held:
-            pass
         elif not body.strip():
             reason = "is empty"
         elif body_key(body) in known:
@@ -375,12 +366,22 @@ def add(profile: Path, args: argparse.Namespace) -> None:
             reason = f"same text as {seen[body_key(body)]}"
         else:
             reason = draft_match(prints, body)
+        # A duplicate is skipped whatever its cuts, so the person is never asked to confirm one.
+        is_held = is_held and not reason
+        if meta is not None and applied is not None and applied.removed and not reason:
+            cut_report.append({"name": name, **applied.report(), "share": round(applied.share, 2), "held": is_held})
+        if meta is not None and applied is not None and applied.marks and not reason:
+            marked.append({"name": name, "lines": applied.marks})
+        if is_held:
+            held.append(name)
         queue = f.get("queue")
+        if staged_key:
+            left_out[staged_key] = name if meta is None else None
         if meta is None or reason or is_held:
             if reason:
                 skipped.append({"name": name, "reason": reason + ("; taken off the queue" if queue else "")})
-            if name in previous and write:
-                store.remove(profile, f"{paths.SAMPLES}/{previous[name]}.md")
+            if name in previous:
+                removals.append(f"{paths.SAMPLES}/{previous[name]}.md")
         else:
             sid = previous.get(name) or next(ids)
             sample: Meta = {"id": sid, "date": meta["date"], "provenance": meta["provenance"],
@@ -392,17 +393,27 @@ def add(profile: Path, args: argparse.Namespace) -> None:
             if f.get("queue"):
                 sample["refine_only"] = True
             sample["staged_hash"] = staged_key
-            if write:
-                store.write_text(profile, f"{paths.SAMPLES}/{sid}.md", frontmatter.dump(sample, body))
+            writes.append((f"{paths.SAMPLES}/{sid}.md", sample, body))
             added.append(name if args.check else sid)
             now_added[name] = sid
             seen[body_key(body)] = name
             run_genres.append(str(meta["genre"]))
-        if queue and write and not is_held:
-            store.remove(profile, f"{paths.QUEUE}/{queue['id']}.md")
+        if queue and not is_held:
+            removals.append(f"{paths.QUEUE}/{queue['id']}.md")
+    if held and write and not in_setup:
+        # Outside setup this add deletes the run, so a held file would be lost undecided.
+        raise GWError("refused", f"the cuts for {', '.join(held)} take out more than 40% of the text; confirm "
+                                 "them with confirm_cut or change them first")
 
+    if write:
+        for rel in removals:
+            store.remove(profile, rel)
+        for rel, sample, body in writes:
+            store.write_text(profile, rel, frontmatter.dump(sample, body))
+        _record_left_out(profile, left_out)
     if write and in_setup:
         manifest["added"] = now_added
+        manifest["tags"] = entries
         save_manifest(profile, args.run, manifest)
     elif write:
         # Outside setup nothing reruns this add, and the staged copies are the person's raw writing.
@@ -410,6 +421,19 @@ def add(profile: Path, args: argparse.Namespace) -> None:
     emit({"added": added, "dropped": dropped, "skipped": skipped, "cuts": cut_report, "held": held, "marks": marked,
           "label_hints": label_hints(sorted(set(run_genres)), in_use)})
 
+
+
+def _record_left_out(profile: Path, left_out: Dict[str, Optional[str]]) -> None:
+    """Remember the staged files left out, by hash, so a later collect doesn't offer them again."""
+    if not left_out:
+        return
+    known = load_left_out(profile)
+    for key, name in left_out.items():
+        if name is None:
+            known.pop(key, None)
+        else:
+            known[key] = name
+    store.write_json(profile, paths.LEFT_OUT, known)
 
 
 def _singular(word: str) -> str:
@@ -488,7 +512,7 @@ def list_samples(profile: Path, args: argparse.Namespace) -> None:
     listed: List[Dict[str, Any]] = []
     for sid, (meta, body) in sorted(load_samples(profile).items()):
         listed.append({**meta, "id": sid, "refine_only": meta.get("refine_only") is True,
-                       "words": word_count(body)})
+                       "words": word_count(body), "path": str(sample_path(profile, sid))})
     emit({"samples": listed})
 
 
