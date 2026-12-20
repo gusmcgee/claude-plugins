@@ -157,12 +157,13 @@ under `/plugin`, Installed, Configure options.
 
 ## First run
 
-With no profile yet, the skill offers to build one from a folder of your writing. A few pieces of
-each kind you care about is enough to start. It stops for you at most twice, and every step is
-saved, so an interrupted setup picks up where it left off. Whatever you asked for in the meantime
-still gets written.
+With no profile yet, the skill offers to build one from a folder of your writing, or you can ask
+for it yourself ("set up gooder-writing from ~/writing"). A few pieces of each kind you care about
+is enough to start. It stops for you at most twice, and every step is saved, so an interrupted
+setup picks up where it left off. Whatever you asked for in the meantime still gets written.
 
-1. Point it at a folder of your writing and say where it came from.
+1. Point it at a folder of your writing (plain text, Markdown or `.eml` email files) and say where
+   it came from (Gmail, school, a blog) and whether any of it had AI help.
 2. It scans for hidden instructions and flags them.
 3. It reads each piece, tags it by kind, formality and audience, and marks the lines you didn't
    write (quoted replies, forwards, signature blocks, assignment questions). A script cuts those
