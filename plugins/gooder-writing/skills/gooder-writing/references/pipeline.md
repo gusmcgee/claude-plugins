@@ -325,8 +325,8 @@ the same piece and is task feedback, not voice evidence.
 1. Start the working copy from what they're asking about:
    - a shown draft, including one they edited in place after SKILL.md's learning check:
      `state.py working new --piece P --from-version <shown version>`;
-   - their final (learned first, SKILL.md): `--from-file -` with it on stdin exactly as they pasted
-     it, or `--from-file <their file>`;
+   - their final (learned first, SKILL.md): `--from-file <out>`, the copy `learn stage` wrote
+     (learn.md);
    - a named project file: `--from-file <the file>`, its current text.
 2. Make the change with `working apply`. Refine rules apply to any text the person wrote: change
    only what the request covers.

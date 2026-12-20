@@ -283,6 +283,7 @@ plugins/gooder-writing/             the plugin (${CLAUDE_PLUGIN_ROOT}); the mono
                                     disabled plugins, AGENTS.md plugin config hash, rewrite model
   pending.md                        typed observations awaiting promotion (v2)
   queue/                            kept refine originals awaiting the next add-samples run
+  left-out.json                     hashes of files an add left out or skipped, not offered again
   drafts/                           untracked by the profile repo; drafts of the last 30 pieces,
                                     private copies of each version shown or judged, per-piece
                                     state files, index.json, kept finals, offers.json
@@ -459,8 +460,8 @@ asks or hands over writing.
    doubt. `state.py samples add` removes the whole cut lines and nothing else, so a sample is its
    file minus those lines, byte for byte, leaving one of a cut's blank lines where it sat between
    two paragraphs. It refuses cuts past the cut floor (a file with nothing of the person's, like a
-   forward with no note, is left out instead) and holds any past the cut hold until the person agrees. The person sees only what they
-   know better than the text (provenance, source, audience, genre, register) as a grouped summary
+   forward with no note, is left out instead) and holds any past the cut hold until the person
+   agrees. The person sees only what they know better than the text (provenance, source, audience, genre, register) as a grouped summary
    ("14 emails to your manager, formal, from Gmail"), with only the samples the subagent is unsure
    of, or that conflict with what the person said, listed one by one, plus every cut in plain words
    ("cut quoted replies from 6 emails, a signature from 3") and the held ones proposed in groups
@@ -510,7 +511,8 @@ voice is left as it is) and the touched registers. A new original from a non-con
 uses a banned character prompts the step 10 question once; still-thin presets are named in the step
 11 gap report. The result is one commit. Text matching a stored draft or a pruned draft's
 fingerprint never qualifies (principle 8), unless it matches the person's own input to a refine
-piece better than any version the skill showed; rejected files are named with the reason.
+piece better than any version the skill showed; rejected files are named with the reason. A file an
+earlier add left out or skipped isn't offered again unless the person asks for it.
 
 **Keeping refine originals.** When a saved refine piece (not on the fast path, and not when the save
 was blocked) has a thin voice source (a preset, or the register's originals when they are the voice

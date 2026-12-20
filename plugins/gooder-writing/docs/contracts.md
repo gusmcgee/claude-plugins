@@ -286,8 +286,8 @@ or Latin-1 declared charset tries UTF-8, then cp1252; any other tries it, then U
 is unreadable) and unflowed when `format=flowed`; its manifest entry keeps the email's From as
 `from`, which `samples print --run` shows in the block's tag line. Kept refine originals in `queue/`
 are staged first, named `queue/<id>`, outside the intake caps. A file is `rejected` when its text
-equals a sample's (its body or its `staged_hash`) or an earlier file's, was left out by an earlier
-add (`left-out.json`; not during setup, where a redo offers everything again), or matches a stored
+equals a sample's (its body or its `staged_hash`) or an earlier file's, was left out or skipped by an earlier
+add (`left-out.json`; not during setup, where a redo offers everything again, nor with `--retake`), or matches a stored
 draft by the learn match threshold without matching a refine input better. During setup `samples
 add` saves the entries it was given as the manifest's `tags`. `setup finish` deletes `.intake/`.
 
@@ -300,7 +300,7 @@ from the queue file, and its `genre` and `register` unless the entry gives them.
 entry fail the whole add, listing all of them. During setup, adding a run again replaces the samples the
 run added before, so corrections from the tag pass re-run the same command; outside setup, add
 deletes the run's `.intake/` folder, so confirm the tags first. Queue files are deleted once added,
-dropped or skipped (a skipped one's reason says so). A written add records each dropped file in
+dropped or skipped (a skipped one's reason says so). A written add records each dropped or skipped file in
 `left-out.json` and takes back any it now keeps.
 
 `cut` lists the lines of the staged file the person didn't write, as `[{"from": n, "to": n,
@@ -329,9 +329,9 @@ nothing, with `added` listing file names instead of ids.
 | `setup checkpoint` | `--step N [--data FILE]` | `{"step": N}`, writes `.setup-state` and commits; N is 0-11 |
 | `setup finish` | | `{}`; deletes `.setup-state` and `.intake/`, and commits |
 | `setup status` | | `{"setup": {"step", "run", "data", "format"?}, "recollect": bool, "intake": {"folder", "files": [{"name", "path"}], "tags"} \| null}`, what `.setup-state` holds, or `{"setup": null, "recollect": false, "intake": null}` when setup isn't running; `intake` is the run's absolute folder, staged files and saved `tags` (null before an add), null without a run; `recollect` is true when `format` is missing and `step` is 2, 3 or 4 (an older setup whose staged files were rewritten) |
-| `setup collect` | `--folder DIR [--max-files 100 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake"\|"rejected", "reason", "path"}]}`; a relative DIR is taken from the working directory; `path` is the staged text for `ok` files, else null |
+| `setup collect` | `--folder DIR [--max-files 100 --max-words 30000] [--retake]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake"\|"rejected", "reason", "path"}]}`; a relative DIR is taken from the working directory; `path` is the staged text for `ok` files, else null |
 | `samples print` | `--run ID \| --ids a,b [--page N] [--numbered]` | *text*: samples in data blocks framed as `pick` frames them (`=== SAMPLE <id or "name"> [<code>] BEGIN: ... ===` to `=== SAMPLE <id or "name"> [<code>] END ===`, a fresh random code per call, a sample too long for one page split into parts), paged under 25,000 characters, last line `[page N of M]`; `--run` describes each block as a staged file that may hold text the person didn't write; `--numbered` (for the tagger) starts each line with its number and `\| `, and the word count in the frame still counts the text alone |
-| `samples add` | `--run ID --tags FILE [--check]` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "cuts": [{"name", "removed": {reason: {"lines", "words"}}, "words_before", "words_after", "share", "held"}], "held": [names], "marks": [{"name", "lines": [n]}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after the cuts; `cuts` lists every kept file with cuts, `share` the part of its words they take out, `held` true when they wait for `confirm_cut`; the top-level `held` names those files; `marks` gives, per kept file, the staged line numbers of kept lines that carry a marker of someone else's text (a line starting `>`, `Sent: ` or `Sent from my `, an Original or Forwarded Message line, `Begin forwarded message:`, a line of underscores, a `-- ` line, `On ... wrote:`), flags only; a duplicate is skipped before any hold; label hints are likely-duplicate genre labels |
+| `samples add` | `--run ID --tags FILE [--check]` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "cuts": [{"name", "removed": {reason: {"lines", "words"}}, "words_before", "words_after", "share", "held"}], "held": [names], "marks": [{"name", "lines": [n]}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after the cuts; `cuts` lists every kept file with cuts, `share` the part of its words they take out, `held` true when they wait for `confirm_cut`; the top-level `held` names those files; `marks` gives, per kept file, the staged line numbers of kept lines that carry a marker of someone else's text (a line starting `> ` or `Sent from my `, a bare `>`, an Original or Forwarded Message line, `Begin forwarded message:`, a line of underscores, a `-- ` line, an `On ... wrote:` line with a digit in it), flags only; a duplicate is skipped before any hold; label hints are likely-duplicate genre labels |
 | `samples labels` | | `{"genres": [labels]}` from samples, index, voice qualifiers |
 | `samples info ID` | | `{"id", "tags": {...}, "why", "path"}` |
 | `samples list` | | `{"samples": [{"id", ...front matter, "refine_only": bool, "words": n, "path"}]}` by id, no bodies |

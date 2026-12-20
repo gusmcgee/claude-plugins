@@ -123,7 +123,7 @@ said about sources and AI help, and the labels in use. Its task:
 > RUN --check --tags -` with your entries on stdin and fix every problem it names (a file in
 > `held` isn't one: the person decides those). Its `marks` lists
 > kept lines that look like someone else's text (quote markers, reply or forward separators, phone
-> footers): cut each, or keep it and say why in `unsure`.
+> footers): cut each that isn't theirs, and name any you keep but doubt in `unsure`.
 
 Run `state.py samples add --run RUN --tags -` with the tagger's entries on stdin, unchanged but sent
 as YAML (add `date` only to override the file's; a dropped file is `{"name": ..., "drop": true}`).
@@ -135,7 +135,7 @@ so it isn't added until the person agrees. On `invalid-file`, the tagger's check
 send the message to the tagging subagent to fix, since you can't see the text, and rerun.
 
 The step 4 message needs an answer when there is a `held` file, a high-signal flag, an `unsure`
-about who wrote a line (every file in `marks` has one), an `unsure` that changes which preset a file
+about who wrote a line, an `unsure` that changes which preset a file
 joins, a sign-off or a character rule, a `label_hints` entry, or sources or AI help the person
 hasn't given; then stop for the person with it. Otherwise don't stop: it opens step 5's message
 instead, corrections to it are taken there, and step 4 is checkpointed only after step 5's answer,
@@ -293,7 +293,8 @@ The person can add writing at any time.
    come first in the run (names start `queue/`), outside the intake limits; their AI help, source
    and `converts` are already known. When the person gave only a folder, don't stop to ask about
    sources and AI help first: tell the tagging subagent they haven't said yet, and ask about them
-   in the tag confirmation, so they stop once, not twice. `setup collect` is the intake here too.
+   in the tag confirmation, so they stop once, not twice. `setup collect` is the intake here too;
+   it rejects files an earlier add left out, and `--retake` takes them again if the person asks.
 2. **Tag:** run the step 4 subagent, then `samples add --check` with its tags: outside setup a real
    add deletes the run when it finishes, so the person confirms first, and `--check` reports what
    the add would do (`added` as file names, `skipped`, `cuts`, `held`, `marks`, `label_hints`)

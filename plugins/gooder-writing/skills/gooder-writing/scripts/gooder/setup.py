@@ -380,7 +380,7 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
     base = run_dir(run)
     known = sample_hashes(profile)
     # A setup redo offers everything again; later adds skip what the person already left out.
-    left_out = {} if in_setup else load_left_out(profile)
+    left_out = {} if in_setup or args.retake else load_left_out(profile)
     prints = draft_prints(profile)
     seen: Dict[str, str] = {}
     staged: List[Dict[str, Any]] = []

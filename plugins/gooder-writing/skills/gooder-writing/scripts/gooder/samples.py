@@ -376,7 +376,7 @@ def add(profile: Path, args: argparse.Namespace) -> None:
             held.append(name)
         queue = f.get("queue")
         if staged_key:
-            left_out[staged_key] = name if meta is None else None
+            left_out[staged_key] = name if meta is None or reason else None
         if meta is None or reason or is_held:
             if reason:
                 skipped.append({"name": name, "reason": reason + ("; taken off the queue" if queue else "")})
