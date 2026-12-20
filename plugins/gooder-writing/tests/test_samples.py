@@ -239,7 +239,14 @@ class CutTest(SamplesTestCase):
         run = self.collect({"a.txt": text})["run"]
         data = self.assert_ok(self.add(run, [tags("a.txt")], check=True))
         first = [line.startswith("___") for line in cuts.split_lines(text)].index(True) + 1
-        self.assertEqual(data["marks"], [{"name": "a.txt", "lines": [first, first + 3, first + 4]}])
+        self.assertEqual(data["marks"], [{"name": "a.txt", "lines": [first, first + 2, first + 3, first + 4]}])
+
+    def test_nested_and_unspaced_quotes_are_flagged(self) -> None:
+        text = prose(40, 56) + "\n>> I can bring the tables.\n>I can bring chairs.\n"
+        run = self.collect({"a.txt": text})["run"]
+        last = len(cuts.split_lines(text))
+        self.assertEqual(self.assert_ok(self.add(run, [tags("a.txt")], check=True))["marks"],
+                         [{"name": "a.txt", "lines": [last - 1, last]}])
 
     def test_ordinary_lines_are_not_flagged(self) -> None:
         text = prose(40, 55) + "\nSent: the invoice, on Tuesday\nOn Monday this is what I wrote:\n>>> 2 + 2\n"
@@ -259,14 +266,16 @@ class CutTest(SamplesTestCase):
 
     def test_a_file_left_out_is_not_offered_again(self) -> None:
         self.assert_ok(self.state("setup", "finish"))
-        run = self.collect({"a.txt": prose(40, 51), "b.txt": prose(40, 52)})["run"]
-        self.assert_ok(self.add(run, [{"name": "a.txt", "drop": True}, tags("b.txt")]))
+        run = self.collect({"a.txt": prose(40, 51), "b.txt": prose(40, 52), "d.txt": prose(40, 54)})["run"]
+        self.assert_ok(self.add(run, [{"name": "a.txt", "drop": True}, tags("b.txt"), {"name": "d.txt", "drop": True}]))
         again = self.collect({"a.txt": prose(40, 51), "c.txt": prose(40, 53)})
         by_name = {f["name"]: f["status"] for f in again["files"]}
         self.assertEqual(by_name, {"a.txt": "rejected", "c.txt": "ok"})
         self.write("a.txt", prose(40, 51), base=self.folder)
-        retaken = self.assert_ok(self.state("setup", "collect", "--folder", str(self.folder), "--retake"))
-        self.assertEqual([f["status"] for f in retaken["files"] if f["name"] == "a.txt"], ["ok"])
+        self.write("d.txt", prose(40, 54), base=self.folder)
+        retaken = self.assert_ok(self.state("setup", "collect", "--folder", str(self.folder), "--retake", "a.txt"))
+        by_name = {f["name"]: f["status"] for f in retaken["files"]}
+        self.assertEqual((by_name["a.txt"], by_name["d.txt"]), ("ok", "rejected"))
 
     def test_setup_keeps_the_tags_for_a_resume(self) -> None:
         run = self.collect({"a.txt": prose(40, 54)})["run"]
