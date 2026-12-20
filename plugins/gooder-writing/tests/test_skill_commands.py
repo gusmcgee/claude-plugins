@@ -142,7 +142,7 @@ class SetupStatusTest(SkillCommandsTestCase):
         self.write("a.txt", "Some words the person wrote for this test.\n", base=self.root / "in")
         self.assert_ok(self.state("setup", "collect", "--folder", str(self.root / "in")))
         out = self.assert_ok(self.state("setup", "status"))
-        self.assertEqual((out["setup"]["format"], out["recollect"]), (2, False))
+        self.assertEqual((out["setup"]["format"], out["recollect"], out["setup"]["step"]), (2, False, 1))
 
     def test_status_names_the_intake_folder_and_staged_files(self) -> None:
         self.assertIsNone(self.assert_ok(self.state("setup", "status"))["intake"])

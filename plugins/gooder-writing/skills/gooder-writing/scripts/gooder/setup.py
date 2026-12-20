@@ -452,6 +452,8 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
         state = load_setup_state(profile)
         state["run"] = run
         state["format"] = SETUP_FORMAT
+        # The last run's samples are gone, so a resume must not skip past vetting and tagging this run.
+        state["step"] = min(state["step"], 1)
         store.write_json(profile, paths.SETUP_STATE, state)
     emit({"run": run, "files": report + over + rejected + unreadable})
 

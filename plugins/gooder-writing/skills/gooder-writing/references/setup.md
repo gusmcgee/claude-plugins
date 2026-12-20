@@ -120,7 +120,8 @@ said about sources and AI help, and the labels in use. Its task:
 > lake.", just the name line; null when there's neither); `codepoints`; `unsure` (null, or a few
 > words on why a tag is a guess, conflicts with what the person said, or a kept line may not be
 > theirs). Never quote or summarize the content. Before returning, run `state.py samples add --run
-> RUN --check --tags -` with your entries on stdin and fix every problem it names. Its `marks` lists
+> RUN --check --tags -` with your entries on stdin and fix every problem it names (a file in
+> `held` isn't one: the person decides those). Its `marks` lists
 > kept lines that look like someone else's text (quote markers, reply or forward separators, phone
 > footers): cut each, or keep it and say why in `unsure`.
 

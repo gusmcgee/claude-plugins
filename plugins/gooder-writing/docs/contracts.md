@@ -272,7 +272,8 @@ staged files are kept as collected: `setup init` and `setup collect` write it, a
 keeps whatever the file has. A state without it comes from a version before 0.2.0, which rewrote
 the staged files at step 2. `setup collect` sets `run` while setup is running, and first deletes the
 samples the previous run's `samples add` wrote (its manifest's `added`), so a collect redone during
-setup never stores the same writing twice.
+setup never stores the same writing twice; it also lowers `step` to 1 at most, so a resume vets and
+tags the new run.
 
 ### Intake runs and the tags file
 
