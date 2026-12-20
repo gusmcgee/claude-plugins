@@ -163,10 +163,11 @@ applied, so a resume repeats this message. The message:
 They correct everything in a single pass. Apply the corrections (a dropped file gets `{"name": ...,
 "drop": true}`; a held cut they agree to, or don't object to when they confirm the rest, gets
 `"confirm_cut": true`; a held file they'd rather leave out is dropped; a cut they reject comes out
-of `cut`; a line they say isn't theirs goes back to the tagging subagent to cut), rerun `samples
-add` if anything changed (a source they give or correct sets `converts` again by the tagger's rule),
-and checkpoint step 4. When the corrections came with step 5's answer and change a proposal, run
-`presets derive` again and confirm just the changed proposals before step 5's checkpoint.
+of `cut`; a line they say isn't theirs goes back to the tagging subagent to cut, and a dropped file
+they want kept goes back to it with what they said), rerun `samples add` if anything changed (a
+source they give or correct sets `converts` again by the tagger's rule), and checkpoint step 4. When
+the corrections came with step 5's answer and change a proposal, run `presets derive` again and
+confirm just the changed proposals before step 5's checkpoint.
 
 ### 5. Presets and character rules
 

@@ -166,7 +166,7 @@ def apply(text: str, cuts: List[Cut]) -> Applied:
     for reason in REASONS:
         gone = [line for n, line in enumerate(lines, start=1) if reason_of.get(n) == reason]
         if gone:
-            # Words only: the person is never told line counts (setup.md step 4), and one here gets repeated to them.
+            # Words only: step 4 never tells the person line counts (setup.md), and a count here would get repeated.
             removed[reason] = {"words": word_count("".join(gone))}
     words_after = word_count(kept)
     if cuts and words_after < MIN_KEPT_WORDS:
