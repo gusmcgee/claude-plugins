@@ -451,17 +451,22 @@ asks or hands over writing.
    reuses this step; a request written after setup sees only its D5 picks). Cleaning is a question
    of who wrote each line, which a reader answers and a pattern can't: a memo's own
    To/From/Date/Subject header looks like a quoted reply, and a two-word reply looks like nothing.
-   The subagent never rewrites or returns text; `state.py samples add` removes the whole cut lines
-   and nothing else, so a sample is its file minus those lines, byte for byte, leaving one of a
-   cut's blank lines where it sat between two paragraphs. It refuses cuts past
-   the cut floor (a file with nothing of the person's, like a forward with no note, is left out
+   The subagent never rewrites or returns text, and dry-runs the add on its own tags before
+   returning, so it fixes what the script refuses (a sign-off not copied as one stretch of the kept
+   text, bad ranges) and settles each kept line that carries a fixed marker of someone else's text
+   (a `>` quote line, a reply or forward separator, a phone footer) by cutting it or naming the
+   doubt. `state.py samples add` removes the whole cut lines and nothing else, so a sample is its
+   file minus those lines, byte for byte, leaving one of a cut's blank lines where it sat between
+   two paragraphs. It refuses cuts past the cut floor (a file with nothing of the person's, like a forward with no note, is left out
    instead) and holds any past the cut hold until the person agrees. The person sees only what they
    know better than the text (provenance, source, audience, genre, register) as a grouped summary
    ("14 emails to your manager, formal, from Gmail"), with only the samples the subagent is unsure
    of, or that conflict with what the person said, listed one by one, plus every cut in plain words
    ("cut quoted replies from 6 emails, a signature from 3") and the held ones proposed in groups
    ("9 emails are mostly the thread you replied to: I'll keep just your part"), and corrects it in a
-   single pass; the other tags are computed or inferred silently.
+   single pass; the other tags are computed or inferred silently. When nothing in that message needs
+   an answer (no held cut, flag, doubt about who wrote a line, label question, or doubt that changes
+   a preset, sign-off or character rule), setup doesn't stop there: the message opens step 5's.
 5. **Derive presets** and have the person confirm them, with each preset's name and sign-off, and
    each kind of writing that joined a bigger preset for having too few samples, with what it takes
    from it, so they can move it.
@@ -481,8 +486,9 @@ asks or hands over writing.
     request's own questions doesn't).
 
 After collecting, setup stops for the person at most twice (the step 12 offer doesn't wait): after
-step 4 (what was cut, any held cuts, any high-signal flags and the tag summary, in one message) and
-at step 5 (presets, names and sign-offs, and the proposed character rules together).
+step 4 when something there needs an answer (what was cut, any held cuts, any high-signal flags and
+the tag summary, in one message) and at step 5 (presets, names and sign-offs, and the proposed
+character rules together, after step 4's message when step 4 didn't stop).
 
 If the self-test fails or is inconclusive at step 6, setup continues without negative controls and
 step 8 compares against the model's own sense of its defaults. A judged request whose lineup needs a

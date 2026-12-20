@@ -9,8 +9,8 @@ after a new negative control, The allow-rule offer.
 
 ## What the person sees
 
-Setup stops for the person at most twice after collecting: once after tagging (what was cut as not
-theirs, any flagged samples and the tag summary, in one message) and once for presets (names,
+Setup stops for the person at most twice after collecting: after tagging, only when something there
+needs an answer (step 4), and once for presets (names,
 sign-offs and the proposed character rules, in one message). Everything else runs without a stop.
 Talk about kinds of writing, sign-offs and characters, never about steps, presets as a file,
 self-tests or tags as fields.
@@ -53,11 +53,12 @@ for, if it isn't obvious.
 Samples must be their exact characters, so never retype or paste writing into a sample yourself. If
 they paste writing into the chat, ask them to save it as a file in the folder instead.
 
-When they give a folder, run `state.py setup collect --folder DIR`. Keep `run` and each file's
-`name`, `status`, `reason` and `path`. Only `ok` files go on. Name the others in plain words with
-their reason (unreadable, a duplicate, matches a draft you wrote, or past the limit of 100 files or
-30,000 words, where the most recent were used). If no file is `ok`, say why and stop: write any
-request in hand as SKILL.md says for a declined setup.
+When they give a folder, run `state.py setup collect --folder DIR` (a relative folder is relative to
+the person's working directory). Keep `run` and each file's `name`, `status`, `reason` and `path`.
+Only `ok` files go on. Name the others in plain words with their reason (unreadable, a duplicate,
+matches a draft you wrote, or past the limit of 100 files or 30,000 words, where the most recent
+were used). If no file is `ok`, say why and stop: write any request in hand as SKILL.md says for a
+declined setup.
 
 Run `state.py setup checkpoint --step 1 --data -` with their answers on stdin as
 `{"answers": {"folder": DIR, "sources": "<where it came from, per folder>", "ai_help": "<what they
@@ -112,26 +113,35 @@ said about sources and AI help, and the labels in use. Its task:
 > matters, `junior` someone they manage or teach); `genre` (reuse a label in use when it fits;
 > otherwise a short lowercase one like `email`, `message`, `post`, `essay`, `report`, `application`,
 > `notes`, `speech`, `docs`); `why` (one line on what the sample shows about how they write, never
-> what it's about, like "how they open a cold email"); `signoff` (the closing and name exactly as
-> the text has them, or null); `codepoints`; `unsure` (null, or a few words on why a tag is a guess
-> or conflicts with what the person said). Never quote or summarize the content.
+> what it's about, like "how they open a cold email"); `signoff` (the closing through the name as one
+> unbroken stretch copied from the text, blank lines included, and nothing else; when the closing
+> shares its line with a sentence of the piece, like "Thanks, all. The shed looks great.", just the
+> name line; null when there's neither); `codepoints`; `unsure` (null, or a few words on why a tag
+> is a guess, conflicts with what the person said, or a kept line may not be theirs). Never quote or
+> summarize the content. Before returning, run `state.py samples add --run RUN --check --tags -` with
+> your entries on stdin and fix every problem it names. Its `marks` lists kept lines that look like
+> someone else's text (quote markers, reply or forward separators, phone footers): cut each, or keep
+> it and say why in `unsure`.
 
-Run `state.py samples add --run RUN --tags -` with the tags on stdin: a list of entries with `name`,
-`provenance`, `source`, `converts`, `register`, `audience`, `genre`, `why`, `signoff`, `cut` when it
-isn't empty, and `date` only to override the file's (a file the tagger dropped gets `{"name": ...,
-"drop": true}`). The script takes the cut lines out; nothing else may change a sample's text. During
-setup a rerun replaces this run's samples, so add now and rerun with corrections. Read `added`,
-`dropped`, `skipped` (with `reason`), `cuts` (per file, the lines and words removed by reason),
-`held` and `label_hints`. A `held` file's cuts would take out most of its words, so it isn't added
-until the person agrees. On `invalid-file`, fix the entries the message names (a cut that leaves too
-little becomes `drop: true`) and rerun.
+Run `state.py samples add --run RUN --tags -` with the tagger's entries on stdin as it returned them
+(add `date` only to override the file's; a dropped file is `{"name": ..., "drop": true}`). The
+script takes the cut lines out; nothing else may change a sample's text. During setup a rerun
+replaces this run's samples, so add now and rerun with corrections. Read `added`, `dropped`,
+`skipped` (with `reason`), `cuts` (per file, the lines and words removed by reason, and `held`),
+`held`, `marks` and `label_hints`. A `held` file's cuts would take out most of its words, so it
+isn't added until the person agrees. On `invalid-file`, the tagger's check missed something: send
+the message to the tagging subagent to fix, since you can't see the text, and rerun.
 
-Then stop for the person, in one message:
+The step 4 message needs an answer when there is a `held` file, a high-signal flag, an `unsure` about
+who wrote a line (every file in `marks` has one), an `unsure` that changes which preset a file joins,
+a sign-off or a character rule, a `label_hints` entry, or sources or AI help the person hasn't
+given; then stop for the person with it. Otherwise don't stop: it opens step 5's message instead,
+corrections to it are taken there, and step 4 is checkpointed just before step 5. The message:
 
-- every cut in `cuts`, in total and in plain words, never with line numbers or line counts ("cut
-  quoted replies from 6 emails, a signature from 3, the assignment questions from 1"), and the
-  files in `dropped` that the tagger found nothing of theirs in ("left out 2 forwards with no note
-  of yours");
+- every cut in `cuts` that isn't `held`, in total and in plain words, never with line numbers or
+  line counts ("cut quoted replies from 6 emails, a signature from 3, the assignment questions from
+  1"), and the files in `dropped` that the tagger found nothing of theirs in ("left out 2 forwards
+  with no note of yours");
 - the `held` files, proposing their cuts: group them by what the cut takes out, in one line each
   ("9 emails are mostly the thread you replied to: I'll keep just your part of each unless you say
   otherwise"), and name a file on its own only when its cut is `prompt`, `template` or `other`, or
@@ -141,16 +151,18 @@ Then stop for the person, in one message:
   it ("a paragraph in garden-notes.txt is addressed to an AI"), and whether to keep the file;
 - a grouped summary of what only they know better than the text, like "14 emails to your manager,
   formal, from Gmail; 6 texts to friends, casual, from iMessage, no AI help";
-- one by one, only the `unsure` files whose answer would change which preset a file joins, a
-  sign-off or a character rule (keep your best guess for the rest without asking), and any
-  `skipped` with the reason;
+- one by one, only the `unsure` files about who wrote a line or whose answer would change which
+  preset a file joins, a sign-off or a character rule (keep your best guess for the rest without
+  asking), and any `skipped` with the reason;
 - `label_hints` as likely duplicates ("work email" looks like "email": same kind of writing?).
 
 They correct everything in a single pass. Apply the corrections (a dropped file gets `{"name": ...,
 "drop": true}`; a held cut they agree to, or don't object to when they confirm the rest, gets
 `"confirm_cut": true`; a held file they'd rather leave out is dropped; a cut they reject comes out
-of `cut`), rerun `samples add` if anything changed (a source they give or correct sets
-`converts` again by the tagger's rule), and checkpoint step 4.
+of `cut`; a line they say isn't theirs goes back to the tagging subagent to cut), rerun `samples add`
+if anything changed (a source they give or correct sets `converts` again by the tagger's rule), and
+checkpoint step 4. When the corrections came with step 5's answer, run `presets derive` again and
+show only the proposals that changed before step 5's checkpoint.
 
 ### 5. Presets and character rules
 
@@ -253,22 +265,19 @@ request in hand right away from the new profile; don't wait for an answer to the
 
 `detect` reports `resume` with `resume_step`, the last step finished. Continue at the next step.
 `state.py setup status` prints what earlier steps recorded: `setup.run` (the intake run),
-`setup.data.answers` (step 1) and `setup.data.charset` (step 5).
+`setup.data.answers` (step 1), `setup.data.charset` (step 5) and `intake`, the run's `folder` and
+staged `files` (`name`, `path`).
 
 - If `setup status` gives `recollect: true`, setup began on an older version that rewrote the
   staged files by pattern (only `resume_step` 2, 3 or 4). Redo from a new `setup collect` on
-  `setup.data.answers.folder` (ask for the folder only if it's gone), taking the rest of the answers
-  from `setup.data.answers`, and go on with steps 3 and 4 as usual. A collect during setup removes
-  the samples the last run added, so nothing is stored twice. Tell the person only that you're
-  reading their folder again.
-- Otherwise, steps 3 and 4 need the staged paths `setup collect` printed. If `state.py samples list`
-  already lists samples (step 4's add ran before its corrections were checkpointed), don't collect
-  again: rerun step 4 on `setup.run` from `setup status` (`samples print --run` and `samples add
-  --run` still work on it), leaving out the subagent's `charset_guard.py` runs, since step 5's
-  resume rule below covers the character counts. Otherwise, if the conversation no longer has the
-  paths, ask for the folder again and redo from a new `setup collect` (step 3 then repeats on the
-  new run). Take what they said about sources and AI help from `setup.data.answers` instead of
-  asking again.
+  `intake.folder` (ask for the folder only if it's gone), taking the answers from
+  `setup.data.answers`, and go on with steps 3 and 4 as usual. A collect during setup removes the
+  samples the last run added, so nothing is stored twice. Tell the person only that you're reading
+  their folder again.
+- Otherwise steps 3 and 4 run on `intake.files`, with sources and AI help from
+  `setup.data.answers`. If `state.py samples list` already lists samples (step 4's add ran before
+  it was checkpointed), rerun only step 4, leaving out the subagent's `charset_guard.py` runs, since
+  step 5's resume rule below covers the character counts.
 - Steps 5 onward work from the samples already added. Resuming at step 5 without the subagent's
   `codepoints`, run `charset_guard.py --each <path> ...` once over the originals (ids from `state.py
   samples list`, each `path` from `state.py samples info ID`) and propose the rules from those.
@@ -281,11 +290,10 @@ The person can add writing at any time.
    come first in the run (names start `queue/`), outside the intake limits; their AI help, source
    and `converts` are already known. When the person gave only a folder, don't stop to ask about
    sources and AI help first: tell the tagging subagent they haven't said yet, and ask about them
-   in the tag confirmation, so they stop once, not twice. A relative folder is relative to the
-   person's working directory. `setup collect` is the intake here too.
+   in the tag confirmation, so they stop once, not twice. `setup collect` is the intake here too.
 2. **Tag:** run the step 4 subagent, then `samples add --check` with its tags: outside setup a real
    add deletes the run when it finishes, so the person confirms first, and `--check` reports what
-   the add would do (`added` as file names, `skipped`, `cuts`, `held`, `label_hints`) without
+   the add would do (`added` as file names, `skipped`, `cuts`, `held`, `marks`, `label_hints`) without
    writing anything. Build the step 4 message from that, the scanner's flags, the tagger's `unsure`
    notes and the files `setup collect` didn't take (a file matching one of your saved drafts is
    never a sample). Leave out what needs no answer (nothing cut, nothing skipped), and put a doubt
