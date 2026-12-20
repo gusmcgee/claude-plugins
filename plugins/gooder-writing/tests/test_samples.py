@@ -271,11 +271,11 @@ class CutTest(SamplesTestCase):
         again = self.collect({"a.txt": prose(40, 51), "c.txt": prose(40, 53)})
         by_name = {f["name"]: f["status"] for f in again["files"]}
         self.assertEqual(by_name, {"a.txt": "rejected", "c.txt": "ok"})
-        self.write("a.txt", prose(40, 51), base=self.folder)
+        self.write("old/a.txt", prose(40, 51), base=self.folder)
         self.write("d.txt", prose(40, 54), base=self.folder)
-        retaken = self.assert_ok(self.state("setup", "collect", "--folder", str(self.folder), "--retake", "a.txt"))
+        retaken = self.assert_ok(self.state("setup", "collect", "--folder", str(self.folder), "--retake", "old/a.txt"))
         by_name = {f["name"]: f["status"] for f in retaken["files"]}
-        self.assertEqual((by_name["a.txt"], by_name["d.txt"]), ("ok", "rejected"))
+        self.assertEqual((by_name["old/a.txt"], by_name["d.txt"]), ("ok", "rejected"))
 
     def test_setup_keeps_the_tags_for_a_resume(self) -> None:
         run = self.collect({"a.txt": prose(40, 54)})["run"]

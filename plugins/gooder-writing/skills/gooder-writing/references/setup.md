@@ -274,7 +274,7 @@ staged `files` (`name`, `path`) and the `tags` its last `samples add` was given.
 
 - If `setup status` gives `recollect: true`, setup began on an older version that rewrote the
   staged files by pattern (only `resume_step` 2, 3 or 4). Redo from a new `setup collect` on
-  `intake.folder` (ask for the folder only if it's gone), taking the answers from
+  `setup.data.answers.folder` (ask for the folder only if it's gone), taking the answers from
   `setup.data.answers`, and go on with steps 3 and 4 as usual. A collect during setup removes the
   samples the last run added, so nothing is stored twice. Tell the person only that you're reading
   their folder again.

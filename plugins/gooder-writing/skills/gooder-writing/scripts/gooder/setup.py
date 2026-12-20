@@ -380,7 +380,7 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
     base = run_dir(run)
     known = sample_hashes(profile)
     # A setup redo offers everything again; later adds skip what the person already left out.
-    left_out = {} if in_setup else {k: v for k, v in load_left_out(profile).items() if v not in args.retake}
+    left_out = {} if in_setup else load_left_out(profile)
     prints = draft_prints(profile)
     seen: Dict[str, str] = {}
     staged: List[Dict[str, Any]] = []
@@ -425,7 +425,7 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
         why: Optional[str] = None
         if key in known:
             why = f"same text as sample {known[key]}"
-        elif key in left_out:
+        elif key in left_out and name not in args.retake:
             why = "left out when samples were added before"
         elif key in seen:
             why = f"same text as {seen[key]}"
