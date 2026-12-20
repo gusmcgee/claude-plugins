@@ -52,8 +52,7 @@ class ApplyTest(unittest.TestCase):
         out = cuts.apply(REPLY, parsed([cut(8, 12), cut(5, 7, "signature")]))
         lines = REPLY.split("\n")
         self.assertEqual(out.text, "\n".join(lines[:4]) + "\n")
-        self.assertEqual(out.removed, {"quoted": {"lines": 5, "words": 17},
-                                       "signature": {"lines": 3, "words": 6}})
+        self.assertEqual(out.removed, {"quoted": {"words": 17}, "signature": {"words": 6}})
         self.assertEqual(out.words_before, out.words_after + 17 + 6)
 
     def test_keeps_odd_characters_and_spacing(self) -> None:
@@ -74,8 +73,7 @@ class ApplyTest(unittest.TestCase):
         text = "".join(f"word{i} more words here\n" for i in range(1, 13))
         out = cuts.apply(text, parsed([cut(1, 1, "prompt"), cut(2, 3, "template"), cut(12, 12, "other"),
                                        cut(10, 11, "forwarded")], text))
-        self.assertEqual({r: v["lines"] for r, v in out.removed.items()},
-                         {"forwarded": 2, "prompt": 1, "template": 2, "other": 1})
+        self.assertEqual(set(out.removed), {"forwarded", "prompt", "template", "other"})
         self.assertEqual(out.removed["template"]["words"], 8)
 
     def test_refuses_to_leave_a_file_empty_or_nearly_empty(self) -> None:
@@ -95,7 +93,7 @@ class ParagraphBreakTest(unittest.TestCase):
     def test_an_interior_cut_leaves_one_blank_line(self) -> None:
         out = cuts.apply(self.TEXT, parsed([cut(2, 4, "prompt")], self.TEXT))
         self.assertEqual(out.text, "First answer here.\n\nSecond answer here.\n")
-        self.assertEqual(out.removed, {"prompt": {"lines": 2, "words": 2}})
+        self.assertEqual(out.removed, {"prompt": {"words": 2}})
 
     def test_cuts_at_the_ends_take_their_blank_lines(self) -> None:
         text = "Question one?\n\nAnswer text goes here.\n\nFrom: Lee\n"

@@ -197,7 +197,7 @@ class CutTest(SamplesTestCase):
         self.assertEqual(data["cuts"], [{
             "name": "a.txt", "words_before": before, "words_after": after, "share": round(1 - after / before, 2),
             "held": False,
-            "removed": {"quoted": {"lines": self.last - self.first_cut + 1, "words": word_count(quoted)}}}])
+            "removed": {"quoted": {"words": word_count(quoted)}}}])
         staged = Path(next(f["path"] for f in run["files"] if f["name"] == "a.txt"))
         self.assertEqual(staged.read_text(encoding="utf-8"), self.text)
 

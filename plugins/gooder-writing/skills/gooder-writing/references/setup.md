@@ -129,7 +129,7 @@ Run `state.py samples add --run RUN --tags -` with the tagger's entries on stdin
 as YAML (add `date` only to override the file's; a dropped file is `{"name": ..., "drop": true}`).
 The script takes the cut lines out; nothing else may change a sample's text. During setup a rerun
 replaces this run's samples, so add now and rerun with corrections. Read `added`, `dropped`,
-`skipped` (with `reason`), `cuts` (per file, the lines and words removed by reason, and `held`),
+`skipped` (with `reason`), `cuts` (per file, the words removed by reason, and `held`),
 `held`, `marks` (the tagger has settled each; it needs nothing from you) and `label_hints`. A `held`
 file's cuts would take out more than 40% of its words, so it isn't added until the person agrees. On
 `invalid-file`, the tagger's check missed something: send the message to the tagging subagent to
