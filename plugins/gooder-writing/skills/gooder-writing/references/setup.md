@@ -296,7 +296,8 @@ The person can add writing at any time.
    sources and AI help first: tell the tagging subagent they haven't said yet, and ask about them
    in the tag confirmation, so they stop once, not twice. `setup collect` is the intake here too;
    it rejects files an earlier add left out. A file they ask back goes in a new `setup collect
-   --retake <name>` after this add finishes, so only it is tagged.
+   --retake <name>`, tagged and added right after this add's `samples add`, so only it is tagged
+   and steps 3 onward run once for both.
 2. **Tag:** run the step 4 subagent, then `samples add --check` with its tags: outside setup a real
    add deletes the run when it finishes, so the person confirms first, and `--check` reports what
    the add would do (`added` as file names, `skipped`, `cuts`, `held`, `marks`, `label_hints`)

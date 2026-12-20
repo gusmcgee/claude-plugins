@@ -376,6 +376,9 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
     in_setup = (profile / paths.SETUP_STATE).exists()
     if in_setup:
         _drop_previous_run(profile)
+    else:
+        # An abandoned add's staged copies hold other people's quoted text; nothing reads them again.
+        store.remove(profile, paths.INTAKE)
     run = new_run_id()
     base = run_dir(run)
     known = sample_hashes(profile)
