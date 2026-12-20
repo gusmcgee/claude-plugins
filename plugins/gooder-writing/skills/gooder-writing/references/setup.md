@@ -272,12 +272,12 @@ request in hand right away from the new profile; don't wait for an answer to the
 `setup.data.answers` (step 1), `setup.data.charset` (step 5) and `intake`, the run's `folder`,
 staged `files` (`name`, `path`) and the `tags` its last `samples add` was given.
 
-- If `setup status` gives `recollect: true`, setup began on an older version that rewrote the
-  staged files by pattern (only `resume_step` 2, 3 or 4). Redo from a new `setup collect` on
-  `setup.data.answers.folder` (ask for the folder only if it's gone), taking the answers from
-  `setup.data.answers`, and go on with steps 3 and 4 as usual. A collect during setup removes the
-  samples the last run added, so nothing is stored twice. Tell the person only that you're reading
-  their folder again.
+- If `setup status` gives `recollect: true`, setup began on an older version that rewrote the staged
+  files by pattern (only `resume_step` 2, 3 or 4). Redo from a new `setup collect` on
+  `intake.folder`, else `setup.data.answers.folder` (ask for the folder only if it's gone), taking
+  the answers from `setup.data.answers`, and go on with steps 3 and 4 as usual. A collect during
+  setup removes the samples the last run added, so nothing is stored twice. Tell the person only
+  that you're reading their folder again.
 - Otherwise steps 3 and 4 run on `intake.files`, with sources and AI help from
   `setup.data.answers`. When `intake.tags` is set (step 4's add ran but wasn't checkpointed), rerun
   step 3's scan, then rebuild step 4's message from those tags (their `unsure` notes included) and
@@ -295,9 +295,11 @@ The person can add writing at any time.
    and `converts` are already known. When the person gave only a folder, don't stop to ask about
    sources and AI help first: tell the tagging subagent they haven't said yet, and ask about them
    in the tag confirmation, so they stop once, not twice. `setup collect` is the intake here too;
-   it rejects files an earlier add left out. A file they ask back goes in a new `setup collect
-   --retake <name>`, tagged and added right after this add's `samples add`, so only it is tagged
-   and steps 3 onward run once for both.
+   it rejects files an earlier add left out. For one they ask back, after this add's `samples add`
+   run `setup collect` on the same folder with `--retake <name as collect showed it>`, which stages
+   only that file; tag it and add it without another check, since asking for it agrees to a held cut
+   (`confirm_cut: true`), and say in the closing message what was cut from it or that nothing in it
+   was theirs. Steps 3 onward then run once for both.
 2. **Tag:** run the step 4 subagent, then `samples add --check` with its tags: outside setup a real
    add deletes the run when it finishes, so the person confirms first, and `--check` reports what
    the add would do (`added` as file names, `skipped`, `cuts`, `held`, `marks`, `label_hints`)

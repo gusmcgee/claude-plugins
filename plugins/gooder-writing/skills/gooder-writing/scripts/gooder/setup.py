@@ -376,9 +376,6 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
     in_setup = (profile / paths.SETUP_STATE).exists()
     if in_setup:
         _drop_previous_run(profile)
-    else:
-        # An abandoned add's staged copies hold other people's quoted text; nothing reads them again.
-        store.remove(profile, paths.INTAKE)
     run = new_run_id()
     base = run_dir(run)
     known = sample_hashes(profile)
@@ -401,7 +398,7 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
 
     # Kept refine originals come first and sit outside the intake caps (DESIGN.md "Keeping refine
     # originals"); the queue is capped at a few items anyway.
-    for meta, body in _queue_items(profile):
+    for meta, body in [] if args.retake else _queue_items(profile):
         qid = str(meta["id"])
         kept = str(meta.get("kept_at") or "")
         stage(f"queue/{qid}", body, kept[:10] or None,
@@ -411,12 +408,17 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
     candidates: List[Tuple[float, str, str, Optional[str], Optional[str]]] = []
     unreadable: List[Dict[str, Any]] = []
     for name, path in _walk(folder):
+        if args.retake and name not in args.retake:
+            continue
         text, date, sender, reason = read_writing(path)
         if text is None:
             unreadable.append({"name": name, "words": None, "status": "unreadable", "reason": reason, "path": None})
         else:
             candidates.append((_sort_time(path, date), name, text, date, sender))
     candidates.sort(key=lambda c: (-c[0], c[1]))
+    missing = set(args.retake) - {c[1] for c in candidates} - {u["name"] for u in unreadable}
+    if missing:
+        raise GWError("not-found", f"no file named {', '.join(sorted(missing))} in {folder}")
 
     files_used = 0
     words_used = 0
@@ -428,7 +430,7 @@ def collect(profile: Path, args: argparse.Namespace) -> None:
         why: Optional[str] = None
         if key in known:
             why = f"same text as sample {known[key]}"
-        elif key in left_out and name not in args.retake:
+        elif key in left_out and not args.retake:
             why = "left out when samples were added before"
         elif key in seen:
             why = f"same text as {seen[key]}"

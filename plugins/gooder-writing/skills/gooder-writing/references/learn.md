@@ -128,5 +128,5 @@ comes from their samples and the rules they've told it.
   path, with the acknowledgment among the notes after the draft. The revision starts from `out`,
   their text minus only the lines that weren't theirs, so a quoted thread is never revised as theirs
   (pipeline.md, "Revisions"); for an in-place edit, the working copy made above; for a named project
-  file, the file itself. Their text is their
-  own writing, so the refine rules apply to it and nothing changes beyond what the request asks.
+  file, the file itself. Their text is their own writing, so the refine rules apply to it and
+  nothing changes beyond what the request asks.

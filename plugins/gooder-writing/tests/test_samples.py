@@ -264,13 +264,6 @@ class CutTest(SamplesTestCase):
         self.assertEqual((data["held"], data["added"]), ([], []))
         self.assertIn("same text as sample s-01", data["skipped"][0]["reason"])
 
-    def test_a_collect_after_setup_clears_earlier_runs(self) -> None:
-        self.assert_ok(self.state("setup", "finish"))
-        first = self.collect({"a.txt": prose(40, 57)})["run"]
-        second = self.collect({"a.txt": prose(40, 57)})["run"]
-        self.assertEqual([p.name for p in (self.profile / ".intake").iterdir()], [second])
-        self.assertNotEqual(first, second)
-
     def test_a_file_left_out_is_not_offered_again(self) -> None:
         self.assert_ok(self.state("setup", "finish"))
         run = self.collect({"a.txt": prose(40, 51), "b.txt": prose(40, 52), "d.txt": prose(40, 54)})["run"]
@@ -281,8 +274,9 @@ class CutTest(SamplesTestCase):
         self.write("old/a.txt", prose(40, 51), base=self.folder)
         self.write("d.txt", prose(40, 54), base=self.folder)
         retaken = self.assert_ok(self.state("setup", "collect", "--folder", str(self.folder), "--retake", "old/a.txt"))
-        by_name = {f["name"]: f["status"] for f in retaken["files"]}
-        self.assertEqual((by_name["old/a.txt"], by_name["d.txt"]), ("ok", "rejected"))
+        self.assertEqual([(f["name"], f["status"]) for f in retaken["files"]], [("old/a.txt", "ok")])
+        typo = self.state("setup", "collect", "--folder", str(self.folder), "--retake", "old/b.txt")
+        self.assertEqual(typo.json["error"]["code"], "not-found")
 
     def test_setup_keeps_the_tags_for_a_resume(self) -> None:
         run = self.collect({"a.txt": prose(40, 54)})["run"]
