@@ -16,6 +16,9 @@ HOLD_SHARE = 0.4
 MIN_KEPT_WORDS = 3
 CUT_KEYS = frozenset({"from", "to", "reason"})
 _ARG = re.compile(r"^(\d+)(?:-(\d+))?:([a-z]+)$")
+# Lines no one types as their own writing: quote prefixes, mail clients' reply and forward
+# separators, the signature delimiter and phone footers. Reported for the tagger to resolve, never cut.
+_MARKER = re.compile(r"^(>|-{2,} ?Original Message ?-{2,}|-- $|Sent from my |On .+ wrote:$)", re.IGNORECASE)
 
 
 class Cut(NamedTuple):
@@ -29,6 +32,7 @@ class Applied(NamedTuple):
     removed: Dict[str, Dict[str, int]]
     words_before: int
     words_after: int
+    marks: List[int]
 
     @property
     def share(self) -> float:
@@ -164,4 +168,11 @@ def apply(text: str, cuts: List[Cut]) -> Applied:
     words_after = word_count(kept)
     if cuts and words_after < MIN_KEPT_WORDS:
         raise CutError(f"the cuts would leave {words_after} words; leave the file out instead")
-    return Applied(kept, removed, word_count(text), words_after)
+    return Applied(kept, removed, word_count(text), words_after, marks(text, cuts))
+
+
+def marks(text: str, cuts: List[Cut]) -> List[int]:
+    """Numbers of the kept lines that carry a marker of someone else's text."""
+    cut_lines = {n for c in cuts for n in range(c.start, c.end + 1)}
+    return [n for n, line in enumerate(split_lines(text), start=1)
+            if n not in cut_lines and _MARKER.match(line.rstrip("\n"))]

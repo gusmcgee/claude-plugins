@@ -101,6 +101,7 @@ parses and writes this subset and rejects anything else.
 | `why` | string | one line |
 | `refine_only` | bool | optional; `true` keeps it out of human controls (a kept refine original) |
 | `signoff` | string | optional; the closing and name exactly as the body has them (line breaks as `\n`), from the tag pass |
+| `staged_hash` | string | hash of the staged file before its cuts (`text_hash` of its stripped text), so the same file isn't collected or added again |
 
 **Queue item** (`queue/<id>.md`): `id`, `piece`, `kept_at`, `provenance` (always `original`),
 `source`, `converts`, `genre`, `register`. Body = the stored refine input.
@@ -282,13 +283,14 @@ memo's header and a sent-mail export's header stay for the tagger), decoded stri
 or Latin-1 declared charset tries UTF-8, then cp1252; any other tries it, then UTF-8; else the file
 is unreadable) and unflowed when `format=flowed`. Kept refine originals in
 `queue/` are staged first, named `queue/<id>`, outside the intake caps. A file is `rejected` when its
-text equals a sample's or an earlier file's, or matches a stored draft by the learn match threshold
+text equals a sample's (its body or its `staged_hash`) or an earlier file's, or matches a stored draft by the learn match threshold
 without matching a refine input better. `setup finish` deletes `.intake/`.
 
 `samples add --tags FILE` takes a list with one object per staged file: `{"name", "drop":
 true}` to leave it out, else `name`, `date` (optional; defaults to an email's Date), `provenance`,
-`source`, `converts`, `register`, `audience`, `genre`, `why` and optional `signoff` (must appear in
-the text after its cuts), and optional `cut` and `confirm_cut`. `id` and `length` are computed. A queue item's `provenance`, `source` and `converts` come
+`source`, `converts`, `register`, `audience`, `genre`, `why` and optional `signoff` (one unbroken
+stretch of the text after its cuts), and optional `cut` and `confirm_cut`. The tagger's `unsure` and
+`codepoints` are accepted and ignored. `id`, `length` and `staged_hash` are computed. A queue item's `provenance`, `source` and `converts` come
 from the queue file, and its `genre` and `register` unless the entry gives them. Problems with any
 entry fail the whole add, listing all of them. During setup, adding a run again replaces the samples the
 run added before, so corrections from the tag pass re-run the same command; outside setup, add
@@ -304,9 +306,9 @@ cuts afresh. Where a run of cut lines starts and ends with a blank line between 
 lines, its first line stays, so the paragraphs on either side keep one original blank line between
 them. A cut set that would leave fewer than 3 words is a problem with the entry (drop the file
 instead). Cuts that take out more than 40% of a file's words are held: the file isn't added and is
-listed in `held` until a rerun gives `confirm_cut: true` for it. During setup the rest of the run is
-added as usual; outside setup an add with any held file is `refused` and writes nothing, so run it
-with `--check` first. `--check` validates and reports exactly as the add would, writing and deleting
+listed in `held` (and in `cuts` with `held: true`) until a rerun gives `confirm_cut: true` for it.
+During setup the rest of the run is added as usual; outside setup an add with any held file is
+`refused` and writes nothing, so run it with `--check` first. `--check` validates and reports exactly as the add would, writing and deleting
 nothing, with `added` listing file names instead of ids.
 
 ## state.py
@@ -320,10 +322,10 @@ nothing, with `added` listing file names instead of ids.
 | `setup init` | | `{"profile": path}` (step 0; refuses a non-empty folder with `refused`; `charset.json` is left to step 10) |
 | `setup checkpoint` | `--step N [--data FILE]` | `{"step": N}`, writes `.setup-state` and commits; N is 0-11 |
 | `setup finish` | | `{}`; deletes `.setup-state` and `.intake/`, and commits |
-| `setup status` | | `{"setup": {"step", "run", "data", "format"?}, "recollect": bool}`, what `.setup-state` holds, or `{"setup": null, "recollect": false}` when setup isn't running; `recollect` is true when `format` is missing and `step` is 2, 3 or 4 (an older setup whose staged files were rewritten) |
-| `setup collect` | `--folder DIR [--max-files 100 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake"\|"rejected", "reason", "path"}]}`; `path` is the staged text for `ok` files, else null |
+| `setup status` | | `{"setup": {"step", "run", "data", "format"?}, "recollect": bool, "intake": {"folder", "files": [{"name", "path"}]} \| null}`, what `.setup-state` holds, or `{"setup": null, "recollect": false, "intake": null}` when setup isn't running; `intake` is the run's absolute folder and staged files, null without a run; `recollect` is true when `format` is missing and `step` is 2, 3 or 4 (an older setup whose staged files were rewritten) |
+| `setup collect` | `--folder DIR [--max-files 100 --max-words 30000]` | `{"run": id, "files": [{"name", "words", "status": "ok"\|"unreadable"\|"over-intake"\|"rejected", "reason", "path"}]}`; a relative DIR is taken from the working directory; `path` is the staged text for `ok` files, else null |
 | `samples print` | `--run ID \| --ids a,b [--page N] [--numbered]` | *text*: samples in data blocks framed as `pick` frames them (`=== SAMPLE <id or "name"> [<code>] BEGIN: ... ===` to `=== SAMPLE <id or "name"> [<code>] END ===`, a fresh random code per call, a sample too long for one page split into parts), paged under 25,000 characters, last line `[page N of M]`; `--run` describes each block as a staged file that may hold text the person didn't write; `--numbered` (for the tagger) starts each line with its number and `\| `, and the word count in the frame still counts the text alone |
-| `samples add` | `--run ID --tags FILE [--check]` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "cuts": [{"name", "removed": {reason: {"lines", "words"}}, "words_before", "words_after"}], "held": [{"name", "removed", "words_before", "words_after", "share"}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after the cuts; `cuts` lists the files whose cuts were applied, `held` those whose cuts wait for `confirm_cut`; label hints are likely-duplicate genre labels |
+| `samples add` | `--run ID --tags FILE [--check]` | `{"added": [ids], "dropped": [names], "skipped": [{"name", "reason"}], "cuts": [{"name", "removed": {reason: {"lines", "words"}}, "words_before", "words_after", "share", "held"}], "held": [names], "marks": [{"name", "lines": [n]}], "label_hints": [{"label", "like": [labels]}]}`; skipped are duplicates and drafts found after the cuts; `cuts` lists every kept file with cuts, `share` the part of its words they take out, `held` true when they wait for `confirm_cut`; the top-level `held` names those files; `marks` gives, per kept file, the staged line numbers of kept lines that carry a marker of someone else's text (a line starting `>`, `-----Original Message-----`, a `-- ` line, `Sent from my `, `On ... wrote:`), flags only; label hints are likely-duplicate genre labels |
 | `samples labels` | | `{"genres": [labels]}` from samples, index, voice qualifiers |
 | `samples info ID` | | `{"id", "tags": {...}, "why", "path"}` |
 | `samples list` | | `{"samples": [{"id", ...front matter, "refine_only": bool, "words": n}]}` by id, no bodies |

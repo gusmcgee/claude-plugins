@@ -150,10 +150,24 @@ def status(profile: Path, args: argparse.Namespace) -> None:
     if not profile.is_dir():
         raise GWError("no-profile", f"no profile at {profile}")
     if not (profile / paths.SETUP_STATE).exists():
-        emit({"setup": None, "recollect": False})
+        emit({"setup": None, "recollect": False, "intake": None})
         return
     state = load_setup_state(profile)
-    emit({"setup": state, "recollect": "format" not in state and state["step"] in STALE_STEPS})
+    emit({"setup": state, "recollect": "format" not in state and state["step"] in STALE_STEPS,
+          "intake": _intake(profile, state["run"])})
+
+
+def _intake(profile: Path, run: Optional[str]) -> Optional[Dict[str, Any]]:
+    """The folder and staged files of setup's intake run, so a resume needn't ask for the folder again."""
+    if not run:
+        return None
+    try:
+        manifest = load_manifest(profile, run)
+    except GWError:
+        return None
+    base = profile / run_dir(run)
+    return {"folder": manifest.get("folder"),
+            "files": [{"name": f["name"], "path": str(base / f["file"])} for f in manifest["files"]]}
 
 
 def finish(profile: Path, args: argparse.Namespace) -> None:
@@ -320,7 +334,8 @@ def body_key(text: str) -> str:
 
 
 def sample_hashes(profile: Path, skip: Optional[Set[str]] = None) -> Dict[str, str]:
-    """Body hash -> sample id for the samples on disk, leaving out the ids in skip."""
+    """Body hash, and hash of the staged file it was cut from, -> sample id for the samples on disk,
+    leaving out the ids in skip."""
     found: Dict[str, str] = {}
     folder = profile / paths.SAMPLES
     if not folder.is_dir():
@@ -328,8 +343,10 @@ def sample_hashes(profile: Path, skip: Optional[Set[str]] = None) -> Dict[str, s
     for path in sorted(folder.glob("*.md")):
         if skip and path.stem in skip:
             continue
-        _, body = frontmatter.parse(store.read_text(profile, f"{paths.SAMPLES}/{path.name}"), path.name)
+        meta, body = frontmatter.parse(store.read_text(profile, f"{paths.SAMPLES}/{path.name}"), path.name)
         found.setdefault(body_key(body), path.stem)
+        if isinstance(meta.get("staged_hash"), str):
+            found.setdefault(str(meta["staged_hash"]), path.stem)
     return found
 
 

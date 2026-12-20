@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 import re
 import subprocess
 from typing import Any, Dict, Tuple
@@ -142,6 +143,14 @@ class SetupStatusTest(SkillCommandsTestCase):
         self.assert_ok(self.state("setup", "collect", "--folder", str(self.root / "in")))
         out = self.assert_ok(self.state("setup", "status"))
         self.assertEqual((out["setup"]["format"], out["recollect"]), (2, False))
+
+    def test_status_names_the_intake_folder_and_staged_files(self) -> None:
+        self.assertIsNone(self.assert_ok(self.state("setup", "status"))["intake"])
+        self.write("a.txt", "Some words the person wrote for this test.\n", base=self.root / "in")
+        run = self.assert_ok(self.state("setup", "collect", "--folder", str(self.root / "in")))
+        intake = self.assert_ok(self.state("setup", "status"))["intake"]
+        self.assertEqual(Path(intake["folder"]).resolve(), (self.root / "in").resolve())
+        self.assertEqual(intake["files"], [{"name": "a.txt", "path": run["files"][0]["path"]}])
 
     def test_damaged_state_and_missing_profile(self) -> None:
         self.write(".setup-state", "[]", base=self.profile)

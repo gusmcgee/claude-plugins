@@ -28,6 +28,8 @@ PAGE_LIMIT = 25000
 ID_PATTERN = re.compile(r"^[a-z0-9-]+$")
 TAG_KEYS = frozenset({"name", "drop", "date", "provenance", "source", "converts", "register", "audience", "genre",
                       "why", "signoff", "cut", "confirm_cut"})
+# The tagger's notes for the main model; accepted so its entries pass as returned, never stored.
+NOTE_KEYS = frozenset({"unsure", "codepoints"})
 COMPUTED_KEYS = frozenset({"id", "length"})
 QUEUE_FIXED = ("provenance", "source", "converts")
 STOPWORDS = frozenset({"a", "an", "and", "the", "of", "to", "for", "in", "on", "with", "my", "or"})
@@ -216,7 +218,7 @@ def _check_entry(e: Dict[str, Any], queue: Optional[Dict[str, Any]], body: str,
                  fallback_date: Optional[str]) -> Tuple[Meta, List[str]]:
     """The sample's tags (without id and length) and any problems, for one kept entry."""
     problems: List[str] = []
-    unknown = sorted(set(e) - TAG_KEYS - COMPUTED_KEYS)
+    unknown = sorted(set(e) - TAG_KEYS - COMPUTED_KEYS - NOTE_KEYS)
     if unknown:
         problems.append(f"unknown key {', '.join(unknown)}")
     merged: Dict[str, Any] = dict(e)
@@ -257,7 +259,7 @@ def _check_entry(e: Dict[str, Any], queue: Optional[Dict[str, Any]], body: str,
     if signoff is not None:
         exact = _find_signoff(body, signoff) if isinstance(signoff, str) else None
         if exact is None:
-            problems.append("signoff must be null or text that appears in the file as written")
+            problems.append("signoff must be null or one unbroken stretch of the kept text, copied exactly")
         meta["signoff"] = exact
     return meta, problems
 
@@ -283,9 +285,9 @@ def _apply_cuts(e: Dict[str, Any], text: str) -> Tuple[Optional[cuts.Applied], L
         return None, [str(err)]
 
 
-# A planned entry: staged file, tags (None when dropped), text after the cuts, the cuts, and whether
-# they're held for the person.
-Planned = Tuple[Dict[str, Any], Optional[Meta], str, Optional[cuts.Applied], bool]
+# A planned entry: staged file, tags (None when dropped), text after the cuts, the cuts, whether
+# they're held for the person, and the staged text's key.
+Planned = Tuple[Dict[str, Any], Optional[Meta], str, Optional[cuts.Applied], bool, str]
 
 
 def add(profile: Path, args: argparse.Namespace) -> None:
@@ -313,7 +315,7 @@ def add(profile: Path, args: argparse.Namespace) -> None:
         named.add(name)
         f = files[name]
         if e.get("drop") is True:
-            plan.append((f, None, "", None, False))
+            plan.append((f, None, "", None, False, ""))
             continue
         if "drop" in e and e["drop"] is not False:
             problems.append(f"{where}: drop must be true or false")
@@ -322,7 +324,8 @@ def add(profile: Path, args: argparse.Namespace) -> None:
         body = applied.text if applied else staged
         meta, errs = _check_entry(e, f.get("queue"), body, f.get("date"))
         problems += [f"{where}: {m}" for m in cut_errs + errs]
-        plan.append((f, meta, body, applied, applied is not None and applied.held(e.get("confirm_cut") is True)))
+        plan.append((f, meta, body, applied, applied is not None and applied.held(e.get("confirm_cut") is True),
+                     body_key(staged)))
     missing = [n for n in files if n not in named]
     if missing:
         problems.append(f"no entry for {', '.join(missing[:10])}" + (", ..." if len(missing) > 10 else ""))
@@ -344,16 +347,19 @@ def add(profile: Path, args: argparse.Namespace) -> None:
     dropped: List[str] = []
     skipped: List[Dict[str, str]] = []
     cut_report: List[Dict[str, Any]] = []
-    held: List[Dict[str, Any]] = []
+    held: List[str] = []
+    marked: List[Dict[str, Any]] = []
     now_added: Dict[str, str] = {}
     seen: Dict[str, str] = {}
     run_genres: List[str] = []
-    for f, meta, body, applied, is_held in plan:
+    for f, meta, body, applied, is_held, staged_key in plan:
         name = f["name"]
-        if is_held and applied is not None:
-            held.append({"name": name, **applied.report(), "share": round(applied.share, 2)})
-        elif meta is not None and applied is not None and applied.removed:
-            cut_report.append({"name": name, **applied.report()})
+        if meta is not None and applied is not None and applied.removed:
+            cut_report.append({"name": name, **applied.report(), "share": round(applied.share, 2), "held": is_held})
+        if meta is not None and applied is not None and applied.marks:
+            marked.append({"name": name, "lines": applied.marks})
+        if is_held:
+            held.append(name)
         reason: Optional[str] = None
         if meta is None:
             dropped.append(name)
@@ -363,6 +369,8 @@ def add(profile: Path, args: argparse.Namespace) -> None:
             reason = "is empty"
         elif body_key(body) in known:
             reason = f"same text as sample {known[body_key(body)]}"
+        elif staged_key in known:
+            reason = f"same file as sample {known[staged_key]}"
         elif body_key(body) in seen:
             reason = f"same text as {seen[body_key(body)]}"
         else:
@@ -383,6 +391,7 @@ def add(profile: Path, args: argparse.Namespace) -> None:
                 sample["signoff"] = meta["signoff"]
             if f.get("queue"):
                 sample["refine_only"] = True
+            sample["staged_hash"] = staged_key
             if write:
                 store.write_text(profile, f"{paths.SAMPLES}/{sid}.md", frontmatter.dump(sample, body))
             added.append(name if args.check else sid)
@@ -398,7 +407,7 @@ def add(profile: Path, args: argparse.Namespace) -> None:
     elif write:
         # Outside setup nothing reruns this add, and the staged copies are the person's raw writing.
         store.remove(profile, base)
-    emit({"added": added, "dropped": dropped, "skipped": skipped, "cuts": cut_report, "held": held,
+    emit({"added": added, "dropped": dropped, "skipped": skipped, "cuts": cut_report, "held": held, "marks": marked,
           "label_hints": label_hints(sorted(set(run_genres)), in_use)})
 
 

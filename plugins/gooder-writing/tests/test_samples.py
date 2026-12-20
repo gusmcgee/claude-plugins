@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Tuple
 from tests.support.harness import GWTestCase, Result
 from tests.support.sample_fixtures import prose, tags, write_json, write_sample
 from gooder import cuts
-from gooder.textutil import word_count
+from gooder.textutil import text_hash, word_count
 from gooder import frontmatter
 from gooder.samples import label_hints, likely_duplicate, split_text
 
@@ -30,8 +30,9 @@ class SamplesTestCase(GWTestCase):
             (self.folder / name).unlink()
         return data
 
-    def add(self, run: str, entries: List[Dict[str, Any]]) -> Result:
-        return self.state("samples", "add", "--run", run, "--tags", str(write_json(self.root / "tags.json", entries)))
+    def add(self, run: str, entries: List[Dict[str, Any]], check: bool = False) -> Result:
+        return self.state("samples", "add", "--run", run, "--tags", str(write_json(self.root / "tags.json", entries)),
+                          *(["--check"] if check else []))
 
     def sample(self, sid: str) -> Tuple[Dict[str, Any], str]:
         return frontmatter.parse((self.profile / "samples" / f"{sid}.md").read_text())
@@ -71,7 +72,7 @@ class AddTest(SamplesTestCase):
         meta, body = self.sample("s-01")
         self.assertEqual(body, signed)
         self.assertEqual(list(meta), ["id", "date", "provenance", "source", "converts", "register", "audience",
-                                      "length", "genre", "why", "signoff"])
+                                      "length", "genre", "why", "signoff", "staged_hash"])
         self.assertEqual((meta["id"], meta["length"], meta["genre"], meta["date"], meta["signoff"]),
                          ("s-01", "medium", "email", "2026-03", "Thanks,\nSam"))
         self.assertEqual(self.sample("s-02")[0]["length"], "short")
@@ -192,8 +193,10 @@ class CutTest(SamplesTestCase):
         self.assertEqual(self.sample("s-01")[1], self.own)
         self.assertEqual(data["held"], [])
         quoted = self.text[len(self.own):]
+        before, after = word_count(self.text), word_count(self.own)
         self.assertEqual(data["cuts"], [{
-            "name": "a.txt", "words_before": word_count(self.text), "words_after": word_count(self.own),
+            "name": "a.txt", "words_before": before, "words_after": after, "share": round(1 - after / before, 2),
+            "held": False,
             "removed": {"quoted": {"lines": self.last - self.first_cut + 1, "words": word_count(quoted)}}}])
         staged = Path(next(f["path"] for f in run["files"] if f["name"] == "a.txt"))
         self.assertEqual(staged.read_text(encoding="utf-8"), self.text)
@@ -204,6 +207,35 @@ class CutTest(SamplesTestCase):
                                                         cut=[cut(self.first_cut - 2, self.last, "signature")])]),
                                     "invalid-file")["error"]["message"]
         self.assertIn("signoff must be", message)
+
+    def test_a_signoff_with_a_gap_names_the_rule(self) -> None:
+        text = prose(60, 47) + "\nThanks, all. The shed looks great.\n\nPriya\n"
+        run = self.collect({"a.txt": text})["run"]
+        message = self.assert_error(self.add(run, [tags("a.txt", signoff="Thanks, all.\n\nPriya")]),
+                                    "invalid-file")["error"]["message"]
+        self.assertIn("one unbroken stretch", message)
+        self.assert_ok(self.add(run, [tags("a.txt", signoff="Priya")]))
+
+    def test_a_file_added_with_cuts_is_not_collected_again(self) -> None:
+        run = self.collect({"a.txt": self.text})["run"]
+        self.assert_ok(self.add(run, [tags("a.txt", cut=[cut(self.first_cut, self.last)])]))
+        self.assertEqual(self.sample("s-01")[0]["staged_hash"], text_hash(self.text.strip()))
+        self.assert_ok(self.state("setup", "finish"))
+        again = self.collect({"a.txt": self.text, "b.txt": prose(40, 48)})
+        by_name = {f["name"]: f for f in again["files"]}
+        self.assertEqual((by_name["a.txt"]["status"], by_name["b.txt"]["status"]), ("rejected", "ok"))
+
+    def test_kept_lines_with_quote_markers_are_flagged(self) -> None:
+        run = self.collect({"a.txt": self.text})["run"]
+        data = self.assert_ok(self.add(run, [tags("a.txt")], check=True))
+        self.assertEqual(data["marks"], [{"name": "a.txt", "lines": list(range(self.first_cut + 1, self.last + 1))}])
+        data = self.assert_ok(self.add(run, [tags("a.txt", cut=[cut(self.first_cut, self.last)])], check=True))
+        self.assertEqual(data["marks"], [])
+
+    def test_the_taggers_notes_pass_through(self) -> None:
+        run = self.collect({"a.txt": prose(40, 49)})["run"]
+        self.assert_ok(self.add(run, [tags("a.txt", unsure="audience may be superior", codepoints=["U+2014"])]))
+        self.assertNotIn("unsure", self.sample("s-01")[0])
 
     def test_bad_cuts_fail_the_add_with_the_other_problems(self) -> None:
         run = self.collect({"a.txt": self.text, "b.txt": prose(40, 43)})["run"]
@@ -231,14 +263,14 @@ class CutTest(SamplesTestCase):
         run = self.collect({"a.txt": self.text, "b.txt": prose(40, 45)})["run"]
         data = self.assert_ok(self.add(run, [self.big_cut(), tags("b.txt")]))
         self.assertEqual(data["added"], ["s-01"])
-        self.assertEqual([h["name"] for h in data["held"]], ["a.txt"])
-        self.assertGreater(data["held"][0]["share"], cuts.HOLD_SHARE)
-        self.assertEqual(data["cuts"], [])
+        self.assertEqual(data["held"], ["a.txt"])
+        self.assertEqual([(c["name"], c["held"]) for c in data["cuts"]], [("a.txt", True)])
+        self.assertGreater(data["cuts"][0]["share"], cuts.HOLD_SHARE)
         self.assertEqual(self.sample("s-01")[1], prose(40, 45))
         data = self.assert_ok(self.add(run, [{**self.big_cut(), "confirm_cut": True}, tags("b.txt")]))
         self.assertEqual((data["added"], data["held"]), (["s-02", "s-01"], []))
         self.assertEqual(self.sample("s-02")[1], prose(20, 44))
-        self.assertEqual(data["cuts"][0]["name"], "a.txt")
+        self.assertEqual([(c["name"], c["held"]) for c in data["cuts"]], [("a.txt", False)])
 
     def test_a_held_cut_after_setup_is_refused_and_check_writes_nothing(self) -> None:
         self.assert_ok(self.state("setup", "finish"))
@@ -249,7 +281,8 @@ class CutTest(SamplesTestCase):
         result = self.state("samples", "add", "--run", run, "--check",
                             "--tags", str(write_json(self.root / "tags.json", [big, tags("b.txt")])))
         data = self.assert_ok(result)
-        self.assertEqual((data["added"], [h["name"] for h in data["held"]]), (["b.txt"], ["a.txt"]))
+        self.assertEqual((data["added"], data["held"]), (["b.txt"], ["a.txt"]))
+        self.assertEqual([(c["name"], c["held"]) for c in data["cuts"]], [("a.txt", True)])
         self.assertFalse((self.profile / "samples").exists())
         self.assertTrue((self.profile / ".intake" / run).is_dir())
         confirmed = self.assert_ok(self.add(run, [{**big, "confirm_cut": True}, tags("b.txt")]))
