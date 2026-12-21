@@ -149,7 +149,7 @@ Every tunable number lives here; other sections refer to rows by name. Start her
 | Learn match | after its cuts, the pasted text is at least 20 words and at least 40% of the shorter text's word 3-grams appear in the other (so trimmed and expanded finals both match) |
 | Setup guidance | 3-5 pieces for each kind of writing (genre and register) the person most wants covered; about 500 words each for long-form kinds |
 | Sample queue | 3 kept refine originals: offer to run adding samples instead of keeping more |
-| Setup intake | at most 100 files or 30,000 words per setup or add-samples run, most recent first; step 8 reads at most this much of the corpus too (originals of the presets and registers being rebuilt first, new samples first among them, then the most recent) |
+| Setup intake | at most 100 files or 30,000 words per setup or add-samples run, counted before cuts (quoted text included), most recent first; step 8 reads at most this much of the corpus too (originals of the presets and registers being rebuilt first, new samples first among them, then the most recent) |
 
 ## Install and platform
 

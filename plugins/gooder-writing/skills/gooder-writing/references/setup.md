@@ -57,9 +57,9 @@ they paste writing into the chat, ask them to save it as a file in the folder in
 When they give a folder, run `state.py setup collect --folder DIR` (a relative folder is relative to
 the person's working directory). Keep `run` and each file's `name`, `status`, `reason` and `path`.
 Only `ok` files go on. Name the others in plain words with their reason (unreadable, a duplicate,
-matches a draft you wrote, or past the limit of 100 files or 30,000 words, where the most recent
-were used). If no file is `ok`, say why and stop: write any request in hand as SKILL.md says for a
-declined setup.
+matches a draft you wrote, or past the limit of 100 files or 30,000 words, quoted text included,
+where the most recent were used and the rest can be added later). If no file is `ok`, say why and
+stop: write any request in hand as SKILL.md says for a declined setup.
 
 Run `state.py setup checkpoint --step 1 --data -` with their answers on stdin as
 `{"answers": {"folder": DIR, "sources": "<where it came from, per folder>", "ai_help": "<what they
