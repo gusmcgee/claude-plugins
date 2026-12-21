@@ -122,19 +122,16 @@ said about sources and AI help, and the labels in use. Its task:
 > words on why a tag is a guess, conflicts with what the person said, or a kept line may not be
 > theirs). Never quote or summarize the content. Before returning, run `state.py samples add --run
 > RUN --check --tags -` with your entries on stdin and fix every problem it names (a file in
-> `held` isn't one: the person decides those). Its `marks` lists
-> kept lines that look like someone else's text (quote markers, reply or forward separators, phone
-> footers): cut each that isn't theirs, and name any you keep but doubt in `unsure`.
+> `held` isn't one: the person decides those).
 
 Run `state.py samples add --run RUN --tags -` with the tagger's entries on stdin, unchanged but sent
 as YAML (add `date` only to override the file's; a dropped file is `{"name": ..., "drop": true}`).
 The script takes the cut lines out; nothing else may change a sample's text. During setup a rerun
 replaces this run's samples, so add now and rerun with corrections. Read `added`, `dropped`,
-`skipped` (with `reason`), `cuts` (per file, the words removed by reason, and `held`),
-`held`, `marks` (the tagger has settled each; it needs nothing from you) and `label_hints`. A `held`
-file's cuts would take out more than 40% of its words, so it isn't added until the person agrees. On
-`invalid-file`, the tagger's check missed something: send the message to the tagging subagent to
-fix, since you can't see the text, and rerun.
+`skipped` (with `reason`), `cuts` (per file, the words removed by reason, and `held`), `held` and
+`label_hints`. A `held` file's cuts would take out more than 40% of its words, so it isn't added
+until the person agrees. On `invalid-file`, the tagger's check missed something: send the message
+to the tagging subagent to fix, since you can't see the text, and rerun.
 
 The step 4 message needs an answer when there is a `held` file, a high-signal flag, an `unsure`
 about who wrote a line, an `unsure` that changes which preset a file joins, a sign-off or a
@@ -299,7 +296,7 @@ The person can add writing at any time.
    in the tag confirmation, so they stop once, not twice. `setup collect` is the intake here too.
 2. **Tag:** run the step 4 subagent, then `samples add --check` with its tags: outside setup a real
    add deletes the run when it finishes, so the person confirms first, and `--check` reports what
-   the add would do (`added` as file names, `skipped`, `cuts`, `held`, `marks`, `label_hints`)
+   the add would do (`added` as file names, `skipped`, `cuts`, `held`, `label_hints`)
    without writing anything. This always stops for the person, whatever step 4's no-stop rule says.
    Build the step 4 message from that, the scanner's flags, the tagger's `unsure` notes and the
    files `setup collect` didn't take (a file matching one of your saved drafts is never a sample).

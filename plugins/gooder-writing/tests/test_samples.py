@@ -225,34 +225,6 @@ class CutTest(SamplesTestCase):
         by_name = {f["name"]: f for f in again["files"]}
         self.assertEqual((by_name["a.txt"]["status"], by_name["b.txt"]["status"]), ("rejected", "ok"))
 
-    def test_kept_lines_with_quote_markers_are_flagged(self) -> None:
-        run = self.collect({"a.txt": self.text})["run"]
-        data = self.assert_ok(self.add(run, [tags("a.txt")], check=True))
-        self.assertEqual(data["marks"], [{"name": "a.txt", "lines": list(range(self.first_cut + 2, self.last + 1))}])
-        data = self.assert_ok(self.add(run, [tags("a.txt", cut=[cut(self.first_cut, self.last)])], check=True))
-        self.assertEqual(data["marks"], [])
-
-    def test_mail_separators_are_flagged(self) -> None:
-        text = prose(40, 50) + "\n\n" + "\n".join([
-            "________________________________", "From: Lee <lee@example.com>", "Sent: Monday, May 4, 2026 9:01 AM",
-            "---------- Forwarded message ---------", "Begin forwarded message:", "From: a memo line stays unmarked"])
-        run = self.collect({"a.txt": text})["run"]
-        data = self.assert_ok(self.add(run, [tags("a.txt")], check=True))
-        first = [line.startswith("___") for line in cuts.split_lines(text)].index(True) + 1
-        self.assertEqual(data["marks"], [{"name": "a.txt", "lines": [first, first + 2, first + 3, first + 4]}])
-
-    def test_nested_and_unspaced_quotes_are_flagged(self) -> None:
-        text = prose(40, 56) + "\n>> I can bring the tables.\n>I can bring chairs.\n"
-        run = self.collect({"a.txt": text})["run"]
-        last = len(cuts.split_lines(text))
-        self.assertEqual(self.assert_ok(self.add(run, [tags("a.txt")], check=True))["marks"],
-                         [{"name": "a.txt", "lines": [last - 1, last]}])
-
-    def test_ordinary_lines_are_not_flagged(self) -> None:
-        text = prose(40, 55) + "\nSent: the invoice, on Tuesday\nOn Monday this is what I wrote:\n>>> 2 + 2\n"
-        run = self.collect({"a.txt": text})["run"]
-        self.assertEqual(self.assert_ok(self.add(run, [tags("a.txt")], check=True))["marks"], [])
-
     def test_a_held_duplicate_of_an_older_sample_is_skipped_not_refused(self) -> None:
         self.assert_ok(self.state("setup", "finish"))
         self.own = prose(20, 44) + "\nThanks,\nDana\n"

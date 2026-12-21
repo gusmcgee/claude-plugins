@@ -344,7 +344,6 @@ def add(profile: Path, args: argparse.Namespace) -> None:
     skipped: List[Dict[str, str]] = []
     cut_report: List[Dict[str, Any]] = []
     held: List[str] = []
-    marked: List[Dict[str, Any]] = []
     now_added: Dict[str, str] = {}
     seen: Dict[str, str] = {}
     run_genres: List[str] = []
@@ -369,8 +368,6 @@ def add(profile: Path, args: argparse.Namespace) -> None:
         is_held = is_held and not reason
         if meta is not None and applied is not None and applied.removed and not reason:
             cut_report.append({"name": name, **applied.report(), "share": round(applied.share, 2), "held": is_held})
-        if meta is not None and applied is not None and applied.marks and not reason:
-            marked.append({"name": name, "lines": applied.marks})
         if is_held:
             held.append(name)
         queue = f.get("queue")
@@ -414,7 +411,7 @@ def add(profile: Path, args: argparse.Namespace) -> None:
     elif write:
         # Outside setup nothing reruns this add, and the staged copies are the person's raw writing.
         store.remove(profile, base)
-    emit({"added": added, "dropped": dropped, "skipped": skipped, "cuts": cut_report, "held": held, "marks": marked,
+    emit({"added": added, "dropped": dropped, "skipped": skipped, "cuts": cut_report, "held": held,
           "label_hints": label_hints(sorted(set(run_genres)), in_use)})
 
 
