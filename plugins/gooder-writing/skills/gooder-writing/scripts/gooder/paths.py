@@ -27,7 +27,9 @@ UNTRACKED = (DRAFTS + "/", INTAKE + "/")
 
 def resolve_profile(arg: str) -> Path:
     """The profile folder from SKILL.md's ${user_config.profile_dir}, with a leading ~ expanded."""
-    return Path(os.path.expanduser(arg)).absolute()
+    # claude plugin eval's sandbox refuses writes under ~/.claude, where the default lives, and a
+    # case can't set userConfig; EVAL_* variables are the only thing it can pass in.
+    return Path(os.path.expanduser(os.environ.get("EVAL_GOODER_PROFILE") or arg)).absolute()
 
 
 def tmp_profile(profile: Path) -> Path:

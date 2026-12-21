@@ -3,6 +3,7 @@ tags: [gooder-writing]
 max_turns: 40
 timeout_seconds: 900
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
+env: {EVAL_GOODER_PROFILE: "~/gooder-writing"}
 ---
 
 clean this up a little before I post it, fix typos but dont change how I wrote it:

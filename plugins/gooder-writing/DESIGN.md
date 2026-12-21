@@ -248,7 +248,9 @@ plugins/gooder-writing/             the plugin (${CLAUDE_PLUGIN_ROOT}); the mono
   README.md, DESIGN.md, LICENSE, docs/ (including contracts.md, the scripts' interfaces)
   tests/                            development only: script tests, fake claude, recorded runs,
                                     public-domain test corpus
-  evals/                            skill eval cases (claude plugin eval's default folder)
+  evals/                            skill eval cases (claude plugin eval's default folder); each
+                                    sets EVAL_GOODER_PROFILE, since the eval sandbox refuses
+                                    writes under ~/.claude
   skills/gooder-writing/
     SKILL.md                        entry point: state, firewall, context loading, setup, write,
                                     learn

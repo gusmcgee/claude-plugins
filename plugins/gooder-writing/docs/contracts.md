@@ -43,6 +43,9 @@ here first, in the same commit as the code.
 - **Scratch** (working copies, audit dirs) lives in `gooder.paths.scratch_root()`, a per-user folder
   under `$GOODER_SCRATCH`, `$TMPDIR` or `/tmp`, created with mode 0700 and refused if another user
   owns it or it isn't private.
+- **The profile** is the `--profile` folder with a leading `~` expanded, unless `$EVAL_GOODER_PROFILE`
+  is set, which wins. The eval cases set it, since `claude plugin eval` refuses writes under
+  `~/.claude` and a case can only pass `EVAL_*` variables, not the plugin's options.
 - **The `claude` binary** is `$GOODER_CLAUDE` if set, else `claude` on `PATH`. Tests point it at
   `tests/support/fake_claude.py`.
 - **Subprocesses** always get stdin explicitly (`input=` or `subprocess.DEVNULL`), never the

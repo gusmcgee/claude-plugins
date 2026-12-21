@@ -9,6 +9,12 @@ class StateCliTest(GWTestCase):
         self.assertEqual(data["state"], "fresh")
         self.assertEqual(data["missing_tools"], [])
 
+    def test_an_eval_profile_overrides_the_option(self) -> None:
+        self.write(".setup-state", json.dumps({"step": 4, "run": None, "data": {}}), base=self.home / "eval-profile")
+        data = self.assert_ok(self.state("detect", env={"EVAL_GOODER_PROFILE": "~/eval-profile"}))
+        self.assertEqual(data["state"], "resume")
+        self.assertEqual(self.assert_ok(self.state("detect"))["state"], "fresh")
+
     def test_detect_cleans_interrupted_init(self) -> None:
         tmp = self.profile.with_name(self.profile.name + ".tmp")
         (tmp / "samples").mkdir(parents=True)
