@@ -72,9 +72,10 @@ Go on to step 3. The number stays so a setup started on an older version resumes
 
 ### 3. Vet
 
-Run `scan_injection.py PATH ...` once over all `ok` paths. Keep the `high` flags (role markers,
-instructions aimed at an AI, hidden characters) for the step 4 message, by file and `kind`; the
-person decides whether each flagged file stays. Ignore `low` flags. Checkpoint step 3.
+Run `scan_injection.py --no-excerpt PATH ...` once over all `ok` paths (`--no-excerpt` keeps their
+text out of your context). Keep the `high` flags (role markers, instructions aimed at an AI, hidden
+characters) for the step 4 message, by file and `kind`; the person decides whether each flagged
+file stays. Ignore `low` flags. Checkpoint step 3.
 
 ### 4. Tag
 

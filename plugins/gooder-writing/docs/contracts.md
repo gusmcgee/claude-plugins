@@ -484,7 +484,7 @@ The audit schema is `{"claims": [{"claim", "source", "supported", "note"}]}`. Th
 |---|---|---|
 | `charset_guard.py` | `--profile DIR --each FILE...` | `{"files": [{"path", ...}]}`, each entry the single-file output below for that file, with no original or quoted sources |
 | `charset_guard.py` | `--profile DIR [--original FILE] [--quoted-source FILE]... TEXT_FILE` | `{"pass": bool, "banned": [{"char", "codepoint", "line", "col", "sentence", "person_authored": bool}], "warned": n}`; uses the template's rules when the profile has no `charset.json` |
-| `scan_injection.py` | `FILE ...` | `{"flags": [{"file", "offset", "length", "level": "high"\|"low", "kind", "excerpt"}]}`; `excerpt` at most 80 characters |
+| `scan_injection.py` | `[--no-excerpt] FILE ...` | `{"flags": [{"file", "offset", "length", "level": "high"\|"low", "kind", "excerpt"}]}`; `excerpt` at most 80 characters, left out with `--no-excerpt` (setup and add-samples, where the main session never sees sample text) |
 | `style_guard.py compute` | `--profile DIR` | `{"presets": [ids], "windows": {id: n}}`; writes `style.json`, keeping `avoid` |
 | `style_guard.py check` | `--profile DIR --text FILE --source ID [--genre G --audience A --register R] [--preset ID]` | `{"words": n, "hints": [{"feature", "value", "range"}], "avoid_hits": [{"phrase", "sentence"}]}` |
 | `style_guard.py fixes` | `--profile DIR --text FILE --source ID --fixes FILE [--genre G --audience A --register R] [--preset ID] [--piece P]` | `{"accepted": [indexes], "rejected": [{"index", "rule"}], "range_log": [...]}` |

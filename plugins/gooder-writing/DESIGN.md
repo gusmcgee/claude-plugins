@@ -437,9 +437,10 @@ asks or hands over writing.
    stopped after step 2, 3 or 4 collects the folder again rather than cut text already changed; its
    state has no format mark, which setups from this version write, and a collect during setup
    replaces the last run's samples, so nothing is stored twice.
-3. **Vet.** Run `scan_injection.py`. High-signal flags (role markers, instructions addressed to an
-   AI, hidden or zero-width Unicode) go to the person, who keeps or drops the sample. Low-signal
-   hits (command syntax, ordinary imperatives) are logged only. Dedupe.
+3. **Vet.** Run `scan_injection.py --no-excerpt`, so no flagged text reaches the main session.
+   High-signal flags (role markers, instructions addressed to an AI, hidden or zero-width Unicode)
+   go to the person, who keeps or drops the sample. Low-signal hits (command syntax, ordinary
+   imperatives) are logged only. Dedupe.
 4. **Tag.** A subagent reads the new samples with numbered lines, given what the person said and the
    genre labels already in use (`state.py` lists them from the samples' tags, the draft index,
    pending observations and `voice.md` qualifiers), and returns only the tag table, each cell's

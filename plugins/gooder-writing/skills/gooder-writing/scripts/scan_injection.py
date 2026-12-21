@@ -17,6 +17,7 @@ from gooder.inputs import read_text_file, take_stdin  # noqa: E402
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="scan_injection.py")
+    p.add_argument("--no-excerpt", action="store_true")
     p.add_argument("files", nargs="+")
     return p
 
@@ -29,7 +30,10 @@ def main(argv: List[str]) -> None:
     texts = [(name, read_text_file(Path(path))) for name, path in zip(names, args.files)]
     flags: List[Dict[str, Any]] = []
     for name, text in texts:
-        flags.extend({"file": name, **flag} for flag in scan.scan_text(text))
+        for flag in scan.scan_text(text):
+            if args.no_excerpt:
+                del flag["excerpt"]
+            flags.append({"file": name, **flag})
     emit({"flags": flags})
 
 
