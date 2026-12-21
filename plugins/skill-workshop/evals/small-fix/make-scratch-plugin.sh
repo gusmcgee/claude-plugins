@@ -150,7 +150,7 @@ cat > pyrightconfig.json <<'JSON'
 }
 JSON
 
-printf '.dev-runs/\n__pycache__/\norigin.git/\nplugins/*/skills/*-workspace/\n' > .gitignore
+printf '__pycache__/\norigin.git/\nplugins/*/skills/*-workspace/\n' > .gitignore
 
 mkdir -p .claude
 cat > .claude/CLAUDE.md <<'MD'
