@@ -14,7 +14,7 @@ plugins/*/skills/*-workspace/
 plugins/gooder-writing/NOTES.md
 plugins/gooder-writing/spikes/
 
-# Dev-loop runs and baselines (skill-workshop), kept locally
+# Old dev-loop runs and baselines, kept locally
 .dev-runs/
 
 # claude plugin eval output and local links to dependency plugins

@@ -26,9 +26,9 @@ call, mention or depend on any of them, or on any other skill.
 
 | Skill or agent | Use it for |
 |---|---|
-| `skill-workshop` (this repo's own plugin) | Any work on a plugin here: the house style, adding a plugin, the docs pipeline and the dev loop (new, improve, fix). It brings in `skill-creator`. |
+| `skill-workshop` (this repo's own plugin) | Any work on a plugin here: how to work, the house style, adding a plugin and the docs pipeline. It points to the tools below for the rest. |
 | `skill-creator` | Creating or editing a skill, its description and its evals. It comes with claude.ai as `anthropic-skills:skill-creator`. Without that, install the plugin for yourself only: `claude plugin install skill-creator@claude-plugins-official --scope local`. Either way, write evals in the format below. |
-| `plugin-dev` | Claude Code reference for the plugin pieces skill-workshop doesn't teach: hooks, MCP servers, agents, slash commands and plugin settings. Skip its `skill-development` skill and `skill-reviewer` agent (skill-creator and skill-workshop's review lenses cover those), its `create-plugin` command and `plugin-structure` skill (skill-workshop's new-plugin steps and house style win), and its `plugin-validator` agent (run the validate commands below instead). |
+| `plugin-dev` | Claude Code reference for the plugin pieces skill-workshop doesn't teach: hooks, MCP servers, agents, slash commands and plugin settings. Skip its `skill-development` skill and `skill-reviewer` agent (skill-creator covers those), its `create-plugin` command and `plugin-structure` skill (skill-workshop's new-plugin steps and house style win), and its `plugin-validator` agent (run the validate commands below instead). |
 | `pyright-lsp` | Type errors as you edit. Needs `pyright-langserver`, which comes with `pyright` (`brew install pyright` or `npm install -g pyright`). |
 | `claude-code-guide` agent (built in) | Checking any claim about how Claude Code works against the current docs before building on it. |
 | `workflow-authoring` (built in when dynamic workflows are on) | Editing `.claude/workflows/design-review.js`. |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a one-plugin marketplace repo that passes skill-workshop's checks, except for the
+# Builds a one-plugin marketplace repo that passes the house-style checks, except for the
 # planted bug: wordcount.py miscounts words separated by more than one space.
 set -eu
 

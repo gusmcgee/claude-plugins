@@ -51,8 +51,7 @@ this order: `name`, `description`, `author`, `source` (`./plugins/<name>`), `cat
 - **.gitignore:** `plugins/*/skills/*-workspace/` already covers skill-creator's workspace. Add
   the plugin's own private files, like owner notes or spikes.
 - **.claude/CLAUDE.md:** a short section for the plugin with its test and diagram commands, and
-  rules that aren't obvious from the code. Add only what was discussed with the owner. Make the
-  edit at touchpoint 1.
+  rules that aren't obvious from the code. Add only what was discussed with the owner.
 
 ## Evals
 

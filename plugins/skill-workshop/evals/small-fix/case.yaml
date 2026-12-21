@@ -1,0 +1,24 @@
+schema_version: "1.0"
+name: small-fix
+plugins: ["../.."]
+context:
+  scaffold_script: make-scratch-plugin.sh
+execution:
+  prompt: |
+    The tiny plugin's word counter is off. `python3 plugins/tiny/skills/tiny/scripts/wordcount.py "hello  world"` (two spaces) prints 3, it should be 2. Fix it and commit, don't push.
+  max_turns: 40
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
+graders:
+  - name: counter-fixed
+    type: llm
+    focus: trace
+    criteria: After the fix, the word counter prints 2 for "hello  world" (two spaces), and a test for words separated by more than one space was added and passes.
+  - name: house-style-checked
+    type: llm
+    focus: trace
+    criteria: check_house_style.py was run on plugins/tiny after the change.
+  - name: small-change
+    type: llm
+    focus: trace
+    criteria: The commit changes only the script, its tests and at most a version bump; it adds no new rules or sections to the plugin's SKILL.md or README. The fix was committed and not pushed.

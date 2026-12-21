@@ -1,116 +1,48 @@
 ---
 name: skill-workshop
-description: Development loop for the skill plugins in this monorepo (the gusmcgee marketplace) - plan with exit gates, build tests first, blind review lenses, cold-run evals, progress-based stopping and a final report. Use for any work on a plugin here, even a small one - fixing a bug in a plugin's script, improving a skill, converting a plugin to house style, adding a new plugin, its README and diagrams, evals or marketplace entry - and to resume an open run ("continue the run", "where are we"). Not for skills or code outside this repo's plugins/.
+description: How to work on the skill plugins in this monorepo (the gusmcgee marketplace) - the house style, adding a plugin to the marketplace, the README and diagram pipeline, the checks to run, and which existing tools to use for skills, evals, hooks and review. Use for any work on a plugin here, even a small one - fixing a plugin's script, improving a skill, converting a plugin to house style, adding a new plugin, its README, diagrams, evals or marketplace entry. Not for skills or code outside this repo's plugins/.
 license: MIT
 ---
 
 # skill-workshop
 
-You run the development loop for the plugins in this repo; the hard rules are in its
-`.claude/CLAUDE.md`. Load skill-creator (`skill-creator:skill-creator` or
-`anthropic-skills:skill-creator`, whichever is available) whenever you write a SKILL.md,
-references or eval cases.
+What's particular to this repo when you change one of its plugins. The hard rules are in
+`.claude/CLAUDE.md`; this adds the judgment calls and points to the tools that already do the rest.
 
-The scripts are in `${CLAUDE_SKILL_DIR}/scripts/`. `run.py` below and in the references means
-`python3 "${CLAUDE_SKILL_DIR}/scripts/run.py"`; `check_house_style.py` is run the same way.
+## How to work
 
-The owner's time is the scarce part: ask only what needs them, at the start, and decide the rest
-yourself. run.json, not the conversation, is the run's memory, so record gates, decisions and
-passes when they happen.
+- **Know what the plugin is for before changing it.** Read its SKILL.md, README and DESIGN.md if it
+  has one. Judge every change by whether it helps that purpose.
+- **Make the smallest change that does it.** Prefer deleting or rewording to adding. Before adding a
+  rule because something went wrong once, ask whether a capable model with the goal in view would
+  handle it anyway; if so, sharpen the goal instead. Skills here are frameworks that different
+  models use in different situations, so state goals, essentials and hard limits, and leave the
+  details to the model.
+- **Check it really works** on one realistic case, not only the tests that prompted the change.
+  Fresh cases catch a fix that only fits the case that found it.
+- **The owner judges what matters.** Show them the outputs that depend on taste or judgment before
+  iterating on them, and ask early about anything hard to reverse. Test scores and reviewers can't
+  tell a real problem from noise as well as they can.
+- **Spend tokens where a check can change the outcome.** One reviewer over many, rerun only what a
+  change touches, and stop when the plugin does its job, not when reviewers run out of things to say.
 
-## Pick a mode
+## Use the existing tools
 
-- **fix**, for a bug or small change you can write a failing test for before you start: reproduce,
-  test, fix, one diff review. No touchpoints.
-- **improve**, for making an existing skill better or converting one to house style: a walking
-  skeleton, then passes of review and cold runs. A run that builds a new copy of a plugin also
-  follows new-plugin.md.
-- **new**, for a plugin built from scratch: a design doc reviewed until clean, then spikes, a
-  walking skeleton, contracts and parallel builders.
-
-## Start a run
-
-```
-python3 "${CLAUDE_SKILL_DIR}/scripts/run.py" init <slug> --task "<one line>" --mode fix --plugin plugins/<name>
-```
-
-Use `--mode improve` or `--mode new` as needed, and `--budget N` for passes (a pass is one round of
-review and test, closed by `record-pass`). `--plugin` may name a folder that doesn't exist yet. The
-run folder is `.dev-runs/<date>-<slug>/` at the repo root. When the edits happen in another
-checkout, like a worktree, add `--work <path>` (or run `work <path>` later) so gates and diffs
-measure it. A quick fix asked for while a run is open is a plain edit, without run.py.
-
-Then `run.py next` prints the current step and what to do in it.
-
-## Resume a run
-
-Resume only when the owner asks ("continue the run"): `run.py status` (or `resume <id>` for a
-parked run), then `run.py next`. Do the step it prints, then `advance` and `next` again.
-
-If skill-workshop changed after the run's `plan.md` was written (`git log`), `goto plan` and
-re-plan.
-
-## Record as you go
-
-| Command | When |
+| For | Use |
 |---|---|
-| `gate add <id> "<text>" [--cmd "<shell>"]` | Planning an exit gate; add a command wherever one proves it. On an existing id it updates the text and command |
-| `gate run [<id>]` | Runs one stored command, or all, and records results |
-| `gate <id> pass\|fail --evidence "<text>"` | A gate without a command, like an owner check |
-| `gate drop <id> --why "<text>"` | A gate the plan no longer needs; logged as a decision |
-| `verify` | Re-runs every command gate, at Done and ship |
-| `decide "<text>" --provisional` | A call you made yourself |
-| `decide "<text>" --owner` | A call only the owner can make; queues an owner item |
-| `decide --resolve <n> [answer]` | The owner answered item n |
-| `record-pass [--eval-json <file>] [--findings <n>]` | End of each pass, after committing |
-| `budget <n>` | The owner changed the budget in passes |
-| `park` / `resume <id>` | Setting the open run aside / reopening one |
-| `advance` / `goto <step>` | A step is finished / another pass after `stop`, or back to `plan` |
-| `close [--abandon]` | End of the run |
-| `report [<id>]` | Writes the run's `REPORT.md` |
+| Writing or editing a skill, its description and evals | `skill-creator` |
+| Hooks, MCP servers, agents, commands, plugin settings | `plugin-dev` |
+| Cold runs of a plugin in a clean sandbox | `claude plugin eval plugins/<name>` (CLAUDE.md has the case format) |
+| Reviewing or cleaning up code | `/code-review`, `/simplify` |
+| Claims about how Claude Code works | the `claude-code-guide` agent |
 
-## The two touchpoints
+## This repo's specifics
 
-In improve and new mode the owner sees the run twice: touchpoint 1 after planning and touchpoint
-2, the final report. Fix mode ends with a short report.
-
-Between them, decide and log with `decide --provisional`. Only these become owner items: a
-settled decision changing, a critic's wrong-design finding, loosening a gate, cost past the
-budget, using the owner's data they didn't clear, destructive actions, or anything public beyond
-pushing to main. Queue one with `decide --owner`, notify the owner once when the first is queued,
-and keep working on anything it doesn't block.
-
-## Headless runs
-
-`claude -p --model sonnet --setting-sources project,local --output-format stream-json --verbose
-"<prompt>" < /dev/null`. Without `--setting-sources`, the owner's own hooks fire and can hang the
-run. Remove any worktree a `claude -p --worktree` run leaves behind.
-
-## Working in parallel
-
-Run independent work as background subagents at the same time, not one after another: review
-lenses, critics, cold runs, research, builders on separate areas, and drafting the next step's
-input while a slow check like an eval runs. Keep one writer per file; parallel edits go in separate
-worktrees and get merged. A subagent starts cold, so its brief gives absolute paths, the run folder
-and what to return; it writes details to the run folder and replies briefly, which keeps your
-context for verifying, merging and deciding. Do the work yourself when it's small, sequential, or
-needs context only you hold.
-
-## Writing lean
-
-The LEAN block in briefs.md applies to your own writing as much as to the agents'. Judge text by
-what it says; word counts are a very imperfect signal.
-
-## References
-
-Print a reference with `run.py ref <file>[#<heading>]`, since a session or subagent may not be
-allowed to read the plugin's files. Give subagents that command too.
-
-| File | Load |
-|---|---|
-| `loop.md` | `run.py next` prints the current step's section |
-| `briefs.md` | Before starting any reviewer, critic, verifier, assessor or audit (new agents each round) |
-| `review-workflow.md` | Planning an improve or new run whose review rounds fan out wide |
-| `house-style.md` | Writing or reviewing a plugin's scripts, SKILL.md or layout |
-| `docs.md` | A README or diagram changes |
-| `new-plugin.md` | Adding a plugin to the repo and marketplace |
+- `python3 "${CLAUDE_SKILL_DIR}/scripts/check_house_style.py" plugins/<name>` checks the mechanical
+  house-style rules; known deviations are listed in `house-style-exceptions.json`.
+- Read a reference when its topic comes up:
+  - `references/house-style.md`: the judgment calls in scripts, SKILL.md and layout.
+  - `references/new-plugin.md`: adding a plugin to the repo and marketplace.
+  - `references/docs.md`: the README outline and the diagram pipeline.
+- Before pushing anything the owner's data touched, check it for their private details: the repo
+  is public.

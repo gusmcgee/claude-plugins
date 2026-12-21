@@ -1,13 +1,12 @@
 # skill-workshop
 
-A Claude Code plugin that runs the development loop for the skill plugins in this repo. It plans
-the work with exit gates that run as commands, gets a walking skeleton running early, builds tests
-first, sends blind reviewers and critics over the result, tests it with cold runs, and stops when
-the gates pass and a review finds only wording.
+A Claude Code plugin with what's particular to this repo when Claude works on one of its plugins:
+how to approach a change, the house style, the steps for adding a plugin to the marketplace, and
+the README and diagram pipeline. For the rest it points to tools that already exist: skill-creator
+for skills and evals, plugin-dev for hooks and other plugin parts, `claude plugin eval` for cold
+runs, and `/code-review` and `/simplify` for code.
 
-It's built for working on this monorepo, not as a general plugin. It needs a skill-creator skill:
-claude.ai's copy, which comes with a claude.ai account, or else Anthropic's skill-creator plugin
-(`claude plugin install skill-creator@claude-plugins-official --scope local`).
+It's built for working on this monorepo, not as a general plugin.
 
 ## Install
 
@@ -21,28 +20,14 @@ claude plugin install skill-workshop@gusmcgee --scope project
 It loads from the working copy, so edits take effect at the next session or after
 `/reload-plugins`.
 
-## Three modes
-
-| Mode | For | You see it |
-|---|---|---|
-| fix | A bug with a clear expected result | Only the short report at the end |
-| improve | Making an existing skill better | The plan before any code, then the report |
-| new | A plugin built from scratch | The design before any code, then the report |
-
-Ask for what you want ("fix the exec bit on kb_index.py", "improve exam-prep", "start a new plugin
-for X"). Each run keeps its state in `.dev-runs/<date>-<task>/` at the repo root, which git
-ignores, so "continue the run" picks it up in a fresh session.
-
 ## What's in here
 
-- `skills/skill-workshop/SKILL.md` is the skill: the modes, how to start and resume a run, and
-  when to load each reference.
-- `skills/skill-workshop/references/` holds the loop step by step, the briefs for every reviewer,
-  critic and auditor, how to write a run's review workflow, the house style's judgment calls, the
-  docs pipeline and how to add a plugin.
-- `skills/skill-workshop/scripts/run.py` keeps the run's state, runs its gates and measures each
-  pass; `check_house_style.py` checks the mechanical house-style rules.
-- `evals/` has a cold-run case for a fix-mode run.
+- `skills/skill-workshop/SKILL.md` is the skill: how to work on a plugin here and which tool to
+  use for what.
+- `skills/skill-workshop/references/` holds the house style's judgment calls, the steps for adding
+  a plugin and the docs pipeline.
+- `skills/skill-workshop/scripts/check_house_style.py` checks the mechanical house-style rules.
+- `evals/` has a cold-run case for a small fix.
 
 ## License
 

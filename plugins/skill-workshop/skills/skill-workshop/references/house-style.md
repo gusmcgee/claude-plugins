@@ -46,5 +46,5 @@ shipped skill holds only what any installer needs.
 ## Dependencies
 
 Scripts may also call the `claude` CLI. A plugin that needs a package (pymupdf, say) settles three
-things at its touchpoint 1: where its runtime venv lives, how tests skip when the package is
+things with the owner before building: where its runtime venv lives, how tests skip when the package is
 missing, and how pyright finds it.
