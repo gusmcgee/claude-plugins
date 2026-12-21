@@ -37,6 +37,11 @@ class GWTestCase(unittest.TestCase):
     """Each test gets its own home, profile path, project folder, scratch folder and fake claude."""
 
     def setUp(self) -> None:
+        # In-process tests read os.environ, and an override left set in the developer's shell
+        # would point them at a real profile.
+        if "EVAL_GOODER_PROFILE" in os.environ:
+            saved = os.environ.pop("EVAL_GOODER_PROFILE")
+            self.addCleanup(os.environ.__setitem__, "EVAL_GOODER_PROFILE", saved)
         self.root = Path(tempfile.mkdtemp(prefix="gw-test-"))
         self.addCleanup(shutil.rmtree, self.root, True)
         self.home = self.root / "home"
