@@ -304,11 +304,9 @@ The person can add writing at any time.
    Build the step 4 message from that, the scanner's flags, the tagger's `unsure` notes and the
    files `setup collect` didn't take (a file matching one of your saved drafts is never a sample).
    Leave out what needs no answer (nothing cut, nothing skipped), and put a doubt about a label into
-   the line that gives the label rather than asking it again. After they confirm, run `samples add`
-   with the corrected tags (a source they give or correct sets `converts` again by the tagger's
-   rule; a held cut they agree to, or don't object to when they confirm the rest, gets `confirm_cut:
-   true`, since an add with a held file left is refused) and name any `skipped` file with its
-   reason.
+   the line that gives the label rather than asking it again. After they confirm, apply their
+   corrections as step 4 does, without its checkpoint (an add with a held file left is refused),
+   run `samples add` with them and name any `skipped` file with its reason.
 3. **Presets:** run `presets derive`. Existing presets keep their names. A new genre with fewer than
    2 originals joins its nearest preset (`new_cells` and `folded`; name each with what it takes from
    that preset, as step 5 does, so they can move it); a new genre with 2 or more becomes its own
