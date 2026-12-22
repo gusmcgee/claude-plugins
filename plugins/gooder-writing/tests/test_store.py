@@ -61,6 +61,25 @@ class StoreTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             store.commit(self.profile, "two\nlines")
 
+    def test_commit_inside_another_repo_leaves_its_other_changes(self) -> None:
+        def git(*args: str) -> str:
+            return subprocess.run(["git", "-C", str(self.profile), *args], capture_output=True, text=True,
+                                  check=True).stdout
+
+        store.init_repo(self.profile)
+        store.write_text(self.profile, "other.md", "old\n")
+        git("add", "other.md")
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "Outer repo")
+        profile = self.profile / "gooder-writing"
+        store.write_text(self.profile, "other.md", "staged\n")
+        git("add", "other.md")
+        store.write_text(self.profile, "loose.md", "untracked\n")
+        store.write_text(profile, "voice.md", "# Voice\n")
+        self.assertTrue(store.commit(profile, "Start the profile"))
+        self.assertEqual(git("show", "--name-only", "--format=", "HEAD").split(), ["gooder-writing/voice.md"])
+        self.assertEqual(git("status", "--porcelain").splitlines(), ["M  other.md", "?? loose.md"])
+        self.assertFalse(store.commit(profile, "Nothing new"))
+
 
 if __name__ == "__main__":
     unittest.main()

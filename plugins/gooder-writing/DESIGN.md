@@ -205,6 +205,9 @@ on a new request; otherwise the skill resumes the step in progress (a revision s
 check its own piece's saved draft for an in-place edit first). Target: no permission prompt on a
 normal request once the skill may run (see below), beyond a named file's own edit approval.
 
+Each profile commit stages and commits only paths inside the profile folder, so a profile kept
+inside a larger repo (a dotfiles repo, say) never takes that repo's other changes with it.
+
 If a mode, the classifier or the Bash sandbox blocks a step, the skill still delivers the text and
 says once, in plain words, what didn't happen (not saved, not judged, not learned). In dontAsk mode
 without the allow rule (see below) the model can neither start the skill nor re-invoke it, so a

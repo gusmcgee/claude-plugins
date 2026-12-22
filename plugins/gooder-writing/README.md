@@ -110,6 +110,8 @@ kind of writing they came from. If you want one everywhere, just tell it.
 
 Your profile (samples, voice notes, saved drafts) is its own private git repo in a folder you
 choose, `~/.claude/gooder-writing/` by default, so plugin updates and uninstalls never touch it.
+It can also sit inside a repo you already keep, like a dotfiles repo: its commits only ever take
+files from the profile folder.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/learning-dark.png">

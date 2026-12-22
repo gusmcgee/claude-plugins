@@ -124,14 +124,16 @@ def init_repo(path: Path) -> None:
 
 
 def commit(profile: Path, message: str) -> bool:
-    """Stage everything tracked by the profile repo and commit; False when there was nothing to commit."""
+    """Stage and commit every change inside the profile folder; False when there was nothing to commit."""
     if "\n" in message:
         raise ValueError("commit messages are one line")
-    git(profile, "add", "-A")
-    if not git(profile, "status", "--porcelain"):
+    # The profile can live inside a larger repo (a dotfiles repo, say), so every step is limited to its
+    # folder: a profile commit must never take that repo's other changes with it.
+    git(profile, "add", "-A", "--", ".")
+    if not git(profile, "status", "--porcelain", "--", "."):
         return False
     identity: list[str] = []
     if not git(profile, "config", "user.email", check=False).strip():
         identity = ["-c", "user.name=gooder-writing", "-c", "user.email=gooder-writing@localhost"]
-    git(profile, *identity, "commit", "-q", "-m", message)
+    git(profile, *identity, "commit", "-q", "-m", message, "--", ".")
     return True
